@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using FaraMantenimiento.Helpers;
 using FaraMantenimiento.ViewModels.Tickets;
+using FM.OrigenDatos.Conexion;
 using FM.OrigenDatos.Modelos.Adjunto;
 using FM.OrigenDatos.Modelos.Tickets;
 using FM.Programacion.Constantes;
@@ -46,12 +47,17 @@ public class TicketsController : Controller
         ViewData["MaxCount"] = _tickets.MaxAdjuntosPorSubida;
     }
 
+    // Callers: Views/Tickets/Crear.cshtml. API: TicketServicio.CrearAsync / sp_ticket_crear.
+    // User: "Quitar prioridad y tipo... CORRECTIVO... Categoria opcional... Hasta 10 fotos... Ubicacion en 3 niveles"
     [HttpGet, RequierePermiso(Pantallas.TicketCrear)]
     public async Task<IActionResult> Crear(CancellationToken ct)
     {
         ViewData["Title"] = "Nuevo ticket";
         ViewBag.Combos = await CombosAsync(ct);
         LimitesAdjuntos();
+        ViewData["MaxCount"] = Math.Min(10, _tickets.MaxAdjuntosPorSubida);
+        ViewData["Accept"] = "image/*";
+        ViewData["Label"] = "Fotos (hasta 10)";
         return View(new TicketCrearViewModel());
     }
 
@@ -59,13 +65,24 @@ public class TicketsController : Controller
     public async Task<IActionResult> Crear(TicketCrearViewModel model, List<IFormFile>? adjuntos, CancellationToken ct)
     {
         ViewData["Title"] = "Nuevo ticket";
-        ViewBag.Combos = await CombosAsync(ct);
+        var combos = await CombosAsync(ct);
+        ViewBag.Combos = combos;
         LimitesAdjuntos();
+        ViewData["MaxCount"] = Math.Min(10, _tickets.MaxAdjuntosPorSubida);
+        ViewData["Accept"] = "image/*";
+        ViewData["Label"] = "Fotos (hasta 10)";
         if (!ModelState.IsValid) return View(model);
 
+        var tipoCorrectivo = combos.Tipos.FirstOrDefault(t => string.Equals(t.FcCodigo, "CORRECTIVO", StringComparison.OrdinalIgnoreCase));
+        if (tipoCorrectivo == null)
+        {
+            TempData["Error"] = "No está configurado el tipo Correctivo";
+            return View(model);
+        }
+
         var resp = await _tickets.CrearAsync(UsuarioId, model.FiSucursalId, model.FiUbicacionId, model.FcUbicacionDetalle,
-            model.FiActivoId, model.FiTipoMantenimientoId, model.FiCategoriaId, model.FiPrioridadId,
-            model.FcDescripcion, model.FdFechaSugerida, ct);
+            model.FiActivoId, tipoCorrectivo.FiId, model.FiCategoriaId, null,
+            model.FcDescripcion, null, ct, model.FiEdificioId);
 
         if (!resp.FbSucces)
         {
@@ -73,16 +90,15 @@ public class TicketsController : Controller
             return View(model);
         }
 
-        // Extraer id del fjData simple: {"ticket": "N", ...}
         var id = ExtraerId(resp.FjData, "ticket");
         var rechazados = new List<string>();
         if (id > 0 && adjuntos != null)
         {
             var validos = adjuntos.Where(x => x != null && x.Length > 0).ToList();
-            var max = _tickets.MaxAdjuntosPorSubida;
+            var max = Math.Min(10, _tickets.MaxAdjuntosPorSubida);
             if (validos.Count > max)
             {
-                rechazados.Add($"Solo se permiten {max} archivos por envío; se omitieron {validos.Count - max}.");
+                rechazados.Add($"Solo se permiten {max} fotos por envío; se omitieron {validos.Count - max}.");
                 validos = validos.Take(max).ToList();
             }
             foreach (var f in validos)
@@ -93,7 +109,7 @@ public class TicketsController : Controller
         }
 
         if (rechazados.Count > 0)
-            TempData["Error"] = "Ticket creado, pero algunos adjuntos no se guardaron. " + string.Join(" | ", rechazados);
+            TempData["Error"] = "Ticket creado, pero algunas fotos no se guardaron. " + string.Join(" | ", rechazados);
         TempData["Exito"] = resp.FcMensaje;
         return id > 0 ? RedirectToAction(nameof(Detalle), new { id }) : RedirectToAction(nameof(Index));
     }
@@ -251,6 +267,8 @@ public class TicketsController : Controller
             Materiales = det.Materiales,
             Encuesta = det.Encuesta,
             Comentarios = det.Comentarios,
+            Presupuestos = det.Presupuestos,
+            PresupuestoPasos = det.PresupuestoPasos,
             Acciones = acciones,
             Combos = await CombosAsync(ct),
             Adjuntos = adj.FbSucces ? adj.Datos : new List<AdjuntoModelo>()
@@ -272,14 +290,14 @@ public class TicketsController : Controller
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
     }
 
-    // Select2 AJAX: artículos SAP (OITM). Mín. 2 letras, máx. 30.
-    // User: "Si la cadena no está configurada... 'SAP no está configurado'"
+    // Autocompletar artículos SAP (OITM). Mín. 2 letras, máx. 30. Precio solo si hay lista de autoconsumo.
+    // User: "Si la cadena no está configurada... 'SAP no está configurado'" / no mostrar precio de venta.
     [HttpGet]
     public async Task<IActionResult> BuscarArticulosSap(string? q, CancellationToken ct)
     {
         var r = await _sap.BuscarArticulosAsync(q, ct);
         if (!r.FbConfigurado)
-            return Json(new { results = Array.Empty<object>(), error = r.FcMensaje ?? "SAP no está configurado" });
+            return Json(new { results = Array.Empty<object>(), error = r.FcMensaje ?? "SAP no está configurado", mostrarPrecio = false });
         var results = r.Datos.Select(a => new
         {
             id = a.FcCodigo,
@@ -288,9 +306,25 @@ public class TicketsController : Controller
             itemName = a.FcNombre,
             unidad = a.FcUnidad,
             existencia = a.FnExistencia,
-            costo = a.FnCostoPromedio
+            // Solo precio de autoconsumo; nunca AvgPrice/venta.
+            precio = r.FbMostrarPrecio ? a.FnPrecioAutoconsumo : (decimal?)null
         });
-        return Json(new { results, error = r.FcMensaje });
+        return Json(new { results, error = r.FcMensaje, mostrarPrecio = r.FbMostrarPrecio });
+    }
+
+    // Bodegas SAP del artículo elegido (OITW + OWHS), con existencia y costo. Solo lectura.
+    [HttpGet]
+    public async Task<IActionResult> BodegasArticuloSap(string? itemCode, CancellationToken ct)
+    {
+        var r = await _sap.BodegasArticuloAsync(itemCode, ct);
+        var results = r.Datos.Select(b => new
+        {
+            codigo = b.FcCodigo,
+            nombre = b.FcNombre,
+            existencia = b.FnExistencia,
+            costo = b.FnCostoPromedio
+        });
+        return Json(new { results, error = r.FbConfigurado ? r.FcMensaje : (r.FcMensaje ?? "SAP no está configurado") });
     }
 
     // Select2 AJAX: proveedores SAP (OCRD CardType=S).
@@ -311,9 +345,10 @@ public class TicketsController : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> CambiarPrioridad(int id, int prioridadId, CancellationToken ct)
+    // Reunión 2026-11-20: prioridad + categoría (opcional) en el mismo modal ("Establecer prioridad").
+    public async Task<IActionResult> CambiarPrioridad(int id, int? prioridadId, int? categoriaId, CancellationToken ct)
     {
-        var resp = await _tickets.CambiarPrioridadAsync(id, prioridadId, UsuarioId, RolCodigo, ct);
+        var resp = await _tickets.ClasificarAsync(id, prioridadId, categoriaId, UsuarioId, RolCodigo, ct);
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
     }
 
@@ -328,10 +363,26 @@ public class TicketsController : Controller
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
     }
 
+    /// <summary>
+    /// Guarda materiales del ticket. Preferido: <paramref name="materiales"/> = JSON lote
+    /// [{"c":"COD","d":"desc","q":1,"u":"UND","p":0},...]. Bodega no se pide (Compras).
+    /// </summary>
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> GuardarMaterial(int id, int? materialId, string descripcion, decimal cantidad, string? unidad, decimal costoUnitario, string? codigoSap, CancellationToken ct)
+    public async Task<IActionResult> GuardarMaterial(
+        int id, string? materiales,
+        int? materialId, string? descripcion, decimal? cantidad, string? unidad, decimal? costoUnitario, string? codigoSap,
+        CancellationToken ct)
     {
-        var resp = await _tickets.GuardarMaterialAsync(materialId, id, descripcion, cantidad, unidad, costoUnitario, codigoSap, UsuarioId, RolCodigo, ct);
+        RespuestaSp resp;
+        if (!string.IsNullOrWhiteSpace(materiales))
+        {
+            resp = await _tickets.GuardarMaterialesLoteAsync(id, materiales, UsuarioId, RolCodigo, ct);
+        }
+        else
+        {
+            // Compatibilidad: una sola fila (sin bodega).
+            resp = await _tickets.GuardarMaterialAsync(materialId, id, descripcion ?? "", cantidad ?? 0, unidad, costoUnitario ?? 0, codigoSap, null, UsuarioId, RolCodigo, ct);
+        }
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
     }
 
@@ -361,6 +412,22 @@ public class TicketsController : Controller
     public async Task<IActionResult> Comentario(int id, string comentario, bool interno = false, CancellationToken ct = default)
     {
         var resp = await _tickets.AgregarComentarioAsync(id, comentario, interno, UsuarioId, RolCodigo, ct);
+        return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
+    }
+
+    // Presupuesto del proveedor externo (mig 117): monto + cotización; jefatura aprueba o rechaza.
+    [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(110_000_000)]
+    public async Task<IActionResult> GuardarPresupuesto(int id, decimal monto, string? descripcion, IFormFile? cotizacion, CancellationToken ct)
+    {
+        var resp = await _tickets.GuardarPresupuestoAsync(id, monto, descripcion, cotizacion, UsuarioId, RolCodigo, ct);
+        return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    // Aprobación escalonada (mig 118): accion = APROBAR, RECHAZAR o ESCALAR.
+    public async Task<IActionResult> DecidirPresupuesto(int id, int presupuestoId, string? accion, string? comentario, CancellationToken ct)
+    {
+        var resp = await _tickets.DecidirPresupuestoAsync(id, presupuestoId, accion, comentario, UsuarioId, RolCodigo, ct);
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
     }
 

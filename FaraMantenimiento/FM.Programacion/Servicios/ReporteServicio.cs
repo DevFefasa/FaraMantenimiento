@@ -44,6 +44,10 @@ public class ReporteServicio
 
     public Task<(RespuestaSp Cabecera, List<ReporteSatisfaccionResumenModelo> Resumen, List<ReporteSatisfaccionDetalleModelo> Detalle)> SatisfaccionAsync(ReporteFiltroModelo f, CancellationToken ct = default) =>
         _repo.SatisfaccionAsync(NormalizarFiltro(f), ct);
+    public Task<(RespuestaSp Cabecera, List<TicketCalendarioDiaModelo> Dias, List<TicketCalendarioItemModelo> Tickets)> TicketCalendarioAsync(DateTime desde, DateTime hasta, int? sucursalId, string? baseFecha, CancellationToken ct = default) =>
+        _repo.TicketCalendarioAsync(desde, hasta, sucursalId, baseFecha, ct);
+    public Task<(RespuestaSp Cabecera, List<ReporteSatisfaccionResponsableModelo> PorResponsable, List<ReporteSatisfaccionComentarioModelo> Comentarios)> SatisfaccionComentariosAsync(ReporteFiltroModelo f, CancellationToken ct = default) =>
+        _repo.SatisfaccionComentariosAsync(NormalizarFiltro(f), ct);
 
     public Task<RespuestaSp<ReporteTendenciaModelo>> TendenciaAsync(ReporteFiltroModelo f, CancellationToken ct = default) =>
         _repo.TendenciaAsync(NormalizarFiltro(f), ct);

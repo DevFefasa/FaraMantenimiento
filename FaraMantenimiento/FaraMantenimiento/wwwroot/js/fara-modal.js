@@ -37,7 +37,8 @@
 
     function esOk(r) { return !!(r && (r.fbSucces === true || r.fbSucces === 1 || r.fbSucces === '1' || r.FbSucces === true)); }
 
-    function abrir(url, titulo, recargar) {
+    // alGuardar(respuesta, formData): opcional; si viene, no se recarga la página (p. ej. "+" en Tickets/Crear).
+    function abrir(url, titulo, recargar, alGuardar) {
         var el = asegurarModal();
         var cuerpo = el.querySelector('#faraModalCuerpo');
         el.querySelector('#faraModalTitulo').textContent = titulo || '';
@@ -69,6 +70,7 @@
                 if (esOk(r)) {
                     modal.hide();
                     FaraComun.toast(true, r.fcMensaje || r.FcMensaje || 'Guardado correctamente');
+                    if (typeof alGuardar === 'function') { alGuardar(r, datos); return; }
                     setTimeout(function () { if (recargar) window.location.href = recargar; else window.location.reload(); }, 700);
                 } else {
                     FaraComun.mostrarMensaje(r);

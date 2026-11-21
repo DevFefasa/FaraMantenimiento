@@ -1,0 +1,138 @@
+@model FaraMantenimiento.ViewModels.Montacargas.MontacargasListaViewModel
+@using FM.Programacion.Servicios
+@* Callers: MontacargasController.Index. Sin MONTACARGAS_GESTION solo ve sus registros. *@
+@{
+    var m = Model;
+    var pendientes = m.VeTodos ? m.Equipos.Where(e => !e.FbInspeccionHoy && (!m.SucursalId.HasValue || e.FiSucursalId == m.SucursalId)).ToList() : new();
+    static string Tipo(string t) => t switch
+    {
+        "INSPECCION" => "Inspección", "ANOMALIA" => "Anomalía", "GAS" => "Gas LPG", "SALIDA" => "Salida", "RECEPCION" => "Recepción", _ => t
+    };
+    static (string Texto, string Color) Estado(FM.OrigenDatos.Modelos.Montacargas.MontacargasRegistroListaModelo r) => r.FcTipo switch
+    {
+        "INSPECCION" => r.FcResultado switch
+        {
+            "SIN_FALLA" => r.FiMalos > 0 ? ($"{r.FiMalos} punto(s) malo(s)", "#d97706") : ("Sin falla", "#16a34a"),
+            "CON_FALLA" => ("Con falla", "#d97706"),
+            "NO_SEGURO" => ("No seguro", "#dc2626"),
+            _ => ("—", "#6c757d")
+        },
+        "ANOMALIA" => r.FcPuedeOperar switch
+        {
+            "SI" => ("Puede operar", "#d97706"), "REVISION" => ("Requiere revisión", "#d97706"), "NO" => ("No puede operar", "#dc2626"), _ => ("—", "#6c757d")
+        },
+        "GAS" => r.FbCondicionInsegura == true ? ("Condición insegura", "#dc2626") : ($"{r.FnLibrasGas:0.##} lbs", "#16a34a"),
+        _ => (r.FcCondicionNombre ?? "—", r.FcCondicionNombre is "Operativo" ? "#16a34a" : "#d97706")
+    };
+}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">Registros de montacargas</h1>
+    <div class="d-flex flex-wrap gap-2">
+        @if (m.VeTodos)
+        {
+            <a asp-action="Equipos" class="btn btn-outline-secondary" style="min-height:40px"><i class="ti ti-forklift me-1"></i>Equipos</a>
+        }
+        <a asp-action="Nuevo" class="btn btn-primary" style="min-height:40px"><i class="ti ti-plus me-1"></i>Nuevo registro</a>
+    </div>
+</div>
+
+@if (pendientes.Count > 0)
+{
+    <div class="card mb-3 border-warning">
+        <div class="card-body py-3">
+            <div class="fw-semibold mb-2"><i class="ti ti-alert-circle text-warning me-1"></i>Sin inspección hoy (@pendientes.Count)</div>
+            <div class="d-flex flex-wrap gap-2">
+                @foreach (var e in pendientes)
+                {
+                    <a class="fara-badge text-decoration-none" style="--fara-badge-color:#d97706" asp-action="Nuevo" asp-route-montacargasId="@e.FiId" title="Llenar inspección">@e.FcNombre</a>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+<form method="get" class="card mb-3">
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1" for="desde">Desde</label>
+            <input type="date" class="form-control" id="desde" name="desde" value="@m.Desde?.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1" for="hasta">Hasta</label>
+            <input type="date" class="form-control" id="hasta" name="hasta" value="@m.Hasta?.ToString("yyyy-MM-dd")" />
+        </div>
+        @if (m.VeTodos)
+        {
+            <div class="col-12 col-md-2">
+                <label class="form-label small mb-1" for="sucursalId">Sucursal</label>
+                <select class="form-select" id="sucursalId" name="sucursalId">
+                    <option value="">Todas</option>
+                    @foreach (var s in m.Sucursales)
+                    {
+                        <option value="@s.FiId" selected="@(m.SucursalId == s.FiId)">@s.FcNombre</option>
+                    }
+                </select>
+            </div>
+        }
+        <div class="col-12 col-md-3">
+            <label class="form-label small mb-1" for="montacargasId">Montacargas</label>
+            <select class="form-select" id="montacargasId" name="montacargasId">
+                <option value="">Todos</option>
+                @foreach (var e in m.Equipos)
+                {
+                    <option value="@e.FiId" selected="@(m.MontacargasId == e.FiId)">@e.FcNombre</option>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-md-2">
+            <label class="form-label small mb-1" for="tipo">Tipo</label>
+            <select class="form-select" id="tipo" name="tipo">
+                <option value="">Todos</option>
+                @foreach (var t in MontacargasTipos.Todos)
+                {
+                    <option value="@t.Codigo" selected="@(m.Tipo == t.Codigo)">@Tipo(t.Codigo)</option>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-md-1 d-grid">
+            <button type="submit" class="btn btn-primary" style="min-height:40px">Filtrar</button>
+        </div>
+    </div>
+</form>
+
+<div class="table-responsive">
+<table class="table table-hover align-middle fara-tabla-movil" data-fara-tabla data-por-pagina="25">
+    <thead><tr>
+        <th class="fara-col-accion">Acciones</th>
+        <th>Fecha</th><th>Tipo</th><th>Montacargas</th><th>Sucursal</th><th>Operador</th><th>Turno</th><th>Horómetro</th><th>Estado</th><th>Ticket</th>
+    </tr></thead>
+    <tbody>
+    @if (m.Registros.Count == 0)
+    {
+        <tr><td colspan="10" class="text-muted">No hay registros en el período.</td></tr>
+    }
+    @foreach (var r in m.Registros)
+    {
+        var est = Estado(r);
+        <tr>
+            <td class="fara-col-accion" data-label="Acciones"><a class="btn btn-sm btn-outline-primary" asp-action="Detalle" asp-route-id="@r.FiId">Ver</a></td>
+            <td data-label="Fecha" data-orden="@r.FdFecha.ToString("yyyyMMddHHmm")">@r.FdFecha.ToString("dd/MM/yyyy HH:mm")</td>
+            <td data-label="Tipo">@Tipo(r.FcTipo)</td>
+            <td data-label="Montacargas">@r.FcMontacargasNombre</td>
+            <td data-label="Sucursal">@r.FcSucursalNombre</td>
+            <td data-label="Operador">@r.FcUsuarioNombre</td>
+            <td data-label="Turno">@MontacargasTipos.Nombre(MontacargasTipos.Turnos, r.FcTurno)</td>
+            <td data-label="Horómetro" data-orden="@r.FnHorometro">@r.FnHorometro.ToString("0.0")</td>
+            <td data-label="Estado"><span class="fara-badge" style="--fara-badge-color:@est.Color">@est.Texto</span></td>
+            <td data-label="Ticket">
+                @if (r.FiTicketId is > 0)
+                {
+                    <a href="/Tickets/Detalle/@r.FiTicketId">@r.FcTicketNumero</a>
+                }
+                else { <span class="text-muted">—</span> }
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+</div>

@@ -1,0 +1,13 @@
+@model FaraMantenimiento.ViewModels.Montacargas.MontacargasEquipoViewModel
+@* Versión página (teléfono) del formulario de equipo. *@
+<div class="mb-3">
+    <a asp-action="Equipos" class="small text-decoration-none">← Equipos</a>
+    <h1 class="h4 mb-0">@ViewData["Title"]</h1>
+</div>
+<div class="card"><div class="card-body">
+    <partial name="_FormularioEquipo" model="Model" />
+</div></div>
+
+@section Scripts {
+    <script src="~/js/montacargas.js" asp-append-version="true"></script>
+}

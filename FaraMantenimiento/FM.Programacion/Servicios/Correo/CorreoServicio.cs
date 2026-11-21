@@ -95,6 +95,97 @@ public class CorreoServicio
         return EncolarTicketAsync(fiTicketId, evento, _ => new[] { GruposCorreo.Solicitante }, comentario, null, cierreAutomatico, fiUsuarioId, ct);
     }
 
+    /// <summary>Encuesta no conforme: avisa al responsable y a mantenimiento que el ticket volvió a proceso.</summary>
+    public Task<int> EncolarNoConformeAsync(int fiTicketId, string? comentario, int? fiUsuarioId, CancellationToken ct = default) =>
+        EncolarTicketAsync(fiTicketId, EventosCorreo.TicketNoConforme, _ => new[] { GruposCorreo.Responsable, GruposCorreo.Mantenimiento },
+            comentario, null, false, fiUsuarioId, ct);
+
+    /// <summary>Ejecución registrada (petición 2026-11-17): avisa al solicitante qué se hizo.</summary>
+    public Task<int> EncolarEjecucionAsync(int fiTicketId, string? trabajo, int? fiUsuarioId, CancellationToken ct = default) =>
+        EncolarTicketAsync(fiTicketId, EventosCorreo.TicketEjecucion, _ => new[] { GruposCorreo.Solicitante },
+            trabajo, null, false, fiUsuarioId, ct);
+
+    /// <summary>
+    /// Presupuesto del proveedor: enviado → jefatura (si nadie tiene correo, mantenimiento);
+    /// aprobado/rechazado → mantenimiento.
+    /// </summary>
+    public Task<int> EncolarPresupuestoAsync(int fiTicketId, string evento, string? extra, int? fiUsuarioId, CancellationToken ct = default) =>
+        evento == EventosCorreo.PresupuestoEnviado
+            ? EncolarTicketAsync(fiTicketId, evento, _ => new[] { GruposCorreo.Jefatura }, extra, null, false, fiUsuarioId, ct,
+                gruposRespaldo: new[] { GruposCorreo.Mantenimiento })
+            : EncolarTicketAsync(fiTicketId, evento, _ => new[] { GruposCorreo.Mantenimiento }, extra, null, false, fiUsuarioId, ct);
+
+    /// <summary>
+    /// Aprobación escalonada (mig 118): presupuesto por aprobar a los aprobadores de un nivel (usuarios dados).
+    /// Devuelve cuántos se encolaron, o -1 si no se pudieron leer los datos del ticket.
+    /// </summary>
+    public async Task<int> EncolarPresupuestoAprobadoresAsync(int fiTicketId, IEnumerable<CorreoDestinatarioModelo> aprobadores,
+        string? extra, int? fiUsuarioId, CancellationToken ct = default)
+    {
+        try
+        {
+            var (cab, tickets, _) = await _repo.TicketDatosAsync(fiTicketId, ct);
+            var t = tickets.FirstOrDefault();
+            if (!cab.FbSucces || t == null) return -1;
+            var n = 0;
+            foreach (var (_, d) in Elegir(aprobadores, new[] { GruposCorreo.Jefatura }))
+            {
+                var correo = PlantillaCorreo.Ticket(EventosCorreo.PresupuestoEnviado, GruposCorreo.Jefatura, d.FcNombre, t, _cfg.UrlBase, extra);
+                if (await EncolarAsync(d.FcCorreo, correo, EventosCorreo.PresupuestoEnviado, fiTicketId, fiUsuarioId, ct)) n++;
+            }
+            return n;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log.LogError(ex, "Error al encolar el presupuesto a los aprobadores del ticket {Ticket}", fiTicketId);
+            return -1;
+        }
+    }
+
+    /// <summary>Responsables (con correo) que tiene el ticket ahora; se lee antes de reasignar.</summary>
+    public async Task<List<CorreoDestinatarioModelo>> ResponsablesActualesAsync(int fiTicketId, CancellationToken ct = default)
+    {
+        try
+        {
+            var (cab, _, destinatarios) = await _repo.TicketDatosAsync(fiTicketId, ct);
+            return cab.FbSucces
+                ? destinatarios.Where(d => d.FcGrupo == GruposCorreo.Responsable && CorreoLista.EsValido(d.FcCorreo)).ToList()
+                : new List<CorreoDestinatarioModelo>();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log.LogError(ex, "Error al leer el responsable del ticket {Ticket}", fiTicketId);
+            return new List<CorreoDestinatarioModelo>();
+        }
+    }
+
+    /// <summary>Reasignación: avisa al responsable anterior que ya no atiende el ticket (si no sigue siendo responsable).</summary>
+    public async Task<int> EncolarResponsableRetiradoAsync(int fiTicketId, IReadOnlyCollection<CorreoDestinatarioModelo> anteriores,
+        int? fiUsuarioId, CancellationToken ct = default)
+    {
+        if (anteriores.Count == 0) return 0;
+        try
+        {
+            var (cab, tickets, destinatarios) = await _repo.TicketDatosAsync(fiTicketId, ct);
+            var t = tickets.FirstOrDefault();
+            if (!cab.FbSucces || t == null) return -1;
+            var actuales = destinatarios.Where(d => d.FcGrupo == GruposCorreo.Responsable)
+                .Select(d => d.FcCorreo.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var n = 0;
+            foreach (var d in anteriores.Where(a => !actuales.Contains(a.FcCorreo.Trim())))
+            {
+                var correo = PlantillaCorreo.Ticket(EventosCorreo.TicketReasignado, GruposCorreo.Responsable, d.FcNombre, t, _cfg.UrlBase);
+                if (await EncolarAsync(d.FcCorreo, correo, EventosCorreo.TicketReasignado, fiTicketId, fiUsuarioId, ct)) n++;
+            }
+            return n;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log.LogError(ex, "Error al encolar el aviso de reasignación del ticket {Ticket}", fiTicketId);
+            return -1;
+        }
+    }
+
     /// <summary>
     /// Alertas SLA nuevas (slaalerta.fbCorreoEncolado = 0) → responsable y jefatura
     /// (si ninguno tiene correo, a mantenimiento). Cada alerta se marca para no repetir.

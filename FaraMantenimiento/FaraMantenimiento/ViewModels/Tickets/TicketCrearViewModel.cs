@@ -8,6 +8,9 @@ public class TicketCrearViewModel
     [Display(Name = "Sucursal")]
     public int FiSucursalId { get; set; }
 
+    [Display(Name = "Edificio")]
+    public int? FiEdificioId { get; set; }
+
     [Display(Name = "Ubicación")]
     public int? FiUbicacionId { get; set; }
 
@@ -18,24 +21,13 @@ public class TicketCrearViewModel
     [Display(Name = "Activo")]
     public int? FiActivoId { get; set; }
 
-    [Required(ErrorMessage = "El tipo es obligatorio")]
-    [Display(Name = "Tipo de mantenimiento")]
-    public int FiTipoMantenimientoId { get; set; }
-
-    [Required(ErrorMessage = "La categoría es obligatoria")]
+    // Categoría opcional; prioridad y tipo los fija Mantenimiento / el SP (CORRECTIVO).
     [Display(Name = "Categoría")]
-    public int FiCategoriaId { get; set; }
-
-    [Required(ErrorMessage = "La prioridad es obligatoria")]
-    [Display(Name = "Prioridad")]
-    public int FiPrioridadId { get; set; }
+    public int? FiCategoriaId { get; set; }
 
     [Required(ErrorMessage = "La descripción es obligatoria")]
     [Display(Name = "Descripción")]
     public string FcDescripcion { get; set; } = "";
-
-    [Display(Name = "Fecha sugerida")]
-    public DateTime? FdFechaSugerida { get; set; }
 }
 
 public class TicketListaViewModel
@@ -57,6 +49,8 @@ public class TicketDetalleViewModel
     public List<FM.OrigenDatos.Modelos.Tickets.TicketMaterialModelo> Materiales { get; set; } = new();
     public FM.OrigenDatos.Modelos.Tickets.TicketEncuestaModelo? Encuesta { get; set; }
     public List<FM.OrigenDatos.Modelos.Tickets.TicketComentarioModelo> Comentarios { get; set; } = new();
+    public List<FM.OrigenDatos.Modelos.Tickets.TicketPresupuestoModelo> Presupuestos { get; set; } = new();
+    public List<FM.OrigenDatos.Modelos.Tickets.TicketPresupuestoPasoModelo> PresupuestoPasos { get; set; } = new();
     public FM.Programacion.Servicios.Tickets.TicketAccionesDisponibles Acciones { get; set; } = new();
     public FM.OrigenDatos.Modelos.Catalogos.CatalogoCombosModelo? Combos { get; set; }
     public List<FM.OrigenDatos.Modelos.Adjunto.AdjuntoModelo> Adjuntos { get; set; } = new();

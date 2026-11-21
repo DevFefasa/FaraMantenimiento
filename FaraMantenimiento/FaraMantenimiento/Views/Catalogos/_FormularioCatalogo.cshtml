@@ -28,6 +28,65 @@
             <input class="form-control" name="fcDescripcion" id="fcDescripcion" value="@Model.FcDescripcion" />
         </div>
     }
+    else if (tipo == "aprobaciones")
+    {
+        @* Niveles de aprobación de presupuestos (mig 119): rol O usuario; monto límite en parametro (vacío = sin límite). *@
+        <div class="col-12 col-md-4">
+            <label class="form-label" for="fiNivel">Nivel</label>
+            <input type="number" min="1" step="1" class="form-control" name="fiNivel" id="fiNivel" value="@(Model.FiNivel > 0 ? Model.FiNivel : null)" required />
+            <div class="form-text">1 aprueba primero; si excede su límite escala al 2, etc.</div>
+        </div>
+        <div class="col-12 col-md-8">
+            <label class="form-label" for="fcNombre">Nombre</label>
+            <input class="form-control" name="fcNombre" id="fcNombre" value="@Model.FcNombre" maxlength="100" required placeholder="Ej.: Encargado, Jefatura, Gerencia" />
+        </div>
+        <div class="col-12 col-md-6">
+            <label class="form-label" for="fiUsuarioId">Usuario que aprueba</label>
+            <select class="form-select" name="fiUsuarioId" id="fiUsuarioId">
+                <option value="">(Ninguno)</option>
+                @foreach (var u in (IEnumerable<FM.OrigenDatos.Modelos.Seguridad.UsuarioModelo>)(ViewBag.UsuariosSistema
+                    ?? Array.Empty<FM.OrigenDatos.Modelos.Seguridad.UsuarioModelo>()))
+                {
+                    if (Model.FiUsuarioId == u.FiId) { <option value="@u.FiId" selected>@u.FcNombre (@u.FcUsuario)</option> }
+                    else { <option value="@u.FiId">@u.FcNombre (@u.FcUsuario)</option> }
+                }
+            </select>
+            <div class="form-text">Si el usuario no aparece, debe entrar una vez al sistema con su cuenta.</div>
+        </div>
+        <div class="col-12 col-md-6">
+            <label class="form-label" for="fiRolId">o Rol que aprueba</label>
+            <select class="form-select" name="fiRolId" id="fiRolId">
+                <option value="">(Ninguno)</option>
+                @foreach (var r in (IEnumerable<FM.OrigenDatos.Modelos.Seguridad.RolModelo>)(ViewBag.RolesSistema
+                    ?? Array.Empty<FM.OrigenDatos.Modelos.Seguridad.RolModelo>()))
+                {
+                    if (Model.FiRolId == r.FiId) { <option value="@r.FiId" selected>@r.FcNombre</option> }
+                    else { <option value="@r.FiId">@r.FcNombre</option> }
+                }
+            </select>
+            <div class="form-text">Elija usuario o rol, no ambos. Sin ninguno, el nivel se salta.</div>
+        </div>
+        <div class="col-12 col-md-6">
+            <label class="form-label" for="fcMontoLimite">Monto límite (L)</label>
+            <input type="number" min="0" step="0.01" class="form-control" name="fcMontoLimite" id="fcMontoLimite" value="@Model.FcMontoLimite" placeholder="Sin límite definido" />
+            <div class="form-text">@(Model.FbUltimo ? "Es el último nivel: no tiene límite aunque se escriba un monto." : "Vacío = sin límite definido. Por encima de este monto solo puede escalar o rechazar.")</div>
+        </div>
+    }
+    else if ((tipo is "activos" or "sucursales" or "ubicaciones" or "edificios") && Model.FiId == 0)
+    {
+        @* Mig 110/113/123: código automático si se deja vacío. *@
+        var ejemplo = tipo switch { "activos" => "GUADALUPE-013", "sucursales" => "SAN_LORENZO", "edificios" => "GUADALUPE_TIENDA", _ => "SAN_LORENZO_BODEGA" };
+        var maxCod = tipo == "edificios" ? 40 : 30;
+        <div class="col-12 col-md-6">
+            <label class="form-label" for="fcCodigo">Código <span class="text-muted fw-normal">(opcional)</span></label>
+            <input class="form-control" name="fcCodigo" id="fcCodigo" value="@Model.FcCodigo" placeholder="Automático" maxlength="@maxCod" />
+            <div class="form-text">Déjelo vacío y se genera solo (ej.: @ejemplo).</div>
+        </div>
+        <div class="col-12 col-md-6">
+            <label class="form-label" for="fcNombre">Nombre</label>
+            <input class="form-control" name="fcNombre" id="fcNombre" value="@Model.FcNombre" required />
+        </div>
+    }
     else
     {
         <div class="col-12 col-md-6">
@@ -43,12 +102,12 @@
     @if (tipo == "sucursales")
     {
         <div class="col-12 col-md-6">
-            <label class="form-label" for="fcTipo">Tipo</label>
+            <label class="form-label" for="fcTipo">Tipo de lugar</label>
             <select class="form-select" name="fcTipo" id="fcTipo" required>
-                @foreach (var t in new[] { "SUCURSAL", "AREA", "DEPARTAMENTO" })
+                @foreach (var (t, texto) in new[] { ("SUCURSAL", "Sucursal"), ("AREA", "Área"), ("DEPARTAMENTO", "Departamento") })
                 {
-                    if (Model.FcTipo == t) { <option value="@t" selected>@t</option> }
-                    else { <option value="@t">@t</option> }
+                    if (Model.FcTipo == t) { <option value="@t" selected>@texto</option> }
+                    else { <option value="@t">@texto</option> }
                 }
             </select>
         </div>
@@ -89,6 +148,32 @@
         </div>
     }
 
+    @if (tipo == "edificios")
+    {
+        <div class="col-12 col-md-6">
+            <label class="form-label" for="fiSucursalId">Sucursal</label>
+            <select class="form-select" name="fiSucursalId" id="fiSucursalId" required>
+                <option value="">Seleccione...</option>
+                @foreach (var s in c.Sucursales)
+                {
+                    if (Model.FiSucursalId == s.FiId) { <option value="@s.FiId" selected>@s.FcNombre</option> }
+                    else { <option value="@s.FiId">@s.FcNombre</option> }
+                }
+            </select>
+        </div>
+        <div class="col-12 col-md-6">
+            <label class="form-label" for="fcTipo">Tipo de edificio</label>
+            <select class="form-select" name="fcTipo" id="fcTipo" required>
+                <option value="">Seleccione...</option>
+                @foreach (var t in c.TiposEdificio)
+                {
+                    if (Model.FcTipo == t.FcCodigo) { <option value="@t.FcCodigo" selected>@t.FcNombre</option> }
+                    else { <option value="@t.FcCodigo">@t.FcNombre</option> }
+                }
+            </select>
+        </div>
+    }
+
     @if (tipo == "ubicaciones")
     {
         <div class="col-12 col-md-6">
@@ -99,6 +184,17 @@
                 {
                     if (Model.FiSucursalId == s.FiId) { <option value="@s.FiId" selected>@s.FcNombre</option> }
                     else { <option value="@s.FiId">@s.FcNombre</option> }
+                }
+            </select>
+        </div>
+        <div class="col-12 col-md-6">
+            <label class="form-label" for="fiEdificioId">Edificio</label>
+            <select class="form-select" name="fiEdificioId" id="fiEdificioId">
+                <option value="">(Opcional)</option>
+                @foreach (var e in c.Edificios)
+                {
+                    if (Model.FiEdificioId == e.FiId) { <option value="@e.FiId" selected data-suc="@e.FiSucursalId">@e.FcNombre</option> }
+                    else { <option value="@e.FiId" data-suc="@e.FiSucursalId">@e.FcNombre</option> }
                 }
             </select>
         </div>
@@ -117,6 +213,10 @@
         <div class="col-12 col-md-6">
             <label class="form-label" for="fcSerie">Serie</label>
             <input class="form-control" name="fcSerie" id="fcSerie" value="@Model.FcSerie" />
+        </div>
+        <div class="col-12 col-md-6">
+            <label class="form-label" for="fcInventario">Inventario</label>
+            <input class="form-control" name="fcInventario" id="fcInventario" value="@Model.FcInventario" maxlength="50" placeholder="Nº de inventario / placa" />
         </div>
         <div class="col-12 col-md-6">
             <label class="form-label" for="fiSucursalId">Sucursal</label>
@@ -181,7 +281,7 @@
         </div></div>
     }
 
-    @if (tipo == "categorias" || tipo == "motivos")
+    @if (tipo == "categorias" || tipo == "motivos" || tipo == "medidas")
     {
         <div class="col-12 col-md-6">
             <label class="form-label" for="fiOrden">Orden</label>

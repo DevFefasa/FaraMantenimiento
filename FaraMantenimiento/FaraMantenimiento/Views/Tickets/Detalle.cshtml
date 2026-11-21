@@ -35,7 +35,15 @@
         <div class="d-flex flex-wrap gap-2">
             @* Callers: TicketsController.Detalle. Schema: FcEstadoColor/FcPrioridadColor. Instrucción: badges estado.fcColor. *@
             <span class="fara-badge" style="--fara-badge-color:@ColorSeguro(t.FcEstadoColor)">@t.FcEstadoNombre</span>
-            <span class="fara-badge" style="--fara-badge-color:@ColorSeguro(t.FcPrioridadColor)">@t.FcPrioridadNombre</span>
+            @if (t.FiPrioridadId.HasValue)
+            {
+                <span class="fara-badge" style="--fara-badge-color:@ColorSeguro(t.FcPrioridadColor)">@t.FcPrioridadNombre</span>
+            }
+            else
+            {
+                @* Mig 122/125: la prioridad la establece Mantenimiento al evaluar. *@
+                <span class="fara-badge" style="--fara-badge-color:#6c757d" title="Mantenimiento la establece al evaluar">Prioridad: Sin asignar</span>
+            }
             @if (t.FbReincidencia)
             {
                 <span class="fara-badge" style="--fara-badge-color:#d97706">Reincidencia@(string.IsNullOrEmpty(t.FcTicketReincidenteNumero) ? "" : $" · {t.FcTicketReincidenteNumero}")</span>
@@ -65,7 +73,7 @@
                 <div class="col-6 col-md-4"><strong>Ubicación</strong><div>@(t.FcUbicacionNombre ?? t.FcUbicacionDetalle ?? "—")</div></div>
                 <div class="col-6 col-md-4"><strong>Activo</strong><div>@(t.FcActivoNombre ?? "—")</div></div>
                 <div class="col-6 col-md-4"><strong>Tipo</strong><div>@t.FcTipoNombre</div></div>
-                <div class="col-6 col-md-4"><strong>Categoría</strong><div>@t.FcCategoriaNombre</div></div>
+                <div class="col-6 col-md-4"><strong>Categoría</strong><div>@(string.IsNullOrWhiteSpace(t.FcCategoriaNombre) ? "Sin asignar" : t.FcCategoriaNombre)</div></div>
                 @if (t.FdFechaSugerida.HasValue)
                 {
                     <div class="col-6 col-md-4"><strong>Fecha sugerida</strong><div>@t.FdFechaSugerida.Value.ToString("dd/MM/yyyy HH:mm")</div></div>
@@ -96,6 +104,92 @@
             }
         </div>
 
+        @* Presupuesto del proveedor externo (mig 117): jefatura lo aprueba antes de iniciar el trabajo. *@
+        @if (a.PresupuestoRequerido || Model.Presupuestos.Any())
+        {
+            <div class="border rounded p-3 mb-3" id="seccionPresupuesto">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h2 class="h6 mb-0">Presupuesto del proveedor</h2>
+                    @if (a.PresupuestoAprobadoMonto.HasValue)
+                    {
+                        <span class="fara-badge" style="--fara-badge-color:#16a34a">Aprobado @Lps(a.PresupuestoAprobadoMonto)</span>
+                    }
+                    else if (a.PresupuestoPendienteId.HasValue)
+                    {
+                        <span class="fara-badge" style="--fara-badge-color:#d97706">Pendiente de @((a.PresupuestoNivelActualNombre ?? "aprobación").ToLowerInvariant())</span>
+                    }
+                </div>
+                @if (a.PresupuestoAprobadoMonto.HasValue && (t.FnCostoProveedor ?? 0) > 0)
+                {
+                    var dif = t.FnCostoProveedor!.Value - a.PresupuestoAprobadoMonto.Value;
+                    <p class="small mb-2">
+                        Costo real del proveedor: <strong>@Lps(t.FnCostoProveedor)</strong>
+                        @if (dif != 0) { <span class="@(dif > 0 ? "text-danger" : "text-success")">(@(dif > 0 ? "+" : "−")@Lps(Math.Abs(dif)) contra lo aprobado)</span> }
+                    </p>
+                }
+                @if (!Model.Presupuestos.Any())
+                {
+                    <p class="small text-muted mb-0">Aún no hay presupuesto. El trabajo no puede iniciar hasta que se apruebe uno.</p>
+                }
+                else
+                {
+                    <ul class="list-unstyled small mb-0">
+                    @foreach (var p in Model.Presupuestos)
+                    {
+                        var (color, texto) = p.FcEstado switch
+                        {
+                            "APROBADO" => ("#16a34a", "Aprobado"),
+                            "RECHAZADO" => ("#dc2626", "Rechazado"),
+                            _ => ("#d97706", "Pendiente")
+                        };
+                        <li class="border-start border-3 ps-2 mb-3" style="border-color:@color !important">
+                            <div class="d-flex flex-wrap justify-content-between gap-2">
+                                <strong>@Lps(p.FnMonto) · @(p.FcProveedorNombre ?? "Proveedor")</strong>
+                                <span class="fara-badge" style="--fara-badge-color:@color">@texto</span>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(p.FcDescripcion)) { <div style="white-space:pre-wrap">@p.FcDescripcion</div> }
+                            @if (p.FiAdjuntoId.HasValue)
+                            {
+                                <a href="/Adjuntos/Ver/@p.FiAdjuntoId" target="_blank" rel="noopener"><i class="ti ti-paperclip me-1"></i>@(p.FcAdjuntoNombre ?? "Cotización")</a>
+                            }
+                            <div class="text-muted">Enviado por @(p.FcCreadoPorNombre ?? "—") el @p.FdCreado.ToString("dd/MM/yyyy HH:mm")</div>
+                            @if (p.FdDecision.HasValue)
+                            {
+                                <div class="text-muted">@texto por @(p.FcDecididoPorNombre ?? "—") el @p.FdDecision.Value.ToString("dd/MM/yyyy HH:mm")@(string.IsNullOrWhiteSpace(p.FcComentarioDecision) ? "" : ": " + p.FcComentarioDecision)</div>
+                            }
+                            @* Historial de la aprobación escalonada (mig 118). *@
+                            @{ var pasos = Model.PresupuestoPasos.Where(x => x.FiPresupuestoId == p.FiId).ToList(); }
+                            @if (pasos.Any())
+                            {
+                                <details class="mt-1" @(p.FcEstado == "PENDIENTE" ? "open" : "")>
+                                    <summary class="text-primary" style="cursor:pointer">Historial de aprobación (@pasos.Count)</summary>
+                                    <ol class="list-unstyled mt-1 mb-0">
+                                    @foreach (var ps in pasos)
+                                    {
+                                        var (pc, pt) = ps.FcAccion switch
+                                        {
+                                            "APROBADO" => ("#16a34a", "Aprobó"),
+                                            "RECHAZADO" => ("#dc2626", "Rechazó"),
+                                            "ESCALADO" => ("#7c3aed", "Escaló"),
+                                            _ => ("#2563eb", "Envió")
+                                        };
+                                        <li class="mb-1">
+                                            <span class="fara-badge" style="--fara-badge-color:@pc">@pt</span>
+                                            <strong>@(ps.FcUsuarioNombre ?? "—")</strong>
+                                            <span class="text-muted">· @(ps.FcAccion == "ENVIADO" ? "a " : "nivel ")@(ps.FcNivelNombre ?? "—") · @Lps(ps.FnMonto) · @ps.FdFecha.ToString("dd/MM/yyyy HH:mm")</span>
+                                            @if (!string.IsNullOrWhiteSpace(ps.FcComentario)) { <div style="white-space:pre-wrap">@ps.FcComentario</div> }
+                                        </li>
+                                    }
+                                    </ol>
+                                </details>
+                            }
+                        </li>
+                    }
+                    </ul>
+                }
+            </div>
+        }
+
         @*
           Callers: Tickets/Detalle. API: tabla materiales + fcCodigoSap. Schema: ticketmaterial (mig 91).
           Confirm: claude2 toca otras secciones; solo materiales/proveedor aquí.
@@ -104,6 +198,7 @@
         <div class="border rounded p-3 mb-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <h2 class="h6 mb-0">Materiales</h2>
+                <span class="small text-muted">Solo informativo (costo del ticket)</span>
             </div>
             <div class="table-responsive">
                 <table class="table table-sm fara-tabla-movil">
@@ -128,7 +223,7 @@
         <div class="border rounded p-3 mb-3">
             <h2 class="h6">Adjuntos</h2>
             @{
-                var etapas = new[] { ("SOLICITUD", "Solicitud"), ("ANTES", "Antes"), ("DESPUES", "Después") };
+                var etapas = new[] { ("SOLICITUD", "Solicitud"), ("ANTES", "Antes"), ("DESPUES", "Después"), ("COTIZACION", "Cotización del proveedor") };
             }
             @foreach (var (cod, titulo) in etapas)
             {
@@ -179,12 +274,12 @@
             }
         </div>
 
-        @* RESUELTO: el solicitante valida el trabajo (mismo SP de encuesta: conforme → VALIDADO; no conforme → EN_PROCESO). *@
+        @* RESUELTO: encuesta mig 132. Conforme→cierra; No→reabre el mismo ticket; sin respuesta→conforme automática. *@
         @if (a.PuedeEncuesta)
         {
             <div class="border rounded p-3 mb-3 border-success fara-validar" id="cardValidar">
-                <h2 class="h5 mb-1">Validar trabajo</h2>
-                <p class="mb-3">Mantenimiento marcó el ticket como resuelto. ¿Quedó solucionado?</p>
+                <h2 class="h5 mb-1">Encuesta de satisfacción</h2>
+                <p class="mb-3">Mantenimiento marcó el ticket como resuelto. Califique y diga si quedó bien. Si responde que no, <strong>se reabre este mismo ticket</strong> para que Mantenimiento lo atienda de nuevo.</p>
                 <form id="formEncuesta" class="m-0">
                     <div class="row g-2 mb-3">
                         <div class="col-12 col-sm-6">
@@ -197,7 +292,7 @@
                         </div>
                     </div>
                     <div class="mb-3">
-                        <span class="form-label d-block" id="lblEstrellas">Califique la atención (1 a 5)</span>
+                        <span class="form-label d-block" id="lblEstrellas">Califique la atención (1 a 5 estrellas)</span>
                         <div class="d-flex gap-1 flex-wrap" id="estrellas" role="radiogroup" aria-labelledby="lblEstrellas">
                             @for (var i = 1; i <= 5; i++)
                             {
@@ -211,11 +306,11 @@
                         <label class="form-label" for="txtValidar" id="lblComentarioValidar">Comentario (opcional)</label>
                         <textarea name="comentario" id="txtValidar" class="form-control" rows="2" placeholder="Cuéntenos cómo quedó el trabajo"></textarea>
                     </div>
-                    <button class="btn btn-success" id="btnValidar" style="min-height:44px">Enviar</button>
+                    <button class="btn btn-success" id="btnValidar" style="min-height:44px">Enviar encuesta</button>
                 </form>
                 @if (diasCierre is > 0)
                 {
-                    <p class="small text-muted mb-0 mt-3"><i class="ti ti-clock me-1"></i>Si no responde en @diasCierre día@(diasCierre == 1 ? "" : "s"), el ticket se cierra solo.</p>
+                    <p class="small text-muted mb-0 mt-3"><i class="ti ti-clock me-1"></i>Si no responde en @diasCierre día@(diasCierre == 1 ? "" : "s"), el ticket se cierra automáticamente y la encuesta queda como conforme (automática).</p>
                 }
             </div>
         }
@@ -223,14 +318,15 @@
         {
             <div class="alert alert-info d-flex align-items-center gap-2 mb-3" role="status">
                 <i class="ti ti-hourglass fs-5"></i>
-                <span>Esperando validación del solicitante.@(diasCierre is > 0 ? $" Si no responde en {diasCierre} día{(diasCierre == 1 ? "" : "s")}, el ticket se cierra solo." : "")</span>
+                <span>Esperando encuesta del solicitante.@(diasCierre is > 0 ? $" Si no responde en {diasCierre} día{(diasCierre == 1 ? "" : "s")}, el ticket se cierra solo con encuesta conforme automática." : "")</span>
             </div>
         }
         @if (!a.PuedeEncuesta && Model.Encuesta != null)
         {
+            var encAuto = Model.Encuesta.FbAutomatica || (Model.Encuesta.FbConforme && t.FbCierreAutomatico);
             <div class="border rounded p-3 mb-3">
-                <h2 class="h6">Validación del solicitante</h2>
-                <p class="mb-0">Calificación: @Model.Encuesta.FiCalificacion / 5 · @(Model.Encuesta.FbConforme ? "Conforme" : "No conforme")</p>
+                <h2 class="h6">Encuesta del solicitante</h2>
+                <p class="mb-0">Calificación: @Model.Encuesta.FiCalificacion / 5 · @(Model.Encuesta.FbConforme ? "Conforme" : "No conforme")@if (encAuto) { <span class="fara-badge fara-badge-activo ms-1" title="Sin respuesta del solicitante; cierre por plazo">Automática</span> }</p>
                 <p class="small text-muted mb-0">@Model.Encuesta.FcComentario</p>
             </div>
         }
@@ -241,18 +337,44 @@
             <h2 class="h6">Acciones</h2>
             <div class="d-grid gap-2">
                 @if (a.PuedeEvaluar) { <button type="button" class="btn btn-outline-primary js-estado" data-estado="EN_EVALUACION" style="min-height:40px">Pasar a evaluación</button> }
-                @if (a.PuedeAprobar) { <button type="button" class="btn btn-success js-estado" data-estado="APROBADO" style="min-height:40px">Aprobar</button> }
+                @if (a.PuedeAprobar)
+                {
+                    @* Reunión 2026-11-20: no se aprueba sin prioridad (sin prioridad no hay SLA). *@
+                    <button type="button" class="btn btn-success js-estado" data-estado="APROBADO" style="min-height:40px"
+                            @(t.FiPrioridadId.HasValue ? "" : "disabled") title="@(t.FiPrioridadId.HasValue ? "" : "Establezca la prioridad antes de aprobar")">Aprobar</button>
+                }
                 @if (a.PuedeRechazar) { <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#modalRechazo" style="min-height:40px">Rechazar</button> }
-                @if (a.PuedeCambiarPrioridad) { <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalPrioridad" style="min-height:40px">Cambiar prioridad</button> }
+                @if (a.PuedeCambiarPrioridad) { <button type="button" class="btn @(t.FiPrioridadId.HasValue ? "btn-outline-secondary" : "btn-outline-primary")" data-bs-toggle="modal" data-bs-target="#modalPrioridad" style="min-height:40px">Establecer prioridad</button> }
+                @if (a.PuedeCambiarPrioridad && !t.FiPrioridadId.HasValue)
+                {
+                    <p class="small text-warning-emphasis mb-0 w-100"><i class="ti ti-alert-circle me-1"></i>Sin prioridad: establézcala para calcular el SLA@(a.PuedeAprobar ? " y poder aprobar el ticket" : "").</p>
+                }
                 @if (a.PuedeAsignar) { <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalAsignar" style="min-height:40px">Asignar</button> }
                 @if (a.PuedeIniciar) { <button type="button" class="btn btn-primary js-estado" data-estado="EN_PROCESO" style="min-height:40px">Iniciar trabajo</button> }
+                @if (a.PuedePresupuesto) { <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalPresupuesto" style="min-height:40px">Registrar presupuesto</button> }
+                @if (a.PuedeDecidirPresupuesto) { <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalDecidirPresupuesto" style="min-height:40px">Revisar presupuesto</button> }
+                @if (a.PresupuestoRequerido && a.FaltaPresupuestoAprobado && t.FcEstadoCodigo == "ASIGNADO")
+                {
+                    <p class="small text-warning-emphasis mb-0"><i class="ti ti-alert-circle me-1"></i>@(a.PresupuestoPendienteId.HasValue ? $"Esperando que {(a.PresupuestoNivelActualNombre ?? "el aprobador").ToLowerInvariant()} apruebe el presupuesto para iniciar el trabajo." : "Proveedor externo: registre el presupuesto con la cotización; debe aprobarse antes de iniciar.")</p>
+                }
                 @if (a.PuedePonerEspera) { <button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#modalEspera" style="min-height:40px">Poner en espera</button> }
                 @if (a.PuedeSalirEspera) { <button type="button" class="btn btn-outline-primary js-estado" data-estado="EN_PROCESO" style="min-height:40px">Salir de espera</button> }
-                @if (a.PuedeEjecucion) { <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalEjecucion" style="min-height:40px">@(tieneEjecucion ? "Editar ejecución" : "Registrar ejecución")</button> }
-                @if (a.PuedeMateriales) { <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalMaterial" style="min-height:40px">Agregar material</button> }
-                @if (a.PuedeResolver) { <button type="button" class="btn btn-success js-estado" data-estado="RESUELTO" style="min-height:40px">Marcar resuelto</button> }
+                @if (a.PuedeEjecucion) { <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEjecucion" style="min-height:40px">@(tieneEjecucion ? "Editar ejecución" : "Registrar ejecución")</button> }
+                @if (a.PuedeMateriales) { <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalMaterial" style="min-height:40px">Agregar material</button> }
+                @if (a.PuedeResolver)
+                {
+                    <button type="button" class="btn btn-success js-estado" data-estado="RESUELTO" style="min-height:40px">Marcar resuelto</button>
+                    @if (t.FcTipoResponsable == "PROVEEDOR")
+                    {
+                        var tieneDoc = Model.Adjuntos.Any(x => string.Equals(x.FcEtapa, "DESPUES", StringComparison.OrdinalIgnoreCase));
+                        <p class="small mb-0 @(tieneDoc ? "text-muted" : "text-danger")">
+                            <i class="ti @(tieneDoc ? "ti-circle-check" : "ti-alert-circle") me-1"></i>
+                            @(tieneDoc ? "Documento del proveedor adjunto." : "Proveedor externo: suba su informe o factura en Adjuntos (etapa \"Después\") para poder resolver.")
+                        </p>
+                    }
+                }
                 @if (a.PuedeCerrar) { <button type="button" class="btn btn-dark js-estado" data-estado="CERRADO" style="min-height:40px">Cerrar</button> }
-                @if (!(a.PuedeEvaluar || a.PuedeAprobar || a.PuedeRechazar || a.PuedeCambiarPrioridad || a.PuedeAsignar || a.PuedeIniciar || a.PuedePonerEspera || a.PuedeSalirEspera || a.PuedeEjecucion || a.PuedeMateriales || a.PuedeResolver || a.PuedeCerrar))
+                @if (!(a.PuedeEvaluar || a.PuedeAprobar || a.PuedeRechazar || a.PuedeCambiarPrioridad || a.PuedeAsignar || a.PuedeIniciar || a.PuedePonerEspera || a.PuedeSalirEspera || a.PuedeEjecucion || a.PuedeMateriales || a.PuedeResolver || a.PuedeCerrar || a.PuedePresupuesto || a.PuedeDecidirPresupuesto))
                 {
                     <p class="small text-muted mb-0">No tiene acciones pendientes en el estado "@t.FcEstadoNombre".</p>
                 }
@@ -338,10 +460,15 @@
 </div></div></div>
 
 <div class="modal fade" id="modalPrioridad" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
-    <div class="modal-header"><h5 class="modal-title">Cambiar prioridad</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal-header"><h5 class="modal-title">Establecer prioridad y categoría</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
     <div class="modal-body">
-        <label class="form-label" for="selPrioridad">Nueva prioridad</label>
+        <p class="small text-muted mb-2">
+            Prioridad actual: <strong>@(t.FiPrioridadId.HasValue ? t.FcPrioridadNombre : "Sin asignar")</strong> ·
+            Categoría actual: <strong>@(string.IsNullOrWhiteSpace(t.FcCategoriaNombre) ? "Sin asignar" : t.FcCategoriaNombre)</strong>
+        </p>
+        <label class="form-label" for="selPrioridad">Prioridad</label>
         <select id="selPrioridad" class="form-select">
+            @if (!t.FiPrioridadId.HasValue) { <option value="" selected>Seleccione...</option> }
             @if (combos != null)
             {
                 foreach (var p in combos.Prioridades)
@@ -357,7 +484,25 @@
                 }
             }
         </select>
-        <div class="form-text">Los límites de SLA se recalculan con la nueva prioridad.</div>
+        <div class="form-text">Los límites de SLA se calculan con esta prioridad desde el ingreso del ticket.</div>
+        @* Reunión 2026-11-20 (mig 128): categoría opcional y corregible al evaluar. *@
+        <label class="form-label mt-3" for="selCategoria">Categoría <span class="text-muted small">(opcional)</span></label>
+        <select id="selCategoria" class="form-select">
+            <option value="">Sin asignar</option>
+            @if (t.FiCategoriaId.HasValue && (combos == null || !combos.Categorias.Any(x => x.FiId == t.FiCategoriaId)))
+            {
+                @* Categoría actual inactiva: se conserva para no perderla al guardar. *@
+                <option value="@t.FiCategoriaId" selected>@t.FcCategoriaNombre</option>
+            }
+            @if (combos != null)
+            {
+                foreach (var cat in combos.Categorias)
+                {
+                    if (cat.FiId == t.FiCategoriaId) { <option value="@cat.FiId" selected>@cat.FcNombre</option> }
+                    else { <option value="@cat.FiId">@cat.FcNombre</option> }
+                }
+            }
+        </select>
     </div>
     <div class="modal-footer"><button class="btn btn-primary" id="btnPrioridad" style="min-height:40px">Guardar</button></div>
 </div></div></div>
@@ -366,25 +511,39 @@
     <div class="modal-header"><h5 class="modal-title">Asignar responsable</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
     <div class="modal-body">
         <div class="mb-3">
+            @* Mig 114: catálogo tiporesponsable (código = flujo; nombre y descripción desde la tabla). *@
             <label class="form-label" for="selTipoResp">Tipo de responsable</label>
-            <select id="selTipoResp" class="form-select" data-no-select2>
-                <option value="INTERNO">Técnico interno</option>
-                <option value="PROVEEDOR">Proveedor externo</option>
+            <select id="selTipoResp" class="form-select" required>
+                @if (combos != null && combos.TiposResponsable.Count > 0)
+                {
+                    foreach (var x in combos.TiposResponsable) { <option value="@x.FcCodigo" data-desc="@x.FcTipo">@x.FcNombre</option> }
+                }
+                else
+                {
+                    <option value="INTERNO">Técnico interno</option>
+                    <option value="PROVEEDOR">Proveedor externo</option>
+                }
             </select>
-            <div class="form-text">Proveedor externo solo si el trabajo lo hace una empresa contratada.</div>
+            <div class="form-text" id="txtTipoRespDesc"></div>
         </div>
-        @* Sin select2: el toggle de técnico/proveedor oculta el select nativo y select2 lo dejaba visible *@
+        @* select2 global: se ocultan/muestran los contenedores (wrap*), no el select. "required" quita la opción vacía de la lista. *@
         <div class="mb-3" id="wrapTecnico">
-            <label class="form-label" for="selTecnico">Técnico</label>
-            <select id="selTecnico" class="form-select" data-no-select2>
-                <option value="">Seleccione un técnico...</option>
+            <div class="fara-label-fila">
+                <label class="form-label" for="selTecnico">Técnico</label>
+                @if (User.HasClaim("permiso", "CATALOGOS"))
+                {
+                    <button type="button" class="fara-label-mas" id="btnNuevoTecnico" title="Nuevo técnico" aria-label="Nuevo técnico"><i class="ti ti-plus"></i></button>
+                }
+            </div>
+            <select id="selTecnico" class="form-select" required data-placeholder="Seleccione un técnico">
+                <option value=""></option>
                 @if (combos != null) { foreach (var x in combos.Tecnicos) { <option value="@x.FiId">@x.FcNombre</option> } }
             </select>
         </div>
         @* Callers: modalAsignar. API: BuscarProveedoresSap. Schema: ticket.fcProveedorSap*. User: "proveedores se toman de... SAP... catálogo local deja de usarse para elegir" *@
         <div id="wrapProveedorSap" class="mb-3" style="display:none">
             <label class="form-label" for="selProveedorSap">Proveedor</label>
-            <select id="selProveedorSap" class="form-select" data-select2-ajax data-placeholder="Buscar proveedor SAP (mín. 2 letras)">
+            <select id="selProveedorSap" class="form-select" data-select2-ajax data-placeholder="Buscar proveedor (mín. 2 letras)">
                 <option value=""></option>
             </select>
             <input type="hidden" id="provSapCodigo" />
@@ -428,7 +587,7 @@
         </div>
         <div class="col-md-4"><label class="form-label" for="ejHoras">Horas trabajadas</label><input type="number" step="0.01" min="0" id="ejHoras" class="form-control" value="@t.FnHorasTrabajadas" /></div>
         <div class="col-md-4"><label class="form-label" for="ejMano">Costo mano de obra (L)</label><input type="number" step="0.01" min="0" id="ejMano" class="form-control" value="@t.FnCostoManoObra" /></div>
-        <div class="col-md-4"><label class="form-label" for="ejProv">Costo proveedor (L)</label><input type="number" step="0.01" min="0" id="ejProv" class="form-control" value="@t.FnCostoProveedor" /></div>
+        <div class="col-md-4"><label class="form-label" for="ejProv">Costo proveedor (L)</label><input type="number" step="0.01" min="0" id="ejProv" class="form-control" value="@((t.FnCostoProveedor ?? 0) > 0 ? t.FnCostoProveedor : a.PresupuestoAprobadoMonto ?? t.FnCostoProveedor)" />@if (a.PresupuestoAprobadoMonto.HasValue) { <div class="form-text">Presupuesto aprobado: @Lps(a.PresupuestoAprobadoMonto). Cámbielo al monto de la factura si fue distinto.</div> }</div>
         <div class="col-12"><label class="form-label" for="ejDiag">Diagnóstico</label><textarea id="ejDiag" class="form-control" rows="2">@t.FcDiagnostico</textarea></div>
         <div class="col-12"><label class="form-label" for="ejCausa">Causa raíz</label><textarea id="ejCausa" class="form-control" rows="2">@t.FcCausaRaiz</textarea></div>
         <div class="col-12"><label class="form-label" for="ejTrab">Trabajo realizado</label><textarea id="ejTrab" class="form-control" rows="2">@t.FcTrabajoRealizado</textarea></div>
@@ -437,35 +596,100 @@
     <div class="modal-footer"><button class="btn btn-primary" id="btnEjecucion" style="min-height:40px">Guardar</button></div>
 </div></div></div>
 
-@* Callers: modalMaterial. API: BuscarArticulosSap + GuardarMaterial. Schema: ticketmaterial.fcCodigoSap. User: "busca el artículo SAP (select2...) se guarda código SAP + descripción + cantidad + costo" *@
-<div class="modal fade" id="modalMaterial" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
-    <div class="modal-header"><h5 class="modal-title">Agregar material</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+@* Presupuesto del proveedor externo (mig 117). *@
+@if (a.PuedePresupuesto)
+{
+<div class="modal fade" id="modalPresupuesto" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Registrar presupuesto</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
     <div class="modal-body row g-3">
-        <div class="col-12">
-            <label class="form-label" for="selArticuloSap">Artículo SAP</label>
-            <select id="selArticuloSap" class="form-select" data-select2-ajax data-placeholder="Buscar artículo SAP (mín. 2 letras)">
-                <option value=""></option>
-            </select>
-            <div id="sapArtError" class="small text-danger mt-1" style="display:none"></div>
+        <div class="col-12"><p class="small text-muted mb-0">Proveedor: <strong>@(t.FcProveedorNombre ?? t.FcProveedorSapNombre)</strong>. El primer aprobador recibirá un correo; si excede su límite lo escala al siguiente nivel.</p></div>
+        <div class="col-12 col-sm-6">
+            <label class="form-label" for="preMonto">Monto (L)</label>
+            <input id="preMonto" type="number" step="0.01" min="0.01" class="form-control" required />
         </div>
         <div class="col-12">
-            <label class="form-label" for="matDesc">Descripción</label>
-            <input type="hidden" id="matCodigoSap" /><input id="matDesc" class="form-control" placeholder="Descripción" />
+            <label class="form-label" for="preDesc">Qué incluye</label>
+            <textarea id="preDesc" class="form-control" rows="3" maxlength="1000" placeholder="Ej.: mano de obra y repuestos para reparar el portón"></textarea>
         </div>
-        <div class="col-4">
-            <label class="form-label" for="matCant">Cantidad</label>
-            <input id="matCant" type="number" step="0.01" min="0.01" class="form-control" value="1" />
-        </div>
-        <div class="col-4">
-            <label class="form-label" for="matUnd">Unidad</label>
-            <input id="matUnd" class="form-control" placeholder="Unidad" />
-        </div>
-        <div class="col-4">
-            <label class="form-label" for="matCosto">Costo unitario (L)</label>
-            <input id="matCosto" type="number" step="0.01" min="0" class="form-control" value="0" />
+        <div class="col-12">
+            <label class="form-label" for="preArchivo">Cotización del proveedor</label>
+            <input id="preArchivo" type="file" class="form-control" accept=".pdf,image/*,.doc,.docx,.xls,.xlsx" required />
+            <div class="form-text">PDF, imagen u hoja de cálculo. Obligatoria.</div>
         </div>
     </div>
-    <div class="modal-footer"><button class="btn btn-primary" id="btnMaterial" style="min-height:40px">Guardar</button></div>
+    <div class="modal-footer"><button class="btn btn-primary" id="btnPresupuesto" style="min-height:40px">Enviar a aprobación</button></div>
+</div></div></div>
+}
+@if (a.PuedeDecidirPresupuesto)
+{
+    var pend = Model.Presupuestos.FirstOrDefault(x => x.FiId == a.PresupuestoPendienteId);
+<div class="modal fade" id="modalDecidirPresupuesto" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Revisar presupuesto</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+        @if (pend != null)
+        {
+            <p class="mb-1"><strong>@Lps(pend.FnMonto)</strong> · @(pend.FcProveedorNombre ?? "Proveedor")</p>
+            @if (!string.IsNullOrWhiteSpace(pend.FcDescripcion)) { <p class="small mb-1" style="white-space:pre-wrap">@pend.FcDescripcion</p> }
+            @if (pend.FiAdjuntoId.HasValue) { <p class="small"><a href="/Adjuntos/Ver/@pend.FiAdjuntoId" target="_blank" rel="noopener"><i class="ti ti-paperclip me-1"></i>Ver cotización</a></p> }
+        }
+        <p class="small mb-2">
+            Nivel actual: <strong>@(a.PresupuestoNivelActualNombre ?? "—")</strong> ·
+            Límite del nivel: <strong>@(a.PresupuestoLimiteNivel.HasValue ? Lps(a.PresupuestoLimiteNivel) : "sin límite definido")</strong>@(a.PuedeAprobarPresupuesto && a.PresupuestoExcedeLimite ? " (como administrador puede aprobarlo igual)" : "")
+        </p>
+        @if (a.PresupuestoDecideComoAdmin)
+        {
+            <p class="small text-muted mb-2"><i class="ti ti-shield-check me-1"></i>Decide como administrador en nombre de @((a.PresupuestoNivelActualNombre ?? "el nivel actual").ToLowerInvariant()).</p>
+        }
+        @if (a.PresupuestoExcedeLimite && !a.PuedeAprobarPresupuesto)
+        {
+            <p class="small text-danger mb-2"><i class="ti ti-alert-circle me-1"></i>El monto excede su límite: escálelo a @((a.PresupuestoSiguienteNivelNombre ?? "el siguiente nivel").ToLowerInvariant()) o recházelo.</p>
+        }
+        <label class="form-label" for="preComentario">Comentario <span class="text-muted small">(obligatorio si lo rechaza o lo escala)</span></label>
+        <textarea id="preComentario" class="form-control" rows="3" maxlength="500"></textarea>
+    </div>
+    <div class="modal-footer flex-wrap">
+        <button class="btn btn-outline-danger js-decidir-pre" data-accion="RECHAZAR" style="min-height:40px">Rechazar</button>
+        @if (a.PuedeEscalarPresupuesto)
+        {
+            <button class="btn btn-outline-primary js-decidir-pre" data-accion="ESCALAR" style="min-height:40px">Escalar a @((a.PresupuestoSiguienteNivelNombre ?? "siguiente nivel").ToLowerInvariant())</button>
+        }
+        <button class="btn btn-success js-decidir-pre" data-accion="APROBAR" style="min-height:40px" @(a.PuedeAprobarPresupuesto ? "" : "disabled")
+                title="@(a.PuedeAprobarPresupuesto ? "" : "El monto excede su límite de aprobación")">Aprobar</button>
+    </div>
+</div></div></div>
+}
+
+@* Callers: modalMaterial. API: BuscarArticulosSap + GuardarMaterial (lote). Bodega la elige Compras; precio solo lista autoconsumo. *@
+<div class="modal fade" id="modalMaterial" tabindex="-1"><div class="modal-dialog modal-xl"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Agregar materiales</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+        <p class="small text-muted mb-2">Busque por código o nombre en SAP (mín. 2 letras). Si no existe en SAP, escriba el material a mano (sirve para el presupuesto). La bodega la asigna Compras después.</p>
+        <div id="sapArtError" class="small text-danger mb-2" style="display:none"></div>
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered align-middle mb-2" id="matGrid">
+                <thead class="table-light">
+                    <tr>
+                        <th style="min-width:7rem">Código</th>
+                        <th style="min-width:14rem">Material</th>
+                        <th style="width:6rem">Cantidad</th>
+                        <th style="min-width:7rem">Unidad</th>
+                        <th class="mat-col-precio" style="width:7rem;display:none">Precio (L)</th>
+                        <th style="width:2.5rem"></th>
+                    </tr>
+                </thead>
+                <tbody id="matGridBody"></tbody>
+            </table>
+        </div>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="btnMatFila" style="min-height:40px"><i class="ti ti-plus me-1"></i>Agregar fila</button>
+        <template id="tplMedidasMat">
+            <option value=""></option>
+            @if (combos != null) { foreach (var x in combos.Medidas) { <option value="@x.FcNombre" data-codigo="@x.FcCodigo">@x.FcNombre</option> } }
+        </template>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" style="min-height:40px">Cancelar</button>
+        <button class="btn btn-primary" id="btnMaterial" style="min-height:40px">Guardar todos</button>
+    </div>
 </div></div></div>
 
 @* Recordatorio diario de SLA vencido (t9): solo ADMIN/JEFATURA/MANTENIMIENTO (ViewBag lo llena el controlador) y solo si el ticket está vencido y no resuelto/cerrado. *@
@@ -509,7 +733,8 @@
         ajaxPost('/Tickets/CambiarEstado', { id:id, estado:'EN_ESPERA', motivoEsperaId:$('#selMotivo').val(), comentario:$('#txtEspera').val() }).then(reloadOk);
     });
     $('#btnPrioridad').on('click', function(){
-        ajaxPost('/Tickets/CambiarPrioridad', { id:id, prioridadId:$('#selPrioridad').val() }).then(reloadOk);
+        if (!$('#selPrioridad').val()) { FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'Seleccione la prioridad.' }); return; }
+        ajaxPost('/Tickets/CambiarPrioridad', { id:id, prioridadId:$('#selPrioridad').val(), categoriaId:$('#selCategoria').val() || null }).then(reloadOk);
     });
     // Callers: modalAsignar/modalMaterial. API: Buscar*Sap select2. User: "select2 con data-select2-ajax"
     var sapLang = {
@@ -540,20 +765,196 @@
         if (onSelect) $el.on('select2:select', function(e){ onSelect(e.params.data); });
         $el.on('select2:clear', function(){ $err.hide().text(''); });
     }
-    initSapSelect2($('#selArticuloSap'), '/Tickets/BuscarArticulosSap', $('#sapArtError'), function(d){
-        $('#matCodigoSap').val(d.itemCode || d.id || '');
-        $('#matDesc').val(d.itemName || '');
-        if (d.unidad) $('#matUnd').val(d.unidad);
-        if (d.costo != null) $('#matCosto').val(d.costo);
-    });
+    // Grilla materiales (Excel): autocompletar SAP en Código/Material, texto libre si no está en SAP, sin bodega.
+    (function matGridInit(){
+        var $body = $('#matGridBody'), $err = $('#sapArtError'), mostrarPrecio = false;
+        var medidasHtml = $('#tplMedidasMat').html() || '<option value=""></option>';
+        var acTimer = null, acXhr = null, $acMenu = null;
+
+        function setMostrarPrecio(v){
+            mostrarPrecio = !!v;
+            $('#matGrid .mat-col-precio').toggle(mostrarPrecio);
+            $body.find('.mat-precio-cell').toggle(mostrarPrecio);
+        }
+
+        function aplicarUnidad($tr, unidad){
+            if (!unidad) return;
+            var u = String(unidad).trim(), $und = $tr.find('.mat-und'), match = null;
+            $und.find('option').each(function(){
+                var cod = (this.getAttribute('data-codigo') || '').toUpperCase();
+                if (this.value && (this.value.toUpperCase() === u.toUpperCase() || cod === u.toUpperCase())) match = this.value;
+            });
+            if (!match) {
+                match = u.charAt(0).toUpperCase() + u.slice(1).toLowerCase();
+                $und.append($('<option/>').val(match).text(match));
+            }
+            $und.val(match);
+        }
+
+        function elegirArticulo($tr, d){
+            $tr.find('.mat-cod').val(d.itemCode || d.id || '');
+            $tr.find('.mat-desc').val(d.itemName || '');
+            aplicarUnidad($tr, d.unidad);
+            if (mostrarPrecio && d.precio != null) $tr.find('.mat-precio').val(Number(d.precio) || 0);
+            cerrarAc();
+            $tr.find('.mat-cant').focus().select();
+        }
+
+        function cerrarAc(){
+            if ($acMenu) { $acMenu.remove(); $acMenu = null; }
+        }
+
+        function mostrarAc($input, results){
+            cerrarAc();
+            if (!results || !results.length) return;
+            var $tr = $input.closest('tr');
+            $acMenu = $('<div class="list-group position-absolute shadow-sm mat-ac-menu" style="z-index:1060;max-height:220px;overflow:auto;min-width:260px"></div>');
+            results.forEach(function(x){
+                var $a = $('<button type="button" class="list-group-item list-group-item-action py-1 px-2 small"></button>');
+                $a.text(x.text || ((x.itemCode || '') + ' — ' + (x.itemName || '')));
+                $a.on('mousedown', function(e){ e.preventDefault(); elegirArticulo($tr, x); });
+                $acMenu.append($a);
+            });
+            var off = $input.offset(), h = $input.outerHeight();
+            $acMenu.css({ top: off.top + h, left: off.left }).appendTo(document.body);
+        }
+
+        function buscarSap($input, q){
+            if (acXhr && acXhr.abort) acXhr.abort();
+            if (!q || q.length < 2) { cerrarAc(); $err.hide(); return; }
+            acXhr = $.ajax({
+                url: '/Tickets/BuscarArticulosSap', dataType: 'json', data: { q: q },
+                success: function(data){
+                    if (data && typeof data.mostrarPrecio === 'boolean') setMostrarPrecio(data.mostrarPrecio);
+                    if (data && data.error) $err.text(data.error).show(); else $err.hide().text('');
+                    mostrarAc($input, (data && data.results) || []);
+                },
+                error: function(xhr){
+                    if (xhr && xhr.statusText === 'abort') return;
+                    $err.text('No se pudo consultar SAP.').show();
+                }
+            });
+        }
+
+        function filaHtml(){
+            return '<tr class="mat-fila">' +
+                '<td class="position-relative p-1"><input type="text" class="form-control form-control-sm mat-cod" autocomplete="off" placeholder="Código" /></td>' +
+                '<td class="position-relative p-1"><input type="text" class="form-control form-control-sm mat-desc" autocomplete="off" placeholder="Material" /></td>' +
+                '<td class="p-1"><input type="number" step="0.01" min="0.01" class="form-control form-control-sm mat-cant" value="1" /></td>' +
+                '<td class="p-1"><select class="form-select form-select-sm mat-und" data-no-select2>' + medidasHtml + '</select></td>' +
+                '<td class="p-1 mat-precio-cell mat-col-precio" style="display:' + (mostrarPrecio ? 'table-cell' : 'none') + '"><input type="number" step="0.01" min="0" class="form-control form-control-sm mat-precio" value="0" /></td>' +
+                '<td class="p-1 text-center"><button type="button" class="btn btn-sm btn-outline-danger mat-quitar" title="Quitar fila">&times;</button></td>' +
+                '</tr>';
+        }
+
+        function agregarFila(){
+            $body.append(filaHtml());
+            $body.find('tr:last .mat-cod').focus();
+        }
+
+        function celdasFila($tr){
+            return $tr.find('.mat-cod, .mat-desc, .mat-cant, .mat-und' + (mostrarPrecio ? ', .mat-precio' : ''));
+        }
+
+        $('#btnMatFila').on('click', function(){ agregarFila(); });
+        $body.on('click', '.mat-quitar', function(){
+            var $tr = $(this).closest('tr');
+            if ($body.find('tr').length <= 1) {
+                $tr.find('input').val(''); $tr.find('.mat-cant').val(1); $tr.find('.mat-precio').val(0); $tr.find('.mat-und').val('');
+                return;
+            }
+            $tr.remove();
+        });
+        $body.on('input', '.mat-cod, .mat-desc', function(){
+            var $inp = $(this), q = $.trim($inp.val() || '');
+            clearTimeout(acTimer);
+            acTimer = setTimeout(function(){ buscarSap($inp, q); }, 300);
+        });
+        $body.on('blur', '.mat-cod, .mat-desc', function(){ setTimeout(cerrarAc, 150); });
+        $body.on('keydown', '.mat-cod, .mat-desc, .mat-cant, .mat-und, .mat-precio', function(e){
+            if (e.key !== 'Enter' && e.key !== 'Tab') return;
+            var $celdas = celdasFila($(this).closest('tr'));
+            var idx = $celdas.index(this);
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                if (idx < $celdas.length - 1) $celdas.eq(idx + 1).focus();
+                else { agregarFila(); }
+                return;
+            }
+            if (e.key === 'Tab' && !e.shiftKey && idx === $celdas.length - 1) {
+                e.preventDefault();
+                agregarFila();
+            }
+        });
+
+        $('#modalMaterial').on('shown.bs.modal', function(){
+            if (!$body.children().length) agregarFila();
+            // Consulta vacía no busca; pedimos flag de precio con un ping corto (mín. 2 letras no aplica).
+            $.getJSON('/Tickets/BuscarArticulosSap', { q: '' }).done(function(data){
+                if (data && typeof data.mostrarPrecio === 'boolean') setMostrarPrecio(data.mostrarPrecio);
+            });
+        });
+        $('#modalMaterial').on('hidden.bs.modal', function(){
+            cerrarAc(); $body.empty(); $err.hide().text('');
+        });
+
+        $('#btnMaterial').on('click', function(){
+            var filas = [], ok = true;
+            $body.find('tr').each(function(i){
+                var $tr = $(this);
+                var desc = $.trim($tr.find('.mat-desc').val() || '');
+                var cod = $.trim($tr.find('.mat-cod').val() || '');
+                var cant = Number($tr.find('.mat-cant').val());
+                var und = $tr.find('.mat-und').val() || null;
+                var precio = mostrarPrecio ? Number($tr.find('.mat-precio').val() || 0) : 0;
+                if (!desc && !cod && (!cant || cant === 1)) return; // fila vacía
+                if (!desc) {
+                    FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'Escriba el material en la fila ' + (i + 1) + '.' });
+                    ok = false; return false;
+                }
+                if (!(cant > 0)) {
+                    FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'La cantidad debe ser mayor a cero en la fila ' + (i + 1) + '.' });
+                    ok = false; return false;
+                }
+                filas.push({ c: cod || null, d: desc, q: cant, u: und, p: precio });
+            });
+            if (!ok) return;
+            if (!filas.length) {
+                FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'Agregue al menos un material.' });
+                return;
+            }
+            var $b = $(this).prop('disabled', true);
+            ajaxPost('/Tickets/GuardarMaterial', { id:id, materiales: JSON.stringify(filas) })
+                .then(reloadOk).always(function(){ $b.prop('disabled', false); });
+        });
+    })();
+
     initSapSelect2($('#selProveedorSap'), '/Tickets/BuscarProveedoresSap', $('#sapProvError'), function(d){
         $('#provSapCodigo').val(d.cardCode || d.id || '');
         $('#provSapNombre').val(d.cardName || '');
     });
-    $('#selTipoResp').on('change', function(){
-        var interno = this.value === 'INTERNO';
+    function syncTipoResp(){
+        var $o = $('#selTipoResp option:selected'), interno = $('#selTipoResp').val() !== 'PROVEEDOR';
+        $('#txtTipoRespDesc').text($o.data('desc') || '');
         $('#wrapTecnico').toggle(interno);
         $('#wrapProveedorSap').toggle(!interno);
+    }
+    $('#selTipoResp').on('change', syncTipoResp); syncTipoResp();
+    // "+" técnico: cierra "Asignar", abre el formulario de técnico y al guardar vuelve con el técnico elegido.
+    $('#btnNuevoTecnico').on('click', function(){
+        var $asig = $('#modalAsignar');
+        $asig.one('hidden.bs.modal', function(){
+            FaraModal.abrir('/Catalogos/Crear?tipo=tecnicos', 'Nuevo técnico', null, function(r, datos){
+                var data = {};
+                try { data = typeof r.fjData === 'string' ? JSON.parse(r.fjData) : (r.fjData || {}); } catch (e) { }
+                var tid = parseInt(data.tecnico, 10);
+                if (!tid) { location.reload(); return; }
+                $('#selTecnico').append($('<option/>').val(tid).text(datos.get('fcNombre') || ('Técnico ' + tid))).val(String(tid)).trigger('change');
+            });
+            // Al cerrarse el formulario (guardado o cancelado) se vuelve a "Asignar".
+            $('#faraModal').one('hidden.bs.modal', function(){ bootstrap.Modal.getOrCreateInstance($asig[0]).show(); });
+        });
+        bootstrap.Modal.getOrCreateInstance($asig[0]).hide();
     });
     $('#btnAsignar').on('click', function(){
         var tipo = $('#selTipoResp').val();
@@ -574,12 +975,31 @@
             trabajoRealizado:$('#ejTrab').val(), accionesPreventivas:$('#ejPrev').val()
         }).then(reloadOk);
     });
-    $('#btnMaterial').on('click', function(){
-        ajaxPost('/Tickets/GuardarMaterial', {
-            id:id, descripcion:$('#matDesc').val(), cantidad:$('#matCant').val(),
-            unidad:$('#matUnd').val(), costoUnitario:$('#matCosto').val(),
-            codigoSap: $('#matCodigoSap').val() || null
-        }).then(reloadOk);
+    // Presupuesto del proveedor (mig 117): monto + cotización en un solo envío.
+    $('#btnPresupuesto').on('click', function(){
+        var archivo = $('#preArchivo')[0] && $('#preArchivo')[0].files[0];
+        if (!(Number($('#preMonto').val()) > 0)) { FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'Escriba el monto del presupuesto.' }); return; }
+        if (!archivo) { FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'Adjunte la cotización del proveedor.' }); return; }
+        var fd = new FormData();
+        fd.append('id', id);
+        fd.append('monto', $('#preMonto').val());
+        fd.append('descripcion', $('#preDesc').val());
+        fd.append('cotizacion', archivo);
+        var $b = $(this).prop('disabled', true);
+        ajaxPost('/Tickets/GuardarPresupuesto', fd).then(reloadOk).always(function(){ $b.prop('disabled', false); });
+    });
+    // Aprobación escalonada (mig 118): APROBAR (dentro del límite), RECHAZAR o ESCALAR; rechazar/escalar exigen comentario.
+    $('.js-decidir-pre').on('click', function(){
+        var accion = String($(this).data('accion'));
+        var com = $('#preComentario').val();
+        if (accion !== 'APROBAR' && !$.trim(com)) {
+            FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje: accion === 'RECHAZAR' ? 'Escriba el motivo del rechazo.' : 'Escriba el motivo para escalar.' });
+            return;
+        }
+        var $b = $('.js-decidir-pre'), deshab = $b.map(function(){ return this.disabled; }).get();
+        $b.prop('disabled', true);
+        ajaxPost('/Tickets/DecidirPresupuesto', { id:id, presupuestoId:@(a.PresupuestoPendienteId ?? 0), accion:accion, comentario:com })
+            .then(reloadOk).always(function(){ $b.each(function(i){ this.disabled = deshab[i]; }); });
     });
     $('#formComentario').on('submit', function(e){
         e.preventDefault();
@@ -587,7 +1007,7 @@
             id:id, comentario: this.comentario.value, interno: $('#interno').is(':checked')
         }).then(reloadOk);
     });
-    // Validar trabajo: estrellas llenas hasta la elegida; "No" exige comentario.
+    // Encuesta (mig 132): estrellas + conforme; "No" exige comentario y REABRE el mismo ticket (no crea uno nuevo).
     var textosEstrella = ['', 'Muy mala', 'Mala', 'Regular', 'Buena', 'Excelente'];
     function pintarEstrellas(v){
         $('.btn-estrella').each(function(){
@@ -602,8 +1022,8 @@
     $('input[name="conforme"]').on('change', function(){
         var no = $('#conformeNo').is(':checked');
         $('#lblComentarioValidar').text(no ? 'Qué sigue fallando (obligatorio)' : 'Comentario (opcional)');
-        $('#txtValidar').prop('required', no).attr('placeholder', no ? 'Describa qué sigue mal para que mantenimiento lo revise' : 'Cuéntenos cómo quedó el trabajo');
-        $('#btnValidar').text(no ? 'Regresar a mantenimiento' : 'Validar trabajo')
+        $('#txtValidar').prop('required', no).attr('placeholder', no ? 'Describa qué sigue mal; se reabre este mismo ticket' : 'Cuéntenos cómo quedó el trabajo');
+        $('#btnValidar').text(no ? 'Reabrir ticket (mismo)' : 'Enviar encuesta')
             .toggleClass('btn-success', !no).toggleClass('btn-danger', no);
     });
     $('#formEncuesta').on('submit', function(e){
@@ -613,7 +1033,7 @@
         var com = (this.comentario.value || '').trim();
         if (!sel) { FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'Indique si el trabajo quedó bien o si sigue el problema.' }); return; }
         if (!cal) { FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'Seleccione una calificación de 1 a 5 estrellas.' }); return; }
-        if (sel === 'false' && !com) { FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'Escriba qué sigue fallando para que mantenimiento lo revise.' }); $('#txtValidar').trigger('focus'); return; }
+        if (sel === 'false' && !com) { FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'Escriba qué sigue fallando; se reabrirá este mismo ticket.' }); $('#txtValidar').trigger('focus'); return; }
         ajaxPost('/Tickets/Encuesta', { id:id, calificacion:cal, conforme: sel === 'true', comentario: com }).then(reloadOk);
     });
     // Dropzone: sube los archivos uno por uno (el servidor valida cada uno) y muestra un resumen.

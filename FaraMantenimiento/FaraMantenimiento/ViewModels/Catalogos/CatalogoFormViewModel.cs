@@ -30,15 +30,22 @@ public class CatalogoFormViewModel
     public string? FcMarca { get; set; }
     public string? FcModelo { get; set; }
     public string? FcSerie { get; set; }
+    public string? FcInventario { get; set; }
 
     // Callers: CatalogosController departamentos; _FormularioCatalogo fiAreaId
     // User instruction: "En Departamentos el área se elige con select"
     public int? FiRegionId { get; set; }
     public int? FiAreaId { get; set; }
     public int? FiSucursalId { get; set; }
+    public int? FiEdificioId { get; set; }
     public int? FiUbicacionId { get; set; }
     public int? FiCategoriaId { get; set; }
     public int? FiUsuarioId { get; set; }
+    // Niveles de aprobación de presupuestos (mig 119).
+    public int FiNivel { get; set; }
+    public int? FiRolId { get; set; }
+    public string? FcMontoLimite { get; set; }
+    public bool FbUltimo { get; set; }
     public int FiOrden { get; set; }
     public int FiHorasRespuesta { get; set; } = 4;
     public int FiHorasSolucion { get; set; } = 24;

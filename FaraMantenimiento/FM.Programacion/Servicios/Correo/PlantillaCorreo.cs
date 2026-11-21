@@ -19,6 +19,12 @@ public static class EventosCorreo
     public const string TicketEnEspera = "TICKET_EN_ESPERA";
     public const string TicketResuelto = "TICKET_RESUELTO";
     public const string TicketCerrado = "TICKET_CERRADO";
+    public const string TicketNoConforme = "TICKET_NO_CONFORME";
+    public const string TicketEjecucion = "TICKET_EJECUCION";
+    public const string TicketReasignado = "TICKET_REASIGNADO";
+    public const string PresupuestoEnviado = "PRESUPUESTO_ENVIADO";
+    public const string PresupuestoAprobado = "PRESUPUESTO_APROBADO";
+    public const string PresupuestoRechazado = "PRESUPUESTO_RECHAZADO";
     public const string SlaAlerta = "SLA_ALERTA";
 }
 
@@ -136,6 +142,53 @@ public static class PlantillaCorreo
                     : "El ticket quedó cerrado. Gracias por usar FaraFix.";
                 asunto = $"Ticket {t.FcNumero} cerrado";
                 Motivo("Comentario", cierreAutomatico ? null : extra, rojo: false);
+                break;
+            case EventosCorreo.TicketNoConforme:
+                etiqueta = "No conforme";
+                tituloHtml = "El solicitante reporta el trabajo " + Acento("no conforme", rojo: true); tituloTexto = "Trabajo no conforme";
+                intro = "El solicitante revisó el trabajo y no quedó conforme. El ticket volvió a En proceso para que se revise de nuevo.";
+                asunto = $"Ticket {t.FcNumero} no conforme: revisar de nuevo";
+                Motivo("Lo que sigue fallando", extra);
+                break;
+            case EventosCorreo.TicketEjecucion:
+                etiqueta = "Avance del trabajo";
+                tituloHtml = "Se registró el " + Acento("trabajo realizado"); tituloTexto = "Se registró el trabajo realizado";
+                intro = "El equipo de mantenimiento registró la ejecución del trabajo en su ticket.";
+                asunto = $"Ticket {t.FcNumero}: trabajo registrado";
+                Motivo("Responsable", t.FcResponsableNombre, rojo: false);
+                Motivo("Trabajo realizado", extra, rojo: false);
+                break;
+            case EventosCorreo.TicketReasignado:
+                etiqueta = "Ticket reasignado";
+                tituloHtml = "Ya no es responsable de este " + Acento("ticket"); tituloTexto = "Ya no es responsable de este ticket";
+                intro = "El ticket se asignó a otro responsable. Ya no necesita atenderlo.";
+                asunto = $"Ticket {t.FcNumero} reasignado";
+                Motivo("Nuevo responsable", t.FcResponsableNombre, rojo: false);
+                break;
+            case EventosCorreo.PresupuestoEnviado:
+                etiqueta = "Presupuesto por aprobar";
+                tituloHtml = "Presupuesto de proveedor por " + Acento("aprobar"); tituloTexto = "Presupuesto de proveedor por aprobar";
+                intro = "Mantenimiento registró el presupuesto del proveedor externo. Revise la cotización adjunta y apruébelo o rechácelo; el trabajo no puede iniciar sin su aprobación.";
+                asunto = $"Ticket {t.FcNumero}: presupuesto por aprobar";
+                boton = "Revisar presupuesto";
+                Motivo("Proveedor", t.FcResponsableNombre, rojo: false);
+                Motivo("Presupuesto", extra, rojo: false);
+                break;
+            case EventosCorreo.PresupuestoAprobado:
+                etiqueta = "Presupuesto aprobado";
+                tituloHtml = "El presupuesto fue " + Acento("aprobado"); tituloTexto = "El presupuesto fue aprobado";
+                intro = "Jefatura aprobó el presupuesto del proveedor. Ya se puede iniciar el trabajo.";
+                asunto = $"Ticket {t.FcNumero}: presupuesto aprobado";
+                Motivo("Proveedor", t.FcResponsableNombre, rojo: false);
+                Motivo("Presupuesto", extra, rojo: false);
+                break;
+            case EventosCorreo.PresupuestoRechazado:
+                etiqueta = "Presupuesto rechazado";
+                tituloHtml = "El presupuesto fue " + Acento("rechazado", rojo: true); tituloTexto = "El presupuesto fue rechazado";
+                intro = "Jefatura rechazó el presupuesto del proveedor. Revise el motivo y registre otro presupuesto.";
+                asunto = $"Ticket {t.FcNumero}: presupuesto rechazado";
+                Motivo("Proveedor", t.FcResponsableNombre, rojo: false);
+                Motivo("Presupuesto y motivo", extra);
                 break;
             case EventosCorreo.SlaAlerta:
                 var vencido = (tipoSla ?? "").StartsWith("VENCIDO", StringComparison.OrdinalIgnoreCase);

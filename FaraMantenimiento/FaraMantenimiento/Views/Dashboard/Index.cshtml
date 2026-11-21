@@ -63,6 +63,10 @@
         <div class="card h-100"><div class="card-body">
             <div class="text-muted small">Satisfacción</div>
             <div class="h3 fw-semibold mb-0">@(resumen.FnSatisfaccionPromedio?.ToString("0.##") ?? "-") / 5</div>
+            @if (User.HasClaim("permiso", "REPORTES"))
+            {
+                <a href="/Reportes?Pestana=satisfaccion" class="small stretched-link text-decoration-none">Ver encuestas y comentarios</a>
+            }
         </div></div>
     </div>
 </div>

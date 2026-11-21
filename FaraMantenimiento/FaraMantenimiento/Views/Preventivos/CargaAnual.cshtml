@@ -1,0 +1,219 @@
+@model FaraMantenimiento.ViewModels.Preventivos.PreventivoCargaAnualViewModel
+@* Callers: PreventivosController.CargaAnual/PreviewAnual/ConfirmarAnual. API: vista previa + confirmar calendario anual. *@
+@{
+    ViewData["Title"] = "Carga anual de preventivos";
+    var combos = Model.Combos;
+}
+@Html.AntiForgeryToken()
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-1">Carga anual de preventivos</h1>
+        <p class="text-muted small mb-0">Se carga una vez al año (en diciembre, antes del 31). El sistema reparte las fechas del año, pasa domingo a lunes y evita traslapes del mismo activo o técnico.</p>
+    </div>
+    <a class="btn btn-outline-secondary" asp-action="Index" style="min-height:40px">Volver a planes</a>
+</div>
+
+<form method="post" asp-action="PreviewAnual" class="row g-3 mb-4" id="formCargaAnual">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="PreviewJson" />
+    <div class="col-6 col-md-2">
+        <label class="form-label" asp-for="FiAnio">Año del plan</label>
+        <input type="number" class="form-control" asp-for="FiAnio" min="2024" max="2100" required />
+    </div>
+    <div class="col-6 col-md-3">
+        <label class="form-label" asp-for="FdFechaInicio">Fecha de inicio</label>
+        <input type="date" class="form-control" asp-for="FdFechaInicio" required />
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label" asp-for="FiVecesAnio">Veces al año</label>
+        <input type="number" class="form-control" asp-for="FiVecesAnio" min="1" max="52" required />
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label" asp-for="FiDuracionDias">Duración (días)</label>
+        <input type="number" class="form-control" asp-for="FiDuracionDias" min="1" max="30" required />
+    </div>
+    <div class="col-6 col-md-3">
+        <label class="form-label" asp-for="FiDiasAnticipacion">Días de anticipación</label>
+        <input type="number" class="form-control" asp-for="FiDiasAnticipacion" min="0" required />
+    </div>
+    <div class="col-12 col-md-4">
+        <label class="form-label" asp-for="FiSucursalId">Sucursal</label>
+        <select class="form-select" asp-for="FiSucursalId" id="FiSucursalId" required>
+            <option value="">Seleccione...</option>
+            @if (combos != null)
+            {
+                foreach (var s in combos.Sucursales)
+                {
+                    if (Model.FiSucursalId == s.FiId) { <option value="@s.FiId" selected>@s.FcNombre</option> }
+                    else { <option value="@s.FiId">@s.FcNombre</option> }
+                }
+            }
+        </select>
+    </div>
+    <div class="col-12 col-md-4">
+        <label class="form-label" asp-for="FiCategoriaId">Categoría</label>
+        <select class="form-select" asp-for="FiCategoriaId" id="FiCategoriaId" required>
+            <option value="">Seleccione...</option>
+            @if (combos != null)
+            {
+                foreach (var c in combos.Categorias)
+                {
+                    if (Model.FiCategoriaId == c.FiId) { <option value="@c.FiId" selected>@c.FcNombre</option> }
+                    else { <option value="@c.FiId">@c.FcNombre</option> }
+                }
+            }
+        </select>
+    </div>
+    <div class="col-12 col-md-4">
+        <label class="form-label" asp-for="FiPrioridadId">Prioridad</label>
+        <select class="form-select" asp-for="FiPrioridadId" required>
+            <option value="">Seleccione...</option>
+            @if (combos != null)
+            {
+                foreach (var p in combos.Prioridades)
+                {
+                    if (Model.FiPrioridadId == p.FiId) { <option value="@p.FiId" selected>@p.FcNombre</option> }
+                    else { <option value="@p.FiId">@p.FcNombre</option> }
+                }
+            }
+        </select>
+    </div>
+    <div class="col-12">
+        <div class="form-check">
+            <input class="form-check-input" asp-for="FbPaqueteCategoria" id="FbPaqueteCategoria" />
+            <label class="form-check-label" for="FbPaqueteCategoria">Paquete: todos los activos de la categoría en la sucursal (cada uno se registra y sigue por separado)</label>
+        </div>
+    </div>
+    <div class="col-12 col-md-6" id="wrapActivo">
+        <label class="form-label" asp-for="FiActivoId">Activo (si no es paquete)</label>
+        <select class="form-select" asp-for="FiActivoId" id="FiActivoId">
+            <option value="">(Opcional / por categoría)</option>
+            @if (combos != null)
+            {
+                foreach (var a in combos.Activos.Where(x => Model.FiSucursalId <= 0 || x.FiSucursalId == Model.FiSucursalId))
+                {
+                    if (Model.FiActivoId == a.FiId) { <option value="@a.FiId" data-suc="@a.FiSucursalId" data-cat="@a.FiCategoriaId" selected>@a.FcNombre</option> }
+                    else { <option value="@a.FiId" data-suc="@a.FiSucursalId" data-cat="@a.FiCategoriaId">@a.FcNombre</option> }
+                }
+            }
+        </select>
+    </div>
+    <div class="col-12 col-md-6">
+        <label class="form-label" asp-for="FcNombre">Nombre base</label>
+        <input class="form-control" asp-for="FcNombre" required maxlength="150" />
+    </div>
+    <div class="col-12 col-md-6">
+        <label class="form-label" asp-for="FcPaquete">Nombre del paquete</label>
+        <input class="form-control" asp-for="FcPaquete" maxlength="100" placeholder="Ej. Aires SPS Centro" />
+    </div>
+    <div class="col-12 col-md-3">
+        <label class="form-label" asp-for="FiTecnicoId">Técnico</label>
+        <select class="form-select" asp-for="FiTecnicoId">
+            <option value="">(Opcional)</option>
+            @if (combos != null)
+            {
+                foreach (var t in combos.Tecnicos)
+                {
+                    if (Model.FiTecnicoId == t.FiId) { <option value="@t.FiId" selected>@t.FcNombre</option> }
+                    else { <option value="@t.FiId">@t.FcNombre</option> }
+                }
+            }
+        </select>
+    </div>
+    <div class="col-12 col-md-3">
+        <label class="form-label" asp-for="FiProveedorId">Proveedor</label>
+        <select class="form-select" asp-for="FiProveedorId">
+            <option value="">(Opcional)</option>
+            @if (combos != null)
+            {
+                foreach (var pr in combos.Proveedores)
+                {
+                    if (Model.FiProveedorId == pr.FiId) { <option value="@pr.FiId" selected>@pr.FcNombre</option> }
+                    else { <option value="@pr.FiId">@pr.FcNombre</option> }
+                }
+            }
+        </select>
+    </div>
+    <div class="col-12">
+        <label class="form-label" asp-for="FcDescripcion">Descripción</label>
+        <textarea class="form-control" asp-for="FcDescripcion" rows="2"></textarea>
+    </div>
+    <div class="col-12 d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary" style="min-height:40px">Vista previa del calendario</button>
+    </div>
+</form>
+
+@if (Model.Preview.Count > 0)
+{
+    <div class="border rounded p-3 mb-3">
+        <h2 class="h6">Vista previa — confirme antes de guardar</h2>
+        <p class="small text-muted">Domingos pasan a lunes. Si hay traslape de activo o técnico, se mueve al día siguiente.</p>
+        <div class="table-responsive">
+            <table class="table table-sm fara-tabla-movil">
+                <thead><tr><th>Unidad / plan</th><th>Activo</th><th>Fechas generadas</th><th>Avisos</th></tr></thead>
+                <tbody>
+                @foreach (var u in Model.Preview)
+                {
+                    <tr>
+                        <td data-label="Plan">@u.FcNombre</td>
+                        <td data-label="Activo">@(u.FcActivoNombre ?? "—")</td>
+                        <td data-label="Fechas">@string.Join(", ", u.Fechas.Select(f => f.ToString("dd/MM/yyyy")))</td>
+                        <td data-label="Avisos">@(u.Avisos.Count == 0 ? "—" : string.Join("; ", u.Avisos))</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <form method="post" asp-action="ConfirmarAnual" class="d-flex flex-wrap gap-2">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="FiAnio" value="@Model.FiAnio" />
+            <input type="hidden" name="FdFechaInicio" value="@Model.FdFechaInicio.ToString("yyyy-MM-dd")" />
+            <input type="hidden" name="FiVecesAnio" value="@Model.FiVecesAnio" />
+            <input type="hidden" name="FiDuracionDias" value="@Model.FiDuracionDias" />
+            <input type="hidden" name="FiDiasAnticipacion" value="@Model.FiDiasAnticipacion" />
+            <input type="hidden" name="FiSucursalId" value="@Model.FiSucursalId" />
+            <input type="hidden" name="FiCategoriaId" value="@Model.FiCategoriaId" />
+            <input type="hidden" name="FiActivoId" value="@Model.FiActivoId" />
+            <input type="hidden" name="FbPaqueteCategoria" value="@(Model.FbPaqueteCategoria ? "true" : "false")" />
+            <input type="hidden" name="FcNombre" value="@Model.FcNombre" />
+            <input type="hidden" name="FcPaquete" value="@Model.FcPaquete" />
+            <input type="hidden" name="FiPrioridadId" value="@Model.FiPrioridadId" />
+            <input type="hidden" name="FcDescripcion" value="@Model.FcDescripcion" />
+            <input type="hidden" name="FiTecnicoId" value="@Model.FiTecnicoId" />
+            <input type="hidden" name="FiProveedorId" value="@Model.FiProveedorId" />
+            <input type="hidden" name="PreviewJson" value="@Model.PreviewJson" />
+            <button type="submit" class="btn btn-success" style="min-height:40px">Confirmar y guardar planes</button>
+        </form>
+    </div>
+}
+
+<script type="application/json" id="prev-activos">@Html.Raw(System.Text.Json.JsonSerializer.Serialize((combos?.Activos ?? new List<FM.OrigenDatos.Modelos.Catalogos.CatalogoItemModelo>()).Select(x => new { x.FiId, x.FcNombre, x.FiSucursalId, x.FiCategoriaId })))</script>
+@section Scripts {
+<script>
+(function () {
+    var activos = JSON.parse(document.getElementById('prev-activos').textContent || '[]');
+    var suc = document.getElementById('FiSucursalId');
+    var act = document.getElementById('FiActivoId');
+    var pq = document.getElementById('FbPaqueteCategoria');
+    var wrap = document.getElementById('wrapActivo');
+    function sync() {
+        var s = suc.value, cat = document.getElementById('FiCategoriaId').value, actual = act.value;
+        act.innerHTML = '<option value="">(Opcional / por categoría)</option>';
+        activos.filter(function (a) {
+            return (!s || String(a.FiSucursalId) === String(s)) && (!cat || !a.FiCategoriaId || String(a.FiCategoriaId) === String(cat));
+        }).forEach(function (a) {
+            var o = document.createElement('option');
+            o.value = a.FiId; o.textContent = a.FcNombre;
+            if (String(a.FiId) === String(actual)) o.selected = true;
+            act.appendChild(o);
+        });
+        wrap.style.display = pq.checked ? 'none' : '';
+    }
+    suc.addEventListener('change', sync);
+    document.getElementById('FiCategoriaId').addEventListener('change', sync);
+    pq.addEventListener('change', sync);
+    sync();
+})();
+</script>
+}

@@ -160,7 +160,9 @@
                 <th class="fara-col-accion">Acciones</th>
                 <th class="text-center">SLA</th>
                 <th class="text-center">Número</th>
-                <th class="text-center">Fecha</th>
+                <th class="text-center">Creado</th>
+                <th class="text-center">Días abierto</th>
+                <th class="text-center">Cierre</th>
                 <th class="text-center">Sucursal</th>
                 <th class="text-center">Estado</th>
                 <th class="text-center">Prioridad</th>
@@ -179,10 +181,28 @@
                     <a asp-action="Detalle" asp-route-id="@t.FiId">@t.FcNumero</a>
                     @if (t.FbReincidencia) { <span class="fara-badge" style="--fara-badge-color:#d97706">Reincidencia</span> }
                 </td>
-                <td data-label="Fecha" class="text-md-center">@t.FdFechaIngreso.ToString("dd/MM/yyyy HH:mm")</td>
+                <td data-label="Creado" class="text-md-center">@t.FdFechaIngreso.ToString("dd/MM/yyyy HH:mm")</td>
+                <td data-label="Días abierto" class="text-md-center">
+                    @if (t.FiDiasAbierto.HasValue) { @t.FiDiasAbierto.Value }
+                    else { <span class="text-muted">—</span> }
+                </td>
+                <td data-label="Cierre" class="text-md-center">
+                    @if (t.FdCerrado.HasValue) { @t.FdCerrado.Value.ToString("dd/MM/yyyy HH:mm") }
+                    else if (t.FdResuelto.HasValue) { <span title="Resuelto, pendiente de validar">@t.FdResuelto.Value.ToString("dd/MM/yyyy HH:mm")</span><span class="small text-muted d-block">Resuelto</span> }
+                    else { <span class="text-muted">—</span> }
+                </td>
                 <td data-label="Sucursal" class="text-md-center">@t.FcSucursalNombre</td>
                 <td data-label="Estado" class="text-md-center"><span class="fara-badge" style="--fara-badge-color:@ColorSeguro(t.FcEstadoColor)">@t.FcEstadoNombre</span></td>
-                <td data-label="Prioridad" class="text-md-center"><span class="fara-badge" style="--fara-badge-color:@ColorSeguro(t.FcPrioridadColor)">@t.FcPrioridadNombre</span></td>
+                <td data-label="Prioridad" class="text-md-center">
+                    @if (!string.IsNullOrWhiteSpace(t.FcPrioridadNombre))
+                    {
+                        <span class="fara-badge" style="--fara-badge-color:@ColorSeguro(t.FcPrioridadColor)">@t.FcPrioridadNombre</span>
+                    }
+                    else
+                    {
+                        <span class="text-muted">Sin asignar</span>
+                    }
+                </td>
                 @{
                     var esProveedor = t.FcTipoResponsable == "PROVEEDOR";
                     var responsable = esProveedor ? t.FcProveedorNombre : t.FcTecnicoNombre;
@@ -203,7 +223,7 @@
         }
         @if (!Model.Items.Any())
         {
-            <tr><td colspan="9" class="text-muted">No hay tickets para mostrar.</td></tr>
+            <tr><td colspan="11" class="text-muted">No hay tickets para mostrar.</td></tr>
         }
         </tbody>
     </table>

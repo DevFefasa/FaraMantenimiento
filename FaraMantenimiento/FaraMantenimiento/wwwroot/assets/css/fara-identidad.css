@@ -1815,3 +1815,102 @@ html[data-layout="vertical"] .page-wrapper .body-wrapper > .container-fluid > .f
   html[data-layout="vertical"] .page-wrapper .body-wrapper,
   html[data-layout="vertical"] .page-wrapper .body-wrapper > .container-fluid { min-height: calc(100vh - 20px); }
 }
+
+/* ===== Módulo Montacargas (Views/Montacargas/Nuevo) ===== */
+.fara-mc .btn { min-height: 44px; }
+.fara-mc-opciones,
+.fara-mc-zonas { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.fara-mc-opciones .btn { min-width: 110px; }
+.fara-mc-lista { display: grid; gap: 0.5rem; max-width: 560px; }
+.fara-mc-tipos { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.6rem; }
+.fara-mc-tipo {
+  display: flex; align-items: center; gap: 0.6rem; min-height: 64px; padding: 0.7rem 0.9rem;
+  border: 1px solid #d6d9dc; border-radius: 0.65rem; background: #fff; cursor: pointer;
+  font-weight: 500; line-height: 1.25; transition: border-color .15s, background-color .15s, box-shadow .15s;
+}
+.fara-mc-tipo i { color: var(--fara-verde); }
+.fara-mc-tipo:hover { border-color: var(--fara-verde); }
+.btn-check:checked + .fara-mc-tipo { border-color: var(--fara-verde); background: rgba(27, 94, 53, .08); box-shadow: 0 0 0 2px rgba(27, 94, 53, .25); }
+.btn-check:focus-visible + .fara-mc-tipo { outline: 2px solid var(--fara-verde); outline-offset: 2px; }
+
+.fara-chk-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  padding: 0.55rem 0.6rem; border-radius: 0.5rem; border: 1px solid transparent;
+}
+.fara-chk-item:nth-child(odd) { background: #f6f7f8; }
+.fara-chk-item.fara-chk-malo { background: rgba(220, 38, 38, .07); border-color: rgba(220, 38, 38, .35); }
+.fara-chk-item.fara-chk-pendiente { border-color: #f59e0b; box-shadow: 0 0 0 2px rgba(245, 158, 11, .25); }
+.fara-chk-nombre { font-weight: 500; }
+.fara-chk-botones { display: flex; gap: 0.35rem; flex: 0 0 auto; }
+.fara-chk-botones .btn { min-width: 92px; padding-left: .6rem; padding-right: .6rem; }
+
+.fara-mc-acciones { display: flex; justify-content: flex-end; gap: 0.5rem; margin-bottom: 1rem; }
+
+@media (max-width: 767.98px) {
+  .fara-chk-item { flex-direction: column; align-items: stretch; gap: 0.4rem; }
+  .fara-chk-botones { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .fara-chk-botones .btn { min-width: 0; }
+  .fara-mc-tipos { grid-template-columns: 1fr; }
+  .fara-mc-opciones .btn { flex: 1 1 0; min-width: 0; }
+  .fara-mc-acciones {
+    position: sticky; bottom: 0; z-index: 5; margin: 0 -16px; padding: 0.75rem 16px;
+    background: #fff; border-top: 1px solid #e5e5e5; box-shadow: 0 -4px 12px rgba(0,0,0,.06);
+  }
+  .fara-mc-acciones .btn { flex: 1 1 0; }
+}
+/* Botones de opción marcados (el tema no pinta btn-check:checked en outline) */
+.fara-mc .btn-check:checked + .btn-outline-primary { background: var(--fara-verde); border-color: var(--fara-verde); color: #fff; }
+.fara-mc .btn-check:checked + .btn-outline-success { background: #16a34a; border-color: #16a34a; color: #fff; }
+.fara-mc .btn-check:checked + .btn-outline-danger { background: #dc2626; border-color: #dc2626; color: #fff; }
+.fara-mc .btn-check:checked + .btn-outline-warning { background: #d97706; border-color: #d97706; color: #fff; }
+.fara-mc .btn-check:checked + .btn-outline-secondary { background: #6c757d; border-color: #6c757d; color: #fff; }
+.fara-mc .btn-check:focus-visible + .btn { box-shadow: 0 0 0 3px rgba(27, 94, 53, .3); }
+@media (min-width: 768px) { .fara-chk-botones .btn { min-width: 100px; } }
+
+/* Tickets/Crear: select + botón "+" en la misma fila sin desbordar (select2 ancho flexible). */
+.fara-min-w-0 { min-width: 0; }
+
+/* Reportes > Satisfacción: estrellas del KPI. */
+.fara-estrellas-kpi span { color: #d1d5db; font-size: 1.1rem; }
+.fara-estrellas-kpi span.on { color: #f59e0b; }
+
+/* Dashboard/Calendario (mig 112): cuadrícula mensual con intensidad por cantidad de tickets. */
+.fara-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.fara-cal-cab { text-align: center; font-size: .75rem; font-weight: 600; color: var(--bs-secondary-color, #6c757d); padding: 4px 0; }
+.fara-cal-dia { position: relative; min-height: 88px; border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 8px;
+  background: var(--bs-body-bg, #fff); color: inherit; padding: 6px; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+.fara-cal-dia:disabled { opacity: 1; cursor: default; }
+.fara-cal-dia:not(:disabled):hover, .fara-cal-dia.activo { outline: 2px solid var(--bs-primary, #0d6efd); outline-offset: -1px; }
+.fara-cal-vacio { border-style: dashed; opacity: .35; }
+.fara-cal-num { font-size: .8rem; font-weight: 600; }
+.fara-cal-total { font-size: 1.4rem; font-weight: 700; line-height: 1; margin-top: auto; }
+.fara-cal-det { font-size: .7rem; color: var(--bs-secondary-color, #6c757d); }
+.fara-cal-urg { position: absolute; top: 6px; right: 6px; }
+.fara-cal-hoy .fara-cal-num { color: var(--bs-primary, #0d6efd); text-decoration: underline; }
+.fara-cal-n1 { background: rgba(13, 110, 253, .08); }
+.fara-cal-n2 { background: rgba(13, 110, 253, .18); }
+.fara-cal-n3 { background: rgba(13, 110, 253, .30); }
+.fara-cal-n4 { background: rgba(13, 110, 253, .45); }
+.fara-cal-muestra { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; border: 1px solid var(--bs-border-color, #dee2e6); }
+@media (max-width: 575.98px) {
+  .fara-cal { gap: 2px; }
+  .fara-cal-dia { min-height: 56px; padding: 3px; border-radius: 6px; }
+  .fara-cal-total { font-size: 1rem; }
+  .fara-cal-urg { top: 2px; right: 2px; font-size: .6rem; padding: .15em .35em; }
+}
+.fara-kpi-valor { font-size: 1.9rem; font-weight: 700; line-height: 1.15; }
+
+/* Login: aviso para instalar la app (PWA). */
+.fara-instalar-aviso { border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 14px; padding: 14px; background: rgba(27, 94, 53, .05); }
+
+/* "+" pequeño junto al label (Tickets/Crear: nuevo lugar/ubicación/activo). */
+.fara-label-fila { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+.fara-label-fila .form-label { margin-bottom: 0; }
+.fara-label-mas {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
+  margin: -6px -4px -6px 0; background: transparent; color: var(--bs-primary); font-size: 1.15rem; line-height: 1;
+}
+.fara-label-mas:hover { background: var(--bs-primary-bg-subtle); }
+.fara-label-mas:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
+.fara-label-mas .ti { stroke-width: 2.5; }

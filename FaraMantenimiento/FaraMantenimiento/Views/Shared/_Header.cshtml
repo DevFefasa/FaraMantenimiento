@@ -73,6 +73,10 @@
                                         <i class="ti ti-key fs-5"></i><span>Cambiar clave</span>
                                     </a>
                                 }
+                                @* PWA: visible solo si el navegador permite instalar (wwwroot/js/pwa-instalar.js). *@
+                                <a class="fara-perfil-enlace d-none" href="#" data-fara-instalar>
+                                    <i class="ti ti-download fs-5"></i><span>Instalar app</span>
+                                </a>
                                 <div class="fara-dropdown-pie">
                                     <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
                                         @Html.AntiForgeryToken()

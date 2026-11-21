@@ -60,16 +60,25 @@ public class CatalogoServicio
         _repo.SucursalGuardarAsync(id, codigo, nombre, tipo, regionId, direccion, telefono, usuarioId, ct);
     public Task<RespuestaSp> SucursalActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) => _repo.SucursalActivarAsync(id, activo, usuarioId, ct);
 
+    // Callers: CatalogosController. Schema: sp_catalogo_edificio_*, ubicacion.fiEdificioId (mig 123).
+    // User: "CRUD de edificios en Catalogos... ubicaciones se pueda elegir el edificio"
+    public Task<RespuestaSp<EdificioModelo>> EdificioListarAsync(bool soloActivos = false, int? sucursalId = null, CancellationToken ct = default) => _repo.EdificioListarAsync(soloActivos, sucursalId, ct);
+    public Task<RespuestaSp<EdificioModelo>> EdificioObtenerAsync(int id, CancellationToken ct = default) => _repo.EdificioObtenerAsync(id, ct);
+    public Task<RespuestaSp> EdificioGuardarAsync(int? id, string codigo, string nombre, string tipo, int sucursalId, int usuarioId, CancellationToken ct = default) =>
+        _repo.EdificioGuardarAsync(id, codigo, nombre, tipo, sucursalId, usuarioId, ct);
+    public Task<RespuestaSp> EdificioActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) => _repo.EdificioActivarAsync(id, activo, usuarioId, ct);
+
     public Task<RespuestaSp<UbicacionModelo>> UbicacionListarAsync(bool soloActivos = false, int? sucursalId = null, CancellationToken ct = default) => _repo.UbicacionListarAsync(soloActivos, sucursalId, ct);
     public Task<RespuestaSp<UbicacionModelo>> UbicacionObtenerAsync(int id, CancellationToken ct = default) => _repo.UbicacionObtenerAsync(id, ct);
-    public Task<RespuestaSp> UbicacionGuardarAsync(int? id, string codigo, string nombre, int sucursalId, int usuarioId, CancellationToken ct = default) => _repo.UbicacionGuardarAsync(id, codigo, nombre, sucursalId, usuarioId, ct);
+    public Task<RespuestaSp> UbicacionGuardarAsync(int? id, string codigo, string nombre, int sucursalId, int? edificioId, int usuarioId, CancellationToken ct = default) =>
+        _repo.UbicacionGuardarAsync(id, codigo, nombre, sucursalId, edificioId, usuarioId, ct);
     public Task<RespuestaSp> UbicacionActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) => _repo.UbicacionActivarAsync(id, activo, usuarioId, ct);
 
     public Task<RespuestaSp<ActivoModelo>> ActivoListarAsync(bool soloActivos = false, int? sucursalId = null, int? categoriaId = null, CancellationToken ct = default) =>
         _repo.ActivoListarAsync(soloActivos, sucursalId, categoriaId, ct);
     public Task<RespuestaSp<ActivoModelo>> ActivoObtenerAsync(int id, CancellationToken ct = default) => _repo.ActivoObtenerAsync(id, ct);
-    public Task<RespuestaSp> ActivoGuardarAsync(int? id, string codigo, string nombre, string? marca, string? modelo, string? serie, int sucursalId, int? ubicacionId, int? categoriaId, DateTime? fechaInstalacion, int usuarioId, CancellationToken ct = default) =>
-        _repo.ActivoGuardarAsync(id, codigo, nombre, marca, modelo, serie, sucursalId, ubicacionId, categoriaId, fechaInstalacion, usuarioId, ct);
+    public Task<RespuestaSp> ActivoGuardarAsync(int? id, string? codigo, string nombre, string? marca, string? modelo, string? serie, string? inventario, int sucursalId, int? ubicacionId, int? categoriaId, DateTime? fechaInstalacion, int usuarioId, CancellationToken ct = default) =>
+        _repo.ActivoGuardarAsync(id, codigo, nombre, marca, modelo, serie, inventario, sucursalId, ubicacionId, categoriaId, fechaInstalacion, usuarioId, ct);
     public Task<RespuestaSp> ActivoActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) => _repo.ActivoActivarAsync(id, activo, usuarioId, ct);
 
     public Task<RespuestaSp<TipoMantenimientoModelo>> TipoListarAsync(bool soloActivos = false, CancellationToken ct = default) => _repo.TipoListarAsync(soloActivos, ct);
@@ -99,6 +108,10 @@ public class CatalogoServicio
     public Task<RespuestaSp<MotivoEsperaModelo>> MotivoObtenerAsync(int id, CancellationToken ct = default) => _repo.MotivoObtenerAsync(id, ct);
     public Task<RespuestaSp> MotivoGuardarAsync(int? id, string codigo, string nombre, int orden, int usuarioId, CancellationToken ct = default) => _repo.MotivoGuardarAsync(id, codigo, nombre, orden, usuarioId, ct);
     public Task<RespuestaSp> MotivoActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) => _repo.MotivoActivarAsync(id, activo, usuarioId, ct);
+    public Task<RespuestaSp<MotivoEsperaModelo>> MedidaListarAsync(bool soloActivos = false, CancellationToken ct = default) => _repo.MedidaListarAsync(soloActivos, ct);
+    public Task<RespuestaSp<MotivoEsperaModelo>> MedidaObtenerAsync(int id, CancellationToken ct = default) => _repo.MedidaObtenerAsync(id, ct);
+    public Task<RespuestaSp> MedidaGuardarAsync(int? id, string codigo, string nombre, int orden, int usuarioId, CancellationToken ct = default) => _repo.MedidaGuardarAsync(id, codigo, nombre, orden, usuarioId, ct);
+    public Task<RespuestaSp> MedidaActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) => _repo.MedidaActivarAsync(id, activo, usuarioId, ct);
 
     public Task<RespuestaSp<ProveedorModelo>> ProveedorListarAsync(bool soloActivos = false, CancellationToken ct = default) => _repo.ProveedorListarAsync(soloActivos, ct);
     public Task<RespuestaSp<ProveedorModelo>> ProveedorObtenerAsync(int id, CancellationToken ct = default) => _repo.ProveedorObtenerAsync(id, ct);
@@ -117,6 +130,13 @@ public class CatalogoServicio
     public Task<RespuestaSp> ParametroGuardarAsync(int? id, string clave, string valor, string? descripcion, int usuarioId, CancellationToken ct = default) =>
         _repo.ParametroGuardarAsync(id, clave, valor, descripcion, usuarioId, ct);
     public Task<RespuestaSp> ParametroActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) => _repo.ParametroActivarAsync(id, activo, usuarioId, ct);
+
+    // Niveles de aprobación de presupuestos (mig 119): quién aprueba cada nivel (rol o usuario) y su monto límite.
+    public Task<RespuestaSp<PresupuestoNivelCatalogoModelo>> PresupuestoNivelListarAsync(bool soloActivos = false, CancellationToken ct = default) => _repo.PresupuestoNivelListarAsync(soloActivos, ct);
+    public Task<RespuestaSp<PresupuestoNivelCatalogoModelo>> PresupuestoNivelObtenerAsync(int id, CancellationToken ct = default) => _repo.PresupuestoNivelObtenerAsync(id, ct);
+    public Task<RespuestaSp> PresupuestoNivelGuardarAsync(int? id, int nivel, string nombre, int? rolId, int? usuarioRef, string? montoLimite, int usuarioId, CancellationToken ct = default) =>
+        _repo.PresupuestoNivelGuardarAsync(id, nivel, nombre, rolId, usuarioRef, montoLimite, usuarioId, ct);
+    public Task<RespuestaSp> PresupuestoNivelActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) => _repo.PresupuestoNivelActivarAsync(id, activo, usuarioId, ct);
 
     public Task<RespuestaSp<AreaModelo>> AreaListarAsync(bool soloActivos = false, CancellationToken ct = default) => _repo.AreaListarAsync(soloActivos, ct);
     public Task<RespuestaSp<AreaModelo>> AreaObtenerAsync(int id, CancellationToken ct = default) => _repo.AreaObtenerAsync(id, ct);
@@ -210,7 +230,7 @@ public class CatalogoServicio
                 catId = cat.FiId;
             }
 
-            var resp = await _repo.ActivoGuardarAsync(0, codigo, nombre, marca, modelo, serie, suc.FiId, ubiId, catId, fecha, usuarioId, ct);
+            var resp = await _repo.ActivoGuardarAsync(0, codigo, nombre, marca, modelo, serie, null, suc.FiId, ubiId, catId, fecha, usuarioId, ct);
             if (resp.FbSucces) ok++;
             else errores.Add($"Fila {row.RowNumber()}: {resp.FcMensaje}");
         }

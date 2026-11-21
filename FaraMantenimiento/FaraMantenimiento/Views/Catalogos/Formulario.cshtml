@@ -12,16 +12,29 @@
 </div>
 <partial name="_FormularioCatalogo" model="Model" />
 
+@* Callers: CatalogosController Crear/Editar (página). User: filtrar edificio por sucursal en ubicaciones. *@
 @section Scripts {
 <script>
 (function () {
     var p = document.getElementById('fcColorPicker');
     var h = document.getElementById('fcColor');
-    if (!p || !h) return;
-    p.addEventListener('input', function () { h.value = p.value; });
-    h.addEventListener('change', function () {
-        if (/^#[0-9A-Fa-f]{6}$/.test(h.value)) p.value = h.value;
-    });
+    if (p && h) {
+        p.addEventListener('input', function () { h.value = p.value; });
+        h.addEventListener('change', function () {
+            if (/^#[0-9A-Fa-f]{6}$/.test(h.value)) p.value = h.value;
+        });
+    }
+    var $suc = $('#fiSucursalId'), $edif = $('#fiEdificioId');
+    if ($suc.length && $edif.length) {
+        var todas = $edif.find('option[data-suc]').clone();
+        function filtrar() {
+            var s = $suc.val(), actual = $edif.val();
+            $edif.find('option[data-suc]').remove();
+            todas.filter(function () { return this.getAttribute('data-suc') === s; }).clone().appendTo($edif);
+            $edif.val($edif.find('option[value="' + actual + '"]').length ? actual : '');
+        }
+        $suc.on('change', filtrar); filtrar();
+    }
 })();
 </script>
 }

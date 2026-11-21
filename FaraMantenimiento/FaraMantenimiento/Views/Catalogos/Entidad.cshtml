@@ -31,16 +31,17 @@
 </div>
 
 <div class="table-responsive">
-<table class="table table-hover align-middle fara-tabla-movil">
+<table class="table table-hover align-middle fara-tabla-movil" data-fara-tabla>
 <thead><tr>
 <th class="fara-col-accion">Acciones</th>
 @switch (tipo) {
     case "regiones": case "areas": <th>Código</th><th>Nombre</th><th>Estado</th> break;
     case "sucursales": <th>Código</th><th>Nombre</th><th>Tipo</th><th>Región</th><th>Estado</th> break;
     case "departamentos": <th>Código</th><th>Nombre</th><th>Área</th><th>Estado</th> break;
-    case "ubicaciones": <th>Código</th><th>Nombre</th><th>Sucursal</th><th>Estado</th> break;
-    case "activos": <th>Código</th><th>Nombre</th><th>Sucursal</th><th>Categoría</th><th>Estado</th> break;
-    case "tipos": case "categorias": case "motivos": <th>Código</th><th>Nombre</th><th>Orden</th><th>Estado</th> break;
+    case "edificios": <th>Código</th><th>Nombre</th><th>Tipo</th><th>Sucursal</th><th>Estado</th> break;
+    case "ubicaciones": <th>Código</th><th>Nombre</th><th>Sucursal</th><th>Edificio</th><th>Estado</th> break;
+    case "activos": <th>Código</th><th>Inventario</th><th>Nombre</th><th>Sucursal</th><th>Categoría</th><th>Estado</th> break;
+    case "tipos": case "categorias": case "motivos": case "medidas": <th>Código</th><th>Nombre</th><th>Orden</th><th>Estado</th> break;
     case "prioridades": <th>Código</th><th>Nombre</th><th>Color</th><th>Resp. (h)</th><th>Sol. (h)</th><th>Estado</th> break;
     case "estados": <th>Código</th><th>Nombre</th><th>Color</th><th>Orden</th><th>Estado</th> break;
     case "proveedores": <th>Código</th><th>Nombre</th><th>Especialidad</th><th>Estado</th> break;
@@ -48,6 +49,7 @@
        User instruction: "muéstralo en la lista" *@
     case "tecnicos": <th>Código</th><th>Nombre</th><th>Categoría</th><th>Usuario</th><th>Estado</th> break;
     case "parametros": <th>Clave</th><th>Valor</th><th>Descripción</th><th>Estado</th> break;
+    case "aprobaciones": <th>Nivel</th><th>Nombre</th><th>Aprueba</th><th>Monto límite</th><th>Estado</th> break;
 }
 </tr></thead>
 <tbody>
@@ -78,15 +80,21 @@
         <td data-label="Código">@row.FcCodigo</td><td data-label="Nombre">@row.FcNombre</td><td data-label="Área">@row.FcAreaNombre</td>
         <td data-label="Estado">@if (activo) { <span class="fara-badge fara-badge-activo">Activo</span> } else { <span class="fara-badge fara-badge-inactivo">Inactivo</span> }</td>
         break;
+    case "edificios":
+        <td data-label="Código">@row.FcCodigo</td><td data-label="Nombre">@row.FcNombre</td>
+        <td data-label="Tipo">@(row.FcTipoNombre ?? row.FcTipo)</td><td data-label="Sucursal">@row.FcSucursalNombre</td>
+        <td data-label="Estado">@if (activo) { <span class="fara-badge fara-badge-activo">Activo</span> } else { <span class="fara-badge fara-badge-inactivo">Inactivo</span> }</td>
+        break;
     case "ubicaciones":
-        <td data-label="Código">@row.FcCodigo</td><td data-label="Nombre">@row.FcNombre</td><td data-label="Sucursal">@row.FcSucursalNombre</td>
+        <td data-label="Código">@row.FcCodigo</td><td data-label="Nombre">@row.FcNombre</td>
+        <td data-label="Sucursal">@row.FcSucursalNombre</td><td data-label="Edificio">@row.FcEdificioNombre</td>
         <td data-label="Estado">@if (activo) { <span class="fara-badge fara-badge-activo">Activo</span> } else { <span class="fara-badge fara-badge-inactivo">Inactivo</span> }</td>
         break;
     case "activos":
-        <td data-label="Código">@row.FcCodigo</td><td data-label="Nombre">@row.FcNombre</td><td data-label="Sucursal">@row.FcSucursalNombre</td><td data-label="Categoría">@row.FcCategoriaNombre</td>
+        <td data-label="Código">@row.FcCodigo</td><td data-label="Inventario">@row.FcInventario</td><td data-label="Nombre">@row.FcNombre</td><td data-label="Sucursal">@row.FcSucursalNombre</td><td data-label="Categoría">@row.FcCategoriaNombre</td>
         <td data-label="Estado">@if (activo) { <span class="fara-badge fara-badge-activo">Activo</span> } else { <span class="fara-badge fara-badge-inactivo">Inactivo</span> }</td>
         break;
-    case "tipos": case "categorias": case "motivos":
+    case "tipos": case "categorias": case "motivos": case "medidas":
         <td data-label="Código">@row.FcCodigo</td><td data-label="Nombre">@row.FcNombre</td><td data-label="Orden">@row.FiOrden</td>
         <td data-label="Estado">@if (activo) { <span class="fara-badge fara-badge-activo">Activo</span> } else { <span class="fara-badge fara-badge-inactivo">Inactivo</span> }</td>
         break;
@@ -115,6 +123,17 @@
         <td data-label="Clave">@row.FcClave</td><td data-label="Valor">@row.FcValor</td><td data-label="Descripción">@row.FcDescripcion</td>
         <td data-label="Estado">@if (activo) { <span class="fara-badge fara-badge-activo">Activo</span> } else { <span class="fara-badge fara-badge-inactivo">Inactivo</span> }</td>
         break;
+    case "aprobaciones":
+        {
+            string? rolN = row.FcRolNombre; string? usuN = row.FcUsuarioNombre; string? monto = row.FcMontoLimite; bool ultimo = row.FbUltimo;
+            string aprueba = !string.IsNullOrWhiteSpace(usuN) ? $"Usuario: {usuN}" : !string.IsNullOrWhiteSpace(rolN) ? $"Rol: {rolN}" : "Sin asignar (se salta)";
+            string limite = ultimo ? "Sin límite (último nivel)"
+                : decimal.TryParse(monto, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var m) ? $"L {m:N2}" : "Sin límite definido";
+            <td data-label="Nivel">@row.FiNivel</td><td data-label="Nombre">@row.FcNombre</td>
+            <td data-label="Aprueba">@aprueba</td><td data-label="Monto límite">@limite</td>
+            <td data-label="Estado">@if (activo) { <span class="fara-badge fara-badge-activo">Activo</span> } else { <span class="fara-badge fara-badge-inactivo">Inactivo</span> }</td>
+        }
+        break;
 }
 </tr>
 }
@@ -136,10 +155,27 @@
             if (/^#[0-9A-Fa-f]{6}$/.test(h.value)) p.value = h.value;
         });
     }
+    function filtrarEdificiosPorSucursal(root) {
+        var $suc = $(root).find('#fiSucursalId');
+        var $edif = $(root).find('#fiEdificioId');
+        if (!$suc.length || !$edif.length) return;
+        var todas = $edif.find('option[data-suc]').clone();
+        function filtrar() {
+            var s = $suc.val(), actual = $edif.val();
+            $edif.find('option[data-suc]').remove();
+            todas.filter(function () { return this.getAttribute('data-suc') === s; }).clone().appendTo($edif);
+            $edif.val($edif.find('option[value="' + actual + '"]').length ? actual : '');
+        }
+        $suc.off('change.faraEdif').on('change.faraEdif', filtrar);
+        filtrar();
+    }
     function hookModal() {
         var el = document.getElementById('faraModal');
         if (!el) return false;
-        el.addEventListener('fara:modal-cargado', function () { syncColor(el); });
+        el.addEventListener('fara:modal-cargado', function () {
+            syncColor(el);
+            filtrarEdificiosPorSucursal(el);
+        });
         return true;
     }
     if (!hookModal()) {

@@ -85,16 +85,33 @@
         </select>
     </div>
     <div class="col-6 col-md-3">
+        <label class="form-label" asp-for="FiVecesAnio">Veces al año</label>
+        <input type="number" class="form-control" asp-for="FiVecesAnio" min="1" max="52" required />
+    </div>
+    <div class="col-6 col-md-3">
+        <label class="form-label" asp-for="FiDuracionDias">Duración (días)</label>
+        <input type="number" class="form-control" asp-for="FiDuracionDias" min="1" max="30" required />
+    </div>
+    <div class="col-6 col-md-3">
         <label class="form-label" asp-for="FiFrecuenciaDias">Frecuencia (días)</label>
         <input type="number" class="form-control" asp-for="FiFrecuenciaDias" min="1" required />
+        <div class="form-text">Se calcula sola en la carga anual; aquí puede ajustarla.</div>
     </div>
     <div class="col-6 col-md-3">
         <label class="form-label" asp-for="FiDiasAnticipacion">Días anticipación</label>
         <input type="number" class="form-control" asp-for="FiDiasAnticipacion" min="0" required />
     </div>
-    <div class="col-12 col-md-6">
+    <div class="col-12 col-md-4">
+        <label class="form-label" asp-for="FdFechaInicio">Fecha inicio</label>
+        <input type="date" class="form-control" asp-for="FdFechaInicio" />
+    </div>
+    <div class="col-12 col-md-4">
         <label class="form-label" asp-for="FdProximaFecha">Próxima fecha</label>
         <input type="date" class="form-control" asp-for="FdProximaFecha" required />
+    </div>
+    <div class="col-12 col-md-4">
+        <label class="form-label" asp-for="FcPaquete">Paquete</label>
+        <input class="form-control" asp-for="FcPaquete" maxlength="100" placeholder="Ej. Aires SPS-01" />
     </div>
     <div class="col-12 col-md-6">
         <label class="form-label" asp-for="FiTecnicoId">Técnico</label>

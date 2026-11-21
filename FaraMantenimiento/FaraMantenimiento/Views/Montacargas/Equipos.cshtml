@@ -1,0 +1,71 @@
+@model List<FM.OrigenDatos.Modelos.Montacargas.MontacargasModelo>
+@* Callers: MontacargasController.Equipos (MONTACARGAS_GESTION). Crear/Editar: modal en PC, página en teléfono. *@
+@Html.AntiForgeryToken()
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <a asp-action="Index" class="small text-decoration-none">← Registros</a>
+        <h1 class="h4 mb-0">Montacargas · equipos</h1>
+    </div>
+    <a class="btn btn-primary" asp-action="CrearEquipo" data-fara-modal data-fara-titulo="Nuevo montacargas" style="min-height:40px">Nuevo</a>
+</div>
+
+<div class="table-responsive">
+<table class="table table-hover align-middle fara-tabla-movil" data-fara-tabla>
+    <thead><tr>
+        <th class="fara-col-accion">Acciones</th>
+        <th>Código</th><th>Nombre</th><th>Sucursal</th><th>Bodega / área</th><th>Horómetro</th><th>Última inspección</th><th>Estado</th>
+    </tr></thead>
+    <tbody>
+    @if (Model.Count == 0)
+    {
+        <tr><td colspan="8" class="text-muted">No hay montacargas registrados.</td></tr>
+    }
+    @foreach (var e in Model)
+    {
+        <tr>
+            <td class="fara-col-accion" data-label="Acciones">
+                <a class="btn btn-sm btn-outline-primary" asp-action="EditarEquipo" asp-route-id="@e.FiId" data-fara-modal data-fara-titulo="Editar montacargas">Editar</a>
+                @if (e.FbActivo)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-danger btn-activar-mc" data-id="@e.FiId" data-activo="false">Desactivar</button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-sm btn-outline-success btn-activar-mc" data-id="@e.FiId" data-activo="true">Activar</button>
+                }
+            </td>
+            <td data-label="Código">@e.FcCodigo</td>
+            <td data-label="Nombre">@e.FcNombre</td>
+            <td data-label="Sucursal">@e.FcSucursalNombre</td>
+            <td data-label="Bodega / área">@(e.FcUbicacionNombre ?? "—")</td>
+            <td data-label="Horómetro" data-orden="@e.FnHorometro">@e.FnHorometro.ToString("0.0") h</td>
+            <td data-label="Última inspección" data-orden="@(e.FdUltimaInspeccion?.ToString("yyyyMMddHHmm") ?? "0")">
+                @if (e.FdUltimaInspeccion.HasValue)
+                {
+                    @e.FdUltimaInspeccion.Value.ToString("dd/MM/yyyy HH:mm")
+                    if (e.FbInspeccionHoy) { <span class="fara-badge ms-1" style="--fara-badge-color:#16a34a">Hoy</span> }
+                }
+                else { <span class="text-muted">Nunca</span> }
+            </td>
+            <td data-label="Estado">@if (e.FbActivo) { <span class="fara-badge fara-badge-activo">Activo</span> } else { <span class="fara-badge fara-badge-inactivo">Inactivo</span> }</td>
+        </tr>
+    }
+    </tbody>
+</table>
+</div>
+
+@section Scripts {
+<script src="~/js/montacargas.js" asp-append-version="true"></script>
+<script>
+document.querySelectorAll('.btn-activar-mc').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        FaraComun.ajaxPost('/Montacargas/ActivarEquipo', {
+            id: btn.getAttribute('data-id'),
+            activo: btn.getAttribute('data-activo') === 'true'
+        }).then(function (r) {
+            if (r && (r.FbSucces || r.fbSucces)) setTimeout(function () { location.reload(); }, 700);
+        });
+    });
+});
+</script>
+}

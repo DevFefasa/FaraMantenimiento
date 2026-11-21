@@ -36,6 +36,14 @@
                             <span class="hide-menu ps-1">Dashboard</span>
                         </a>
                     </li>
+                    <li class="sidebar-item">
+                        <a class="sidebar-link primary-hover-bg" href="/Dashboard/Calendario" aria-expanded="false">
+                            <span class="aside-icon p-2 bg-primary-subtle rounded-1">
+                                <i class="ti ti-calendar-stats fs-6"></i>
+                            </span>
+                            <span class="hide-menu ps-1">Calendario de tickets</span>
+                        </a>
+                    </li>
                 }
 
                 @* Una sola entrada "Tickets" (pestañas dentro de /Tickets) para quien tenga algún permiso TICKET_*. *@
@@ -74,8 +82,50 @@
                             <span class="aside-icon p-2 bg-primary-subtle rounded-1">
                                 <i class="ti ti-calendar fs-6"></i>
                             </span>
-                            <span class="hide-menu ps-1">Calendario</span>
+                            <span class="hide-menu ps-1">Calendario preventivo</span>
                         </a>
+                    </li>
+                }
+
+                @if (Tiene("MONTACARGAS") || Tiene("MONTACARGAS_GESTION"))
+                {
+                    <li class="nav-small-cap">
+                        <i class="ti ti-dots nav-small-cap-icon fs-5"></i>
+                        <span class="hide-menu">Operación</span>
+                    </li>
+                    <li class="sidebar-item">
+                        <a class="sidebar-link has-arrow primary-hover-bg" href="javascript:void(0)" aria-expanded="false">
+                            <span class="aside-icon p-2 bg-primary-subtle rounded-1">
+                                <i class="ti ti-forklift fs-6"></i>
+                            </span>
+                            <span class="hide-menu ps-1">Montacargas</span>
+                        </a>
+                        <ul aria-expanded="false" class="collapse first-level">
+                            @if (Tiene("MONTACARGAS"))
+                            {
+                                <li class="sidebar-item">
+                                    <a href="/Montacargas/Nuevo" class="sidebar-link">
+                                        <span class="sidebar-icon"></span>
+                                        <span class="hide-menu">Nuevo registro</span>
+                                    </a>
+                                </li>
+                            }
+                            <li class="sidebar-item">
+                                <a href="/Montacargas" class="sidebar-link">
+                                    <span class="sidebar-icon"></span>
+                                    <span class="hide-menu">Registros</span>
+                                </a>
+                            </li>
+                            @if (Tiene("MONTACARGAS_GESTION"))
+                            {
+                                <li class="sidebar-item">
+                                    <a href="/Montacargas/Equipos" class="sidebar-link">
+                                        <span class="sidebar-icon"></span>
+                                        <span class="hide-menu">Equipos</span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
                     </li>
                 }
 
@@ -94,7 +144,7 @@
                         ("sucursales", "Sucursales"), ("regiones", "Regiones"), ("areas", "Áreas"),
                         ("departamentos", "Departamentos"), ("ubicaciones", "Ubicaciones"), ("activos", "Activos"),
                         ("tipos", "Tipos de mantenimiento"), ("categorias", "Categorías"), ("prioridades", "Prioridades"),
-                        ("estados", "Estados"), ("motivos", "Motivos de espera"), ("proveedores", "Proveedores"),
+                        ("estados", "Estados"), ("motivos", "Motivos de espera"), ("medidas", "Medidas"), ("proveedores", "Proveedores"),
                         ("tecnicos", "Técnicos"), ("parametros", "Parámetros")
                     };
                     <li class="sidebar-item">

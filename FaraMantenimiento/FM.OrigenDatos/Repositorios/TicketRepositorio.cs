@@ -18,14 +18,16 @@ public class TicketRepositorio
         _fabrica = fabrica;
     }
 
+    // Callers: TicketServicio.CrearAsync. API: sp_ticket_crear (mig 122: p_fiEdificioId, prioridad/categoría opcionales).
     public Task<RespuestaSp> CrearAsync(
-        int fiUsuarioId, int fiSucursalId, int? fiUbicacionId, string? fcUbicacionDetalle,
-        int? fiActivoId, int fiTipoId, int fiCategoriaId, int fiPrioridadId,
+        int fiUsuarioId, int fiSucursalId, int? fiEdificioId, int? fiUbicacionId, string? fcUbicacionDetalle,
+        int? fiActivoId, int? fiTipoId, int? fiCategoriaId, int? fiPrioridadId,
         string fcDescripcion, DateTime? fdFechaSugerida, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_ticket_crear", new
         {
             p_fiUsuarioId = fiUsuarioId,
             p_fiSucursalId = fiSucursalId,
+            p_fiEdificioId = fiEdificioId,
             p_fiUbicacionId = fiUbicacionId,
             p_fcUbicacionDetalle = fcUbicacionDetalle,
             p_fiActivoId = fiActivoId,
@@ -65,6 +67,10 @@ public class TicketRepositorio
     public Task<RespuestaSp> CambiarPrioridadAsync(int fiTicketId, int fiPrioridadId, int fiUsuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_ticket_cambiar_prioridad", new { p_fiTicketId = fiTicketId, p_fiPrioridadId = fiPrioridadId, p_fiUsuarioId = fiUsuarioId }, ct);
 
+    /// <summary>Categoría del ticket (mig 128); NULL = sin asignar.</summary>
+    public Task<RespuestaSp> CambiarCategoriaAsync(int fiTicketId, int? fiCategoriaId, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_ticket_cambiar_categoria", new { p_fiTicketId = fiTicketId, p_fiCategoriaId = fiCategoriaId, p_fiUsuarioId = fiUsuarioId }, ct);
+
     public Task<RespuestaSp> GuardarEjecucionAsync(
         int fiTicketId, DateTime? fdInicio, DateTime? fdFin, decimal? fnHoras,
         decimal? fnManoObra, decimal? fnProveedor, string? diagnostico, string? causa,
@@ -86,7 +92,7 @@ public class TicketRepositorio
 
     // Callers: TicketServicio.GuardarMaterialAsync. API: sp_ticket_material_guardar (+fcCodigoSap). Schema: mig 91.
     // User: "se guarda código SAP + descripción + cantidad + costo unitario"
-    public Task<RespuestaSp> GuardarMaterialAsync(int? fiId, int fiTicketId, string fcDescripcion, decimal fnCantidad, string? fcUnidad, decimal fnCostoUnitario, string? fcCodigoSap, int fiUsuarioId, CancellationToken ct = default) =>
+    public Task<RespuestaSp> GuardarMaterialAsync(int? fiId, int fiTicketId, string fcDescripcion, decimal fnCantidad, string? fcUnidad, decimal fnCostoUnitario, string? fcCodigoSap, string? fcBodega, int fiUsuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_ticket_material_guardar", new
         {
             p_fiId = fiId ?? 0,
@@ -96,6 +102,17 @@ public class TicketRepositorio
             p_fcUnidad = fcUnidad,
             p_fnCostoUnitario = fnCostoUnitario,
             p_fcCodigoSap = fcCodigoSap,
+            p_fcBodega = fcBodega,
+            p_fiUsuarioId = fiUsuarioId
+        }, ct);
+
+    // Callers: TicketServicio.GuardarMaterialesLoteAsync. API: sp_ticket_material_guardar_lote (mig 120).
+    // p_fjMateriales: JSON [{"c","d","q","u","p"}]; fcBodega queda NULL (Compras).
+    public Task<RespuestaSp> GuardarMaterialesLoteAsync(int fiTicketId, string fjMateriales, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_ticket_material_guardar_lote", new
+        {
+            p_fiTicketId = fiTicketId,
+            p_fjMateriales = fjMateriales,
             p_fiUsuarioId = fiUsuarioId
         }, ct);
 
@@ -143,11 +160,41 @@ public class TicketRepositorio
         if (!multi.IsConsumed) result.Materiales = (await multi.ReadAsync<TicketMaterialModelo>()).AsList();
         if (!multi.IsConsumed) result.Encuesta = (await multi.ReadAsync<TicketEncuestaModelo>()).FirstOrDefault();
         if (!multi.IsConsumed) result.Comentarios = (await multi.ReadAsync<TicketComentarioModelo>()).AsList();
+        if (!multi.IsConsumed) result.Presupuestos = (await multi.ReadAsync<TicketPresupuestoModelo>()).AsList();
+        if (!multi.IsConsumed) result.PresupuestoPasos = (await multi.ReadAsync<TicketPresupuestoPasoModelo>()).AsList();
+        if (!multi.IsConsumed) result.PresupuestoNiveles = (await multi.ReadAsync<PresupuestoNivelModelo>()).AsList();
         return result;
     }
 
     public Task<RespuestaSp> SlaRevisarVencimientosAsync(DateTime ahora, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_sla_revisar_vencimientos", new { p_fdAhora = ahora }, ct);
+
+    // Presupuesto del proveedor externo (mig 117).
+    public Task<RespuestaSp> PresupuestoGuardarAsync(int fiTicketId, decimal fnMonto, string? fcDescripcion, int fiAdjuntoId, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_ticket_presupuesto_guardar", new
+        {
+            p_fiTicketId = fiTicketId,
+            p_fnMonto = fnMonto,
+            p_fcDescripcion = fcDescripcion,
+            p_fiAdjuntoId = fiAdjuntoId,
+            p_fiUsuarioId = fiUsuarioId
+        }, ct);
+
+    /// <summary>fcAccion: APROBAR, RECHAZAR o ESCALAR (mig 118).</summary>
+    public Task<RespuestaSp> PresupuestoDecidirAsync(int fiPresupuestoId, int fiTicketId, string fcAccion, string? fcComentario, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_ticket_presupuesto_decidir", new
+        {
+            p_fiPresupuestoId = fiPresupuestoId,
+            p_fiTicketId = fiTicketId,
+            p_fcAccion = fcAccion,
+            p_fcComentario = fcComentario,
+            p_fiUsuarioId = fiUsuarioId
+        }, ct);
+
+    /// <summary>Usuarios con correo que aprueban presupuestos en el nivel (mig 118).</summary>
+    public Task<RespuestaSp<FM.OrigenDatos.Modelos.Correo.CorreoDestinatarioModelo>> PresupuestoAprobadoresListarAsync(int fiNivel, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<FM.OrigenDatos.Modelos.Correo.CorreoDestinatarioModelo>("sp_ticket_presupuesto_aprobadores_listar",
+            new { p_fiNivel = fiNivel }, ct);
 
     public Task<RespuestaSp> SlaCierreAutomaticoAsync(DateTime ahora, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_ticket_cierre_automatico", new { p_fdAhora = ahora }, ct);

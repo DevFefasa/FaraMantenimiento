@@ -7,6 +7,7 @@ public class CatalogoItemModelo
     public string FcNombre { get; set; } = "";
     public int? FiRegionId { get; set; }
     public int? FiSucursalId { get; set; }
+    public int? FiEdificioId { get; set; }
     public int? FiAreaId { get; set; }
     public int? FiUbicacionId { get; set; }
     public int? FiCategoriaId { get; set; }
@@ -28,6 +29,7 @@ public class CatalogoCombosModelo
 {
     public List<CatalogoItemModelo> Regiones { get; set; } = new();
     public List<CatalogoItemModelo> Sucursales { get; set; } = new();
+    public List<CatalogoItemModelo> Edificios { get; set; } = new();
     public List<CatalogoItemModelo> Ubicaciones { get; set; } = new();
     public List<CatalogoItemModelo> Activos { get; set; } = new();
     public List<CatalogoItemModelo> Tipos { get; set; } = new();
@@ -39,4 +41,9 @@ public class CatalogoCombosModelo
     public List<CatalogoItemModelo> Tecnicos { get; set; } = new();
     public List<CatalogoItemModelo> Areas { get; set; } = new();
     public List<CatalogoItemModelo> Departamentos { get; set; } = new();
+    // Mig 114: tipos de responsable (FcTipo = descripción) y medidas de materiales.
+    public List<CatalogoItemModelo> TiposResponsable { get; set; } = new();
+    public List<CatalogoItemModelo> Medidas { get; set; } = new();
+    // Mig 123: tipos de edificio (TIENDA/BODEGA/…)
+    public List<CatalogoItemModelo> TiposEdificio { get; set; } = new();
 }

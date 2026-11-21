@@ -1,0 +1,112 @@
+@model FaraMantenimiento.ViewModels.Montacargas.MontacargasDetalleViewModel
+@using FM.Programacion.Servicios
+@* Callers: MontacargasController.Detalle *@
+@{
+    var r = Model.Registro;
+    var tipoNombre = MontacargasTipos.Nombre(MontacargasTipos.Todos, r.FcTipo);
+    static (string Texto, string Color) Valor(string v) => v switch
+    {
+        "BUENO" => ("Bueno", "#16a34a"), "MALO" => ("Malo", "#dc2626"), "NA" => ("No aplica", "#6c757d"), _ => (v, "#6c757d")
+    };
+    string Si(bool? b) => b == true ? "Sí" : b == false ? "No" : "—";
+}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <a asp-action="Index" class="small text-decoration-none">← Registros</a>
+        <h1 class="h4 mb-0">@tipoNombre</h1>
+        <div class="small text-muted">Registro #@r.FiId · @r.FdFecha.ToString("dd/MM/yyyy HH:mm")</div>
+    </div>
+    @if (r.FiTicketId is > 0)
+    {
+        <a href="/Tickets/Detalle/@r.FiTicketId" class="btn btn-warning" style="min-height:40px"><i class="ti ti-ticket me-1"></i>Ticket @r.FcTicketNumero</a>
+    }
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <h2 class="h6 fw-semibold mb-3">Datos generales</h2>
+        <div class="row g-3">
+            <div class="col-6 col-md-4"><strong>Montacargas</strong><div>@r.FcMontacargasNombre</div><div class="small text-muted">@r.FcMontacargasCodigo</div></div>
+            <div class="col-6 col-md-4"><strong>Sucursal</strong><div>@r.FcSucursalNombre</div>@if (!string.IsNullOrEmpty(r.FcUbicacionNombre)) { <div class="small text-muted">@r.FcUbicacionNombre</div> }</div>
+            <div class="col-6 col-md-4"><strong>Operador</strong><div>@r.FcUsuarioNombre</div></div>
+            <div class="col-6 col-md-4"><strong>Turno</strong><div>@MontacargasTipos.Nombre(MontacargasTipos.Turnos, r.FcTurno)</div></div>
+            <div class="col-6 col-md-4"><strong>Horómetro</strong><div>@r.FnHorometro.ToString("0.0") h</div></div>
+        </div>
+    </div>
+</div>
+
+@if (r.FcTipo == MontacargasTipos.Inspeccion)
+{
+    @foreach (var g in MontacargasTipos.GruposChecklist)
+    {
+        var items = Model.Detalle.Where(d => d.FcGrupo == g.Codigo).OrderBy(d => d.FiOrden).ToList();
+        if (items.Count == 0) { continue; }
+        <div class="card mb-3">
+            <div class="card-body">
+                <h2 class="h6 fw-semibold mb-2">@g.Nombre</h2>
+                @foreach (var d in items)
+                {
+                    var v = Valor(d.FcValor);
+                    <div class="fara-chk-item @(d.FcValor == "MALO" ? "fara-chk-malo" : "")">
+                        <div class="fara-chk-nombre">@d.FcNombre</div>
+                        <span class="fara-badge" style="--fara-badge-color:@v.Color">@v.Texto</span>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    <div class="card mb-3">
+        <div class="card-body row g-3">
+            <div class="col-12 col-md-4"><strong>¿Encontró anomalía?</strong><div>@Si(r.FbAnomalia)</div></div>
+            <div class="col-12 col-md-8"><strong>Resultado</strong><div>@MontacargasTipos.Nombre(MontacargasTipos.Resultados, r.FcResultado)</div></div>
+            @if (!string.IsNullOrWhiteSpace(r.FcDescripcionFalla)) { <div class="col-12"><strong>Falla encontrada</strong><div class="text-break" style="white-space:pre-line">@r.FcDescripcionFalla</div></div> }
+            @if (!string.IsNullOrWhiteSpace(r.FcDetalleRuido)) { <div class="col-12"><strong>Ruidos / vibraciones</strong><div class="text-break" style="white-space:pre-line">@r.FcDetalleRuido</div></div> }
+        </div>
+    </div>
+}
+else if (r.FcTipo == MontacargasTipos.Anomalia)
+{
+    <div class="card mb-3">
+        <div class="card-body row g-3">
+            <div class="col-12"><strong>Dónde se presenta</strong>
+                <div class="d-flex flex-wrap gap-2 mt-1">
+                    @foreach (var d in Model.Detalle.Where(d => d.FcGrupo == MontacargasTipos.GrupoZona).OrderBy(d => d.FiOrden))
+                    {
+                        <span class="fara-badge" style="--fara-badge-color:#dc2626">@d.FcNombre</span>
+                    }
+                </div>
+            </div>
+            <div class="col-12"><strong>Falla detectada</strong><div class="text-break" style="white-space:pre-line">@r.FcDescripcionFalla</div></div>
+            <div class="col-12"><strong>¿Puede seguir operando?</strong><div>@MontacargasTipos.Nombre(MontacargasTipos.PuedeOperar, r.FcPuedeOperar)</div></div>
+        </div>
+    </div>
+}
+else if (r.FcTipo == MontacargasTipos.Gas)
+{
+    <div class="card mb-3">
+        <div class="card-body row g-3">
+            <div class="col-6 col-md-4"><strong>Gas suministrado</strong><div>@r.FnLibrasGas?.ToString("0.##") lbs</div></div>
+            <div class="col-6 col-md-8"><strong>¿Fuga, olor o daño?</strong><div>@(r.FbCondicionInsegura == true ? "Sí, condición insegura" : "No, todo seguro")</div></div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card mb-3">
+        <div class="card-body row g-3">
+            <div class="col-12 col-md-4"><strong>Motivo del traslado</strong><div>@r.FcMotivoTrasladoNombre</div></div>
+            <div class="col-6 col-md-4"><strong>Origen</strong><div>@r.FcSucursalOrigenNombre</div><div class="small text-muted">@r.FcAreaOrigen</div></div>
+            <div class="col-6 col-md-4"><strong>Destino</strong><div>@r.FcSucursalDestinoNombre</div><div class="small text-muted">@r.FcAreaDestino</div></div>
+            <div class="col-12 col-md-4"><strong>@(r.FcTipo == MontacargasTipos.Salida ? "Entrega" : "Le entregó")</strong><div>@r.FcResponsable</div></div>
+            <div class="col-12 col-md-4"><strong>Condición</strong><div>@r.FcCondicionNombre</div></div>
+            @if (!string.IsNullOrWhiteSpace(r.FcAutoriza)) { <div class="col-12 col-md-4"><strong>Autoriza</strong><div>@r.FcAutoriza</div></div> }
+        </div>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(r.FcObservaciones))
+{
+    <div class="card mb-3">
+        <div class="card-body"><strong>Observaciones</strong><div class="text-break" style="white-space:pre-line">@r.FcObservaciones</div></div>
+    </div>
+}

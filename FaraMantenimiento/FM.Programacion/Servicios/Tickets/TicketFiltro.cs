@@ -37,4 +37,21 @@ public class TicketAccionesDisponibles
     public bool PuedeEncuesta { get; set; }
     public bool PuedeCerrar { get; set; }
     public bool PuedeAdjuntos { get; set; }
+
+    // Presupuesto del proveedor externo (mig 117).
+    public bool PresupuestoRequerido { get; set; }
+    public bool FaltaPresupuestoAprobado { get; set; }
+    public bool PuedePresupuesto { get; set; }
+    public bool PuedeDecidirPresupuesto { get; set; }
+    public int? PresupuestoPendienteId { get; set; }
+    public decimal? PresupuestoAprobadoMonto { get; set; }
+
+    // Aprobación escalonada (mig 118): el aprobador del nivel actual aprueba dentro de su límite, rechaza o escala.
+    public string? PresupuestoNivelActualNombre { get; set; }
+    public decimal? PresupuestoLimiteNivel { get; set; }
+    public bool PuedeAprobarPresupuesto { get; set; }
+    public bool PresupuestoExcedeLimite { get; set; }
+    public bool PuedeEscalarPresupuesto { get; set; }
+    public string? PresupuestoSiguienteNivelNombre { get; set; }
+    public bool PresupuestoDecideComoAdmin { get; set; }
 }

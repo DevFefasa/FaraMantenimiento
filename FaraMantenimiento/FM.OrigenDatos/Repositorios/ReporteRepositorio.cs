@@ -53,6 +53,14 @@ public class ReporteRepositorio
     public Task<(RespuestaSp Cabecera, List<ReporteSatisfaccionResumenModelo> Resumen, List<ReporteSatisfaccionDetalleModelo> Detalle)> SatisfaccionAsync(ReporteFiltroModelo f, CancellationToken ct = default) =>
         _sp.EjecutarDosAsync<ReporteSatisfaccionResumenModelo, ReporteSatisfaccionDetalleModelo>("sp_reporte_satisfaccion", Param(f), ct);
 
+    // Mig 112: calendario general de tickets (CREADOS o PROGRAMADOS).
+    public Task<(RespuestaSp Cabecera, List<TicketCalendarioDiaModelo> Dias, List<TicketCalendarioItemModelo> Tickets)> TicketCalendarioAsync(DateTime desde, DateTime hasta, int? sucursalId, string? baseFecha, CancellationToken ct = default) =>
+        _sp.EjecutarDosAsync<TicketCalendarioDiaModelo, TicketCalendarioItemModelo>("sp_ticket_calendario", new { p_fdDesde = desde.Date, p_fdHasta = hasta.Date, p_fiSucursalId = sucursalId, p_fcBase = baseFecha }, ct);
+
+    // Mig 111: tablero de satisfacción (por responsable + comentarios).
+    public Task<(RespuestaSp Cabecera, List<ReporteSatisfaccionResponsableModelo> PorResponsable, List<ReporteSatisfaccionComentarioModelo> Comentarios)> SatisfaccionComentariosAsync(ReporteFiltroModelo f, CancellationToken ct = default) =>
+        _sp.EjecutarDosAsync<ReporteSatisfaccionResponsableModelo, ReporteSatisfaccionComentarioModelo>("sp_reporte_satisfaccion_comentarios", Param(f), ct);
+
     public Task<RespuestaSp<ReporteTendenciaModelo>> TendenciaAsync(ReporteFiltroModelo f, CancellationToken ct = default) =>
         _sp.EjecutarAsync<ReporteTendenciaModelo>("sp_reporte_tendencia", Param(f), ct);
 

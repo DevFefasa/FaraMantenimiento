@@ -49,6 +49,7 @@ public class PreventivoRepositorio
     public Task<RespuestaSp> GuardarAsync(
         int? fiId, string fcNombre, int? fiActivoId, int fiSucursalId, int? fiUbicacionId,
         int fiCategoriaId, int fiPrioridadId, string? fcDescripcion, int fiFrecuenciaDias,
+        int fiVecesAnio, int fiDuracionDias, DateTime? fdFechaInicio, int? fiAnioPlan, string? fcPaquete,
         DateTime fdProximaFecha, int fiDiasAnticipacion, int? fiTecnicoId, int? fiProveedorId,
         int fiUsuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_preventivo_guardar", new
@@ -62,10 +63,29 @@ public class PreventivoRepositorio
             p_fiPrioridadId = fiPrioridadId,
             p_fcDescripcion = fcDescripcion,
             p_fiFrecuenciaDias = fiFrecuenciaDias,
+            p_fiVecesAnio = fiVecesAnio,
+            p_fiDuracionDias = fiDuracionDias,
+            p_fdFechaInicio = fdFechaInicio?.Date,
+            p_fiAnioPlan = fiAnioPlan,
+            p_fcPaquete = fcPaquete,
             p_fdProximaFecha = fdProximaFecha.Date,
             p_fiDiasAnticipacion = fiDiasAnticipacion,
             p_fiTecnicoId = fiTecnicoId,
             p_fiProveedorId = fiProveedorId,
+            p_fiUsuarioId = fiUsuarioId
+        }, ct);
+
+    public Task<RespuestaSp<PreventivoFechaOcupadaModelo>> FechasOcupadasAsync(int fiAnio, int? fiSucursalId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<PreventivoFechaOcupadaModelo>("sp_preventivo_fechas_ocupadas", new
+        {
+            p_fiAnio = fiAnio,
+            p_fiSucursalId = fiSucursalId
+        }, ct);
+
+    public Task<RespuestaSp> ConfirmarAnualAsync(string fjPlanes, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_preventivo_confirmar_anual", new
+        {
+            p_fjPlanes = fjPlanes,
             p_fiUsuarioId = fiUsuarioId
         }, ct);
 

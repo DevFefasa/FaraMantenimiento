@@ -27,6 +27,7 @@ public static class ProgramacionServiceCollectionExtensions
         services.AddScoped<ReporteServicio>();
         services.AddScoped<ExportacionServicio>();
         services.AddScoped<PreventivoServicio>();
+        services.AddScoped<MontacargasServicio>();
         // Callers: TicketsController. API: DI SapServicio. Schema: N/A (usa SapHanaRepositorio).
         // Confirm: SapHanaRepositorio registrado en OrigenDatos. User: "FM.Programacion servicio"
         services.AddScoped<SapServicio>();

@@ -23,6 +23,11 @@ public class PlanPreventivoModelo
     public string? FcPrioridadColor { get; set; }
     public string? FcDescripcion { get; set; }
     public int FiFrecuenciaDias { get; set; }
+    public int FiVecesAnio { get; set; } = 1;
+    public int FiDuracionDias { get; set; } = 1;
+    public DateTime? FdFechaInicio { get; set; }
+    public int? FiAnioPlan { get; set; }
+    public string? FcPaquete { get; set; }
     public DateTime FdProximaFecha { get; set; }
     public int FiDiasAnticipacion { get; set; }
     public int? FiTecnicoId { get; set; }
@@ -42,7 +47,7 @@ public class PlanPreventivoEjecucionModelo
     public int FiPlanId { get; set; }
     public DateTime FdFechaProgramada { get; set; }
     public int? FiTicketId { get; set; }
-    public DateTime FdGenerado { get; set; }
+    public DateTime? FdGenerado { get; set; }
     public string? FcTicketNumero { get; set; }
     public string? FcEstadoCodigo { get; set; }
     public string? FcEstadoNombre { get; set; }
@@ -89,4 +94,23 @@ public class PreventivoObtenerResultado
     public FM.OrigenDatos.Conexion.RespuestaSp Cabecera { get; set; } = new();
     public PlanPreventivoModelo? Plan { get; set; }
     public List<PlanPreventivoEjecucionModelo> Ejecuciones { get; set; } = new();
+}
+
+public class PreventivoFechaOcupadaModelo
+{
+    public DateTime FdFecha { get; set; }
+    public int? FiActivoId { get; set; }
+    public int? FiTecnicoId { get; set; }
+    public int FiPlanId { get; set; }
+    public string? FcNombre { get; set; }
+}
+
+public class PreventivoPreviewUnidadModelo
+{
+    public int? FiActivoId { get; set; }
+    public string? FcActivoNombre { get; set; }
+    public int? FiUbicacionId { get; set; }
+    public string FcNombre { get; set; } = "";
+    public List<DateTime> Fechas { get; set; } = new();
+    public List<string> Avisos { get; set; } = new();
 }

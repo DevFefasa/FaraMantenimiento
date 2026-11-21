@@ -1,0 +1,60 @@
+@model FaraMantenimiento.ViewModels.Montacargas.MontacargasEquipoViewModel
+@* Callers: MontacargasController.CrearEquipo/EditarEquipo (PartialView si EsModal); FormularioEquipo.cshtml.
+   Filtro sucursal → ubicación/activo: wwwroot/js/montacargas.js (iniciarEquipo). *@
+@{
+    var combos = ViewBag.Combos as FM.OrigenDatos.Modelos.Catalogos.CatalogoCombosModelo;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+<form method="post" asp-action="GuardarEquipo" class="row g-3">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="FiId" value="@Model.FiId" />
+    <div class="col-12 col-md-5">
+        <label class="form-label" for="EqCodigo">Código</label>
+        <input class="form-control" id="EqCodigo" name="FcCodigo" value="@Model.FcCodigo" required maxlength="30" placeholder="Ej.: CA5-MC-03" />
+    </div>
+    <div class="col-12 col-md-7">
+        <label class="form-label" for="EqNombre">Nombre</label>
+        <input class="form-control" id="EqNombre" name="FcNombre" value="@Model.FcNombre" required maxlength="150" placeholder="Ej.: Montacargas 3 · Planta CA5" />
+    </div>
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="EqSucursalId">Sucursal</label>
+        <select class="form-select" id="EqSucursalId" name="FiSucursalId" required>
+            <option value="">Seleccione...</option>
+            @foreach (var s in combos?.Sucursales ?? new())
+            {
+                <option value="@s.FiId" selected="@(Model.FiSucursalId == s.FiId)">@s.FcNombre</option>
+            }
+        </select>
+    </div>
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="EqUbicacionId">Bodega / área</label>
+        <select class="form-select" id="EqUbicacionId" name="FiUbicacionId" data-actual="@Model.FiUbicacionId">
+            <option value="">(Opcional)</option>
+        </select>
+    </div>
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="EqActivoId">Activo vinculado</label>
+        <select class="form-select" id="EqActivoId" name="FiActivoId" data-actual="@Model.FiActivoId">
+            <option value="">(Opcional)</option>
+        </select>
+        <div class="form-text">Si se vincula, los tickets de falla quedan en la hoja de vida de ese activo.</div>
+    </div>
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="EqHorometro">Horómetro actual</label>
+        <input type="number" class="form-control" id="EqHorometro" name="FnHorometro" step="0.1" min="0" value="@Model.FnHorometro?.ToString(inv)" />
+    </div>
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="EqMarca">Marca</label>
+        <input class="form-control" id="EqMarca" name="FcMarca" value="@Model.FcMarca" maxlength="80" />
+    </div>
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="EqModelo">Modelo</label>
+        <input class="form-control" id="EqModelo" name="FcModelo" value="@Model.FcModelo" maxlength="80" />
+    </div>
+    <div class="col-12 d-flex justify-content-end gap-2">
+        <a asp-action="Equipos" class="btn btn-outline-secondary" data-fara-cancelar>Cancelar</a>
+        <button type="submit" class="btn btn-primary">Guardar</button>
+    </div>
+</form>
+<script type="application/json" id="mc-ubicaciones">@Html.Raw(System.Text.Json.JsonSerializer.Serialize((combos?.Ubicaciones ?? new()).Select(x => new { x.FiId, x.FcNombre, x.FiSucursalId })))</script>
+<script type="application/json" id="mc-activos">@Html.Raw(System.Text.Json.JsonSerializer.Serialize((combos?.Activos ?? new()).Select(x => new { x.FiId, x.FcNombre, x.FiSucursalId })))</script>

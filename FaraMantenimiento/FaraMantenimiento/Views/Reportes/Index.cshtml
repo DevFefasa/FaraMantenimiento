@@ -288,18 +288,80 @@ else if (pestana == "satisfaccion")
 {
     var sr = ViewBag.SatisfaccionResumen as ReporteSatisfaccionResumenModelo ?? new();
     var sd = ViewBag.SatisfaccionDetalle as List<ReporteSatisfaccionDetalleModelo> ?? new();
-    <p class="mb-3">Promedio: <strong>@(sr.FnCalificacionPromedio?.ToString("0.##") ?? "-")</strong> ·
-        Conformes: <strong>@(sr.FnPctConformes?.ToString("0.##") ?? "0")%</strong> (@sr.FiConformes / @sr.FiEncuestas)</p>
+    var sresp = ViewBag.SatisfaccionResponsables as List<ReporteSatisfaccionResponsableModelo> ?? new();
+    var scom = ViewBag.SatisfaccionComentarios as List<ReporteSatisfaccionComentarioModelo> ?? new();
+    @* Reunión 2026-11-16: tablero de satisfacción para Gerencia (KPIs, distribución, por responsable y comentarios). Mig 111. *@
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-4"><div class="border rounded p-3 h-100">
+            <div class="small text-muted">Calificación promedio</div>
+            <div class="fara-kpi-valor">@(sr.FnCalificacionPromedio?.ToString("0.0") ?? "-") <span class="fs-6 text-muted">/ 5</span></div>
+            <div class="fara-estrellas-kpi" aria-hidden="true">@for (var i = 1; i <= 5; i++) { <span class="@(i <= Math.Round(sr.FnCalificacionPromedio ?? 0) ? "on" : "")">★</span> }</div>
+        </div></div>
+        <div class="col-6 col-sm-4"><div class="border rounded p-3 h-100">
+            <div class="small text-muted">Conformes</div>
+            <div class="fara-kpi-valor">@(sr.FnPctConformes?.ToString("0") ?? "0")%</div>
+            <div class="small text-muted">@sr.FiConformes de @sr.FiEncuestas tickets</div>
+        </div></div>
+        <div class="col-6 col-sm-4"><div class="border rounded p-3 h-100">
+            <div class="small text-muted">Encuestas respondidas</div>
+            <div class="fara-kpi-valor">@sr.FiEncuestas</div>
+            <div class="small text-muted">Última respuesta por ticket</div>
+        </div></div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-12 col-lg-5">
+            <h3 class="h6">Distribución de calificaciones</h3>
+            @for (var cal = 5; cal >= 1; cal--)
+            {
+                var fila = sd.FirstOrDefault(x => x.FiCalificacion == cal);
+                var pct = fila?.FnPorcentaje ?? 0;
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="text-nowrap" style="width:2.5rem">@cal ★</span>
+                    <div class="progress flex-grow-1" style="height:12px" role="progressbar" aria-label="@cal estrellas" aria-valuenow="@pct.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar @(cal >= 4 ? "bg-success" : cal == 3 ? "bg-warning" : "bg-danger")" style="width:@pct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                    </div>
+                    <span class="small text-muted text-end" style="width:4.5rem">@(fila?.FiCantidad ?? 0) · @pct.ToString("0")%</span>
+                </div>
+            }
+        </div>
+        <div class="col-12 col-lg-7">
+            <h3 class="h6">Por responsable</h3>
+            <div class="table-responsive"><table class="table table-sm fara-tabla-movil">
+                <thead class="custom-header"><tr><th>Responsable</th><th>Tipo</th><th>Encuestas</th><th>Promedio</th><th>% Conformes</th></tr></thead>
+                <tbody>
+                @foreach (var x in sresp) {
+                    <tr>
+                        <td data-label="Responsable">@x.FcResponsable</td>
+                        <td data-label="Tipo">@x.FcTipoResponsable</td>
+                        <td data-label="Encuestas">@x.FiEncuestas</td>
+                        <td data-label="Promedio">@(x.FnCalificacionPromedio?.ToString("0.0") ?? "-") ★</td>
+                        <td data-label="% Conformes">@(x.FnPctConformes?.ToString("0") ?? "-")%</td>
+                    </tr>
+                }
+                @if (!sresp.Any()) { <tr><td colspan="5" class="text-muted">Sin encuestas en el periodo.</td></tr> }
+                </tbody>
+            </table></div>
+        </div>
+    </div>
+
+    <h3 class="h6">Comentarios de los solicitantes</h3>
     <div class="table-responsive"><table class="table table-sm fara-tabla-movil" data-fara-tabla>
-        <thead class="custom-header"><tr><th>Calificación</th><th>Cantidad</th><th>%</th></tr></thead>
+        <thead class="custom-header"><tr><th>Fecha</th><th>Ticket</th><th>Sucursal</th><th>Solicitante</th><th>Responsable</th><th>Calificación</th><th>Resultado</th><th>Comentario</th></tr></thead>
         <tbody>
-        @foreach (var x in sd) {
+        @foreach (var x in scom) {
             <tr>
-                <td data-label="Calificación">@x.FiCalificacion</td>
-                <td data-label="Cantidad">@x.FiCantidad</td>
-                <td data-label="%">@(x.FnPorcentaje?.ToString("0.##") ?? "-")%</td>
+                <td data-label="Fecha" data-orden="@x.FdFecha.ToString("yyyyMMddHHmm")">@x.FdFecha.ToString("dd/MM/yyyy HH:mm")</td>
+                <td data-label="Ticket"><a href="/Tickets/Detalle/@x.FiTicketId">@x.FcNumero</a>@if (x.FiCiclo > 1) { <span class="small text-muted"> (ciclo @x.FiCiclo)</span> }</td>
+                <td data-label="Sucursal">@x.FcSucursalNombre</td>
+                <td data-label="Solicitante">@x.FcSolicitanteNombre</td>
+                <td data-label="Responsable">@(x.FcResponsable ?? "-")</td>
+                <td data-label="Calificación"><span class="text-nowrap">@x.FiCalificacion ★</span></td>
+                <td data-label="Resultado">@if (x.FbConforme) { <span class="fara-badge fara-badge-activo">Conforme</span>@if (x.FbAutomatica) { <span class="fara-badge ms-1" style="--fara-badge-color:#6b7280" title="Cierre por plazo sin respuesta del solicitante">Automática</span> } } else { <span class="fara-badge fara-badge-inactivo">No conforme</span> }</td>
+                <td data-label="Comentario">@(string.IsNullOrWhiteSpace(x.FcComentario) ? "-" : x.FcComentario)</td>
             </tr>
         }
+        @if (!scom.Any()) { <tr><td colspan="8" class="text-muted">Sin encuestas en el periodo.</td></tr> }
         </tbody>
     </table></div>
 }

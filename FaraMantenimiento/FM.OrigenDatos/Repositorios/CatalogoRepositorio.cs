@@ -47,6 +47,14 @@ public class CatalogoRepositorio
         // User instruction: "departamento filtrado por el área elegida"; combos Areas/Departamentos
         combos.Areas = (await multi.ReadAsync<CatalogoItemModelo>()).AsList();
         combos.Departamentos = (await multi.ReadAsync<CatalogoItemModelo>()).AsList();
+        // Mig 114
+        combos.TiposResponsable = (await multi.ReadAsync<CatalogoItemModelo>()).AsList();
+        combos.Medidas = (await multi.ReadAsync<CatalogoItemModelo>()).AsList();
+        // Mig 122/123: edificios + tipos de edificio
+        if (!multi.IsConsumed)
+            combos.Edificios = (await multi.ReadAsync<CatalogoItemModelo>()).AsList();
+        if (!multi.IsConsumed)
+            combos.TiposEdificio = (await multi.ReadAsync<CatalogoItemModelo>()).AsList();
         return (cab, combos);
     }
 
@@ -68,12 +76,23 @@ public class CatalogoRepositorio
     public Task<RespuestaSp> SucursalActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_catalogo_sucursal_activar", new { p_fiId = id, p_fbActivo = activo ? 1 : 0, p_fiUsuarioId = usuarioId }, ct);
 
+    // Callers: CatalogoServicio. API: sp_catalogo_edificio_* / ubicacion con p_fiEdificioId (mig 123).
+    // User: "CRUD de edificios en Catalogos... y que en ubicaciones se pueda elegir el edificio"
+    public Task<RespuestaSp<EdificioModelo>> EdificioListarAsync(bool soloActivos, int? sucursalId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<EdificioModelo>("sp_catalogo_edificio_listar", new { p_fbSoloActivos = soloActivos ? 1 : 0, p_fiSucursalId = sucursalId }, ct);
+    public Task<RespuestaSp<EdificioModelo>> EdificioObtenerAsync(int id, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<EdificioModelo>("sp_catalogo_edificio_obtener", new { p_fiId = id }, ct);
+    public Task<RespuestaSp> EdificioGuardarAsync(int? id, string codigo, string nombre, string tipo, int sucursalId, int usuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_catalogo_edificio_guardar", new { p_fiId = id ?? 0, p_fcCodigo = codigo, p_fcNombre = nombre, p_fcTipo = tipo, p_fiSucursalId = sucursalId, p_fiUsuarioId = usuarioId }, ct);
+    public Task<RespuestaSp> EdificioActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_catalogo_edificio_activar", new { p_fiId = id, p_fbActivo = activo ? 1 : 0, p_fiUsuarioId = usuarioId }, ct);
+
     public Task<RespuestaSp<UbicacionModelo>> UbicacionListarAsync(bool soloActivos, int? sucursalId, CancellationToken ct = default) =>
         _sp.EjecutarAsync<UbicacionModelo>("sp_catalogo_ubicacion_listar", new { p_fbSoloActivos = soloActivos ? 1 : 0, p_fiSucursalId = sucursalId }, ct);
     public Task<RespuestaSp<UbicacionModelo>> UbicacionObtenerAsync(int id, CancellationToken ct = default) =>
         _sp.EjecutarAsync<UbicacionModelo>("sp_catalogo_ubicacion_obtener", new { p_fiId = id }, ct);
-    public Task<RespuestaSp> UbicacionGuardarAsync(int? id, string codigo, string nombre, int sucursalId, int usuarioId, CancellationToken ct = default) =>
-        _sp.EjecutarAsync("sp_catalogo_ubicacion_guardar", new { p_fiId = id ?? 0, p_fcCodigo = codigo, p_fcNombre = nombre, p_fiSucursalId = sucursalId, p_fiUsuarioId = usuarioId }, ct);
+    public Task<RespuestaSp> UbicacionGuardarAsync(int? id, string codigo, string nombre, int sucursalId, int? edificioId, int usuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_catalogo_ubicacion_guardar", new { p_fiId = id ?? 0, p_fcCodigo = codigo, p_fcNombre = nombre, p_fiSucursalId = sucursalId, p_fiEdificioId = edificioId, p_fiUsuarioId = usuarioId }, ct);
     public Task<RespuestaSp> UbicacionActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_catalogo_ubicacion_activar", new { p_fiId = id, p_fbActivo = activo ? 1 : 0, p_fiUsuarioId = usuarioId }, ct);
 
@@ -81,8 +100,8 @@ public class CatalogoRepositorio
         _sp.EjecutarAsync<ActivoModelo>("sp_catalogo_activo_listar", new { p_fbSoloActivos = soloActivos ? 1 : 0, p_fiSucursalId = sucursalId, p_fiCategoriaId = categoriaId }, ct);
     public Task<RespuestaSp<ActivoModelo>> ActivoObtenerAsync(int id, CancellationToken ct = default) =>
         _sp.EjecutarAsync<ActivoModelo>("sp_catalogo_activo_obtener", new { p_fiId = id }, ct);
-    public Task<RespuestaSp> ActivoGuardarAsync(int? id, string codigo, string nombre, string? marca, string? modelo, string? serie, int sucursalId, int? ubicacionId, int? categoriaId, DateTime? fechaInstalacion, int usuarioId, CancellationToken ct = default) =>
-        _sp.EjecutarAsync("sp_catalogo_activo_guardar", new { p_fiId = id ?? 0, p_fcCodigo = codigo, p_fcNombre = nombre, p_fcMarca = marca, p_fcModelo = modelo, p_fcSerie = serie, p_fiSucursalId = sucursalId, p_fiUbicacionId = ubicacionId, p_fiCategoriaId = categoriaId, p_fdFechaInstalacion = fechaInstalacion, p_fiUsuarioId = usuarioId }, ct);
+    public Task<RespuestaSp> ActivoGuardarAsync(int? id, string? codigo, string nombre, string? marca, string? modelo, string? serie, string? inventario, int sucursalId, int? ubicacionId, int? categoriaId, DateTime? fechaInstalacion, int usuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_catalogo_activo_guardar", new { p_fiId = id ?? 0, p_fcCodigo = codigo, p_fcNombre = nombre, p_fcMarca = marca, p_fcModelo = modelo, p_fcSerie = serie, p_fcInventario = inventario, p_fiSucursalId = sucursalId, p_fiUbicacionId = ubicacionId, p_fiCategoriaId = categoriaId, p_fdFechaInstalacion = fechaInstalacion, p_fiUsuarioId = usuarioId }, ct);
     public Task<RespuestaSp> ActivoActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_catalogo_activo_activar", new { p_fiId = id, p_fbActivo = activo ? 1 : 0, p_fiUsuarioId = usuarioId }, ct);
 
@@ -131,6 +150,16 @@ public class CatalogoRepositorio
     public Task<RespuestaSp> MotivoActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_catalogo_motivoespera_activar", new { p_fiId = id, p_fbActivo = activo ? 1 : 0, p_fiUsuarioId = usuarioId }, ct);
 
+    // Mig 114: medidas (unidadmedida), misma forma que motivos de espera.
+    public Task<RespuestaSp<MotivoEsperaModelo>> MedidaListarAsync(bool soloActivos, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<MotivoEsperaModelo>("sp_catalogo_unidadmedida_listar", new { p_fbSoloActivos = soloActivos ? 1 : 0 }, ct);
+    public Task<RespuestaSp<MotivoEsperaModelo>> MedidaObtenerAsync(int id, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<MotivoEsperaModelo>("sp_catalogo_unidadmedida_obtener", new { p_fiId = id }, ct);
+    public Task<RespuestaSp> MedidaGuardarAsync(int? id, string codigo, string nombre, int orden, int usuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_catalogo_unidadmedida_guardar", new { p_fiId = id ?? 0, p_fcCodigo = codigo, p_fcNombre = nombre, p_fiOrden = orden, p_fiUsuarioId = usuarioId }, ct);
+    public Task<RespuestaSp> MedidaActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_catalogo_unidadmedida_activar", new { p_fiId = id, p_fbActivo = activo ? 1 : 0, p_fiUsuarioId = usuarioId }, ct);
+
     public Task<RespuestaSp<ProveedorModelo>> ProveedorListarAsync(bool soloActivos, CancellationToken ct = default) =>
         _sp.EjecutarAsync<ProveedorModelo>("sp_catalogo_proveedor_listar", new { p_fbSoloActivos = soloActivos ? 1 : 0 }, ct);
     public Task<RespuestaSp<ProveedorModelo>> ProveedorObtenerAsync(int id, CancellationToken ct = default) =>
@@ -157,6 +186,16 @@ public class CatalogoRepositorio
         _sp.EjecutarAsync("sp_catalogo_parametro_guardar", new { p_fiId = id ?? 0, p_fcClave = clave, p_fcValor = valor, p_fcDescripcion = descripcion, p_fiUsuarioId = usuarioId }, ct);
     public Task<RespuestaSp> ParametroActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_catalogo_parametro_activar", new { p_fiId = id, p_fbActivo = activo ? 1 : 0, p_fiUsuarioId = usuarioId }, ct);
+
+    // Niveles de aprobación de presupuestos (mig 119).
+    public Task<RespuestaSp<PresupuestoNivelCatalogoModelo>> PresupuestoNivelListarAsync(bool soloActivos, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<PresupuestoNivelCatalogoModelo>("sp_catalogo_presupuestonivel_listar", new { p_fbSoloActivos = soloActivos ? 1 : 0 }, ct);
+    public Task<RespuestaSp<PresupuestoNivelCatalogoModelo>> PresupuestoNivelObtenerAsync(int id, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<PresupuestoNivelCatalogoModelo>("sp_catalogo_presupuestonivel_obtener", new { p_fiId = id }, ct);
+    public Task<RespuestaSp> PresupuestoNivelGuardarAsync(int? id, int nivel, string nombre, int? rolId, int? usuarioRef, string? montoLimite, int usuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_catalogo_presupuestonivel_guardar", new { p_fiId = id ?? 0, p_fiNivel = nivel, p_fcNombre = nombre, p_fiRolId = rolId, p_fiUsuarioIdRef = usuarioRef, p_fcMontoLimite = montoLimite, p_fiUsuarioId = usuarioId }, ct);
+    public Task<RespuestaSp> PresupuestoNivelActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_catalogo_presupuestonivel_activar", new { p_fiId = id, p_fbActivo = activo ? 1 : 0, p_fiUsuarioId = usuarioId }, ct);
 
     public Task<RespuestaSp<AreaModelo>> AreaListarAsync(bool soloActivos, CancellationToken ct = default) =>
         _sp.EjecutarAsync<AreaModelo>("sp_catalogo_area_listar", new { p_fbSoloActivos = soloActivos ? 1 : 0 }, ct);

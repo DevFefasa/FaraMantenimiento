@@ -33,6 +33,23 @@
 
             <button type="submit" class="btn btn-primary w-100 rounded-pill">Iniciar sesión</button>
         </form>
+
+        @* PWA (wwwroot/js/pwa-instalar.js): se muestra solo si el navegador permite instalar. *@
+        <section id="faraInstalarAviso" class="fara-instalar-aviso mt-4" hidden aria-labelledby="faraInstalarTitulo">
+            <div class="d-flex align-items-start gap-3">
+                <img src="~/icons/icon-192.png" alt="" width="44" height="44" class="rounded-3 flex-shrink-0" />
+                <div class="flex-grow-1">
+                    <p class="fw-semibold mb-1" id="faraInstalarTitulo">Instalar FaraFix</p>
+                    <p class="small text-muted mb-2" data-fara-instalar-texto>Ábrala desde el escritorio o la pantalla de inicio, como una app.</p>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-primary btn-sm rounded-pill d-none" data-fara-instalar>
+                            <i class="ti ti-download me-1"></i>Instalar
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" data-fara-instalar-cerrar>Ahora no</button>
+                    </div>
+                </div>
+            </div>
+        </section>
     </div>
 </div>
 @section Scripts {

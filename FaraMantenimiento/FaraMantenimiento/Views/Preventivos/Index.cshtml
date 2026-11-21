@@ -14,6 +14,7 @@
     <h1 class="h4 mb-0">Planes preventivos</h1>
     <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-outline-secondary" asp-action="Calendario" style="min-height:40px">Calendario</a>
+        <a class="btn btn-outline-primary" asp-action="CargaAnual" style="min-height:40px" title="Carga del plan anual (diciembre)">Carga anual</a>
         <button type="button" class="btn btn-outline-primary" id="btnGenerar" style="min-height:40px"
                 title="Genera ya los tickets de planes vencidos; también se ejecuta solo cada día">Generar ahora</button>
         <a class="btn btn-primary" asp-action="Crear" data-fara-modal data-fara-titulo="Nuevo plan" style="min-height:40px">Nuevo plan</a>
@@ -37,14 +38,15 @@
 </form>
 
 <div class="table-responsive">
-    <table class="table table-hover align-middle fara-tabla-movil">
+    <table class="table table-hover align-middle fara-tabla-movil" data-fara-tabla>
         <thead>
             <tr>
                 <th class="fara-col-accion">Acciones</th>
                 <th>Nombre</th>
                 <th>Sucursal</th>
                 <th>Activo</th>
-                <th>Frecuencia</th>
+                <th>Veces/año</th>
+                <th>Paquete</th>
                 <th>Próxima</th>
                 <th>Estado</th>
             </tr>
@@ -52,7 +54,7 @@
         <tbody>
         @if (Model.Planes.Count == 0)
         {
-            <tr><td colspan="7" class="text-muted">No hay planes registrados.</td></tr>
+            <tr><td colspan="8" class="text-muted">No hay planes registrados.</td></tr>
         }
         else
         {
@@ -70,7 +72,8 @@
                     <td data-label="Nombre">@p.FcNombre</td>
                     <td data-label="Sucursal">@p.FcSucursalNombre</td>
                     <td data-label="Activo">@(p.FcActivoNombre ?? "—")</td>
-                    <td data-label="Frecuencia">cada @p.FiFrecuenciaDias días</td>
+                    <td data-label="Veces/año">@(p.FiVecesAnio > 0 ? p.FiVecesAnio : "—") <span class="text-muted small">(cada @p.FiFrecuenciaDias d)</span></td>
+                    <td data-label="Paquete">@(p.FcPaquete ?? "—")</td>
                     <td data-label="Próxima">@p.FdProximaFecha.ToString("dd/MM/yyyy")</td>
                     <td data-label="Estado">
                         @if (p.FbActivo)

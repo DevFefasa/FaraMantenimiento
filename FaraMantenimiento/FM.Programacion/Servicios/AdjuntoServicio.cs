@@ -17,7 +17,8 @@ public class AdjuntoServicio
     public const string EntidadTicket = "TICKET";
 
     private static readonly HashSet<string> EntidadesPermitidas = new(StringComparer.OrdinalIgnoreCase) { EntidadTicket };
-    public static readonly IReadOnlyCollection<string> Etapas = new[] { "SOLICITUD", "ANTES", "DESPUES" };
+    public static readonly IReadOnlyCollection<string> Etapas = new[] { "SOLICITUD", "ANTES", "DESPUES", "COTIZACION" };
+    public const string EtapaCotizacion = "COTIZACION";
 
     // Extensión → MIME que se guarda y se devuelve (no se confía en el ContentType del cliente).
     private static readonly Dictionary<string, string> MimePorExtension = new(StringComparer.OrdinalIgnoreCase)

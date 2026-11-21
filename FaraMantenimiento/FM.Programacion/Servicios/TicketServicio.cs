@@ -133,11 +133,24 @@ public class TicketServicio
         if (!verTodos)
             det.Comentarios = det.Comentarios.Where(c => !c.FbInterno).ToList();
 
-        acciones = CalcularAcciones(t, fiUsuarioId, rolCodigo);
+        acciones = CalcularAcciones(t, fiUsuarioId, rolCodigo, det.Presupuestos, det.PresupuestoNiveles);
         return (det, acciones);
     }
 
-    public TicketAccionesDisponibles CalcularAcciones(TicketDetalleModelo t, int fiUsuarioId, string? rol)
+    /// <summary>Presupuestos que corresponden al proveedor asignado ahora (si se reasignó, los del anterior no cuentan).</summary>
+    private static List<TicketPresupuestoModelo> PresupuestosDelProveedorActual(TicketDetalleModelo t, IEnumerable<TicketPresupuestoModelo>? presupuestos)
+    {
+        if (presupuestos == null || t.FcTipoResponsable != "PROVEEDOR") return new List<TicketPresupuestoModelo>();
+        var cod = (t.FcProveedorSapCodigo ?? "").Trim();
+        var nom = (t.FcProveedorSapNombre ?? "").Trim();
+        return presupuestos.Where(p => cod.Length > 0
+                ? string.Equals((p.FcProveedorCodigo ?? "").Trim(), cod, StringComparison.OrdinalIgnoreCase)
+                : string.Equals((p.FcProveedorNombre ?? "").Trim(), nom, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    public TicketAccionesDisponibles CalcularAcciones(TicketDetalleModelo t, int fiUsuarioId, string? rol,
+        IEnumerable<TicketPresupuestoModelo>? presupuestos = null, IReadOnlyList<PresupuestoNivelModelo>? niveles = null)
     {
         var a = new TicketAccionesDisponibles();
         var est = t.FcEstadoCodigo ?? "";
@@ -152,6 +165,8 @@ public class TicketServicio
 
         if (est == EstadosTicket.Recibido && (mant || jef || admin)) a.PuedeEvaluar = true;
         if (est == EstadosTicket.EnEvaluacion && (jef || admin)) { a.PuedeAprobar = true; a.PuedeRechazar = true; a.PuedeCambiarPrioridad = true; }
+        // Mig 122/125: el ticket nace sin prioridad; Mantenimiento la establece al evaluar (RECIBIDO / EN_EVALUACION).
+        if ((est is EstadosTicket.Recibido or EstadosTicket.EnEvaluacion) && (mant || jef || admin)) a.PuedeCambiarPrioridad = true;
         if ((est is EstadosTicket.Aprobado or EstadosTicket.Asignado or EstadosTicket.EnProceso) && (mant || jef || admin))
         {
             a.PuedeAsignar = true;
@@ -174,16 +189,64 @@ public class TicketServicio
         }
         if (est == EstadosTicket.Resuelto && esDueño) a.PuedeEncuesta = true;
         if (est == EstadosTicket.Validado && (mant || jef || admin)) a.PuedeCerrar = true;
-        if (est is EstadosTicket.Asignado && (mant || admin)) { a.PuedeEjecucion = true; a.PuedeMateriales = true; }
+        // La ejecución (inicio/fin, horas, diagnóstico...) solo se registra después de "Iniciar trabajo" (EN_PROCESO / EN_ESPERA).
+        // En ASIGNADO se permiten materiales para ir preparando lo que se va a usar.
+        if (est is EstadosTicket.Asignado && (mant || admin)) a.PuedeMateriales = true;
+
+        // Presupuesto (petición 2026-11-18): con proveedor externo no se inicia sin presupuesto aprobado por jefatura.
+        if (t.FcTipoResponsable == "PROVEEDOR")
+        {
+            var propios = PresupuestosDelProveedorActual(t, presupuestos);
+            var pendiente = propios.FirstOrDefault(p => p.FcEstado == EstadosPresupuesto.Pendiente);
+            var aprobado = propios.FirstOrDefault(p => p.FcEstado == EstadosPresupuesto.Aprobado); // vienen del más nuevo al más viejo
+            a.PresupuestoRequerido = true;
+            a.PresupuestoAprobadoMonto = aprobado?.FnMonto;
+            a.FaltaPresupuestoAprobado = aprobado == null;
+            if (a.FaltaPresupuestoAprobado) a.PuedeIniciar = false;
+            a.PresupuestoPendienteId = pendiente?.FiId;
+            a.PuedePresupuesto = (mant || admin) && pendiente == null
+                                 && est is EstadosTicket.Asignado or EstadosTicket.EnProceso or EstadosTicket.EnEspera;
+            // Aprobación escalonada (mig 118): decide quien aprueba el nivel actual (rol o usuario configurado en BD).
+            if (pendiente != null && niveles != null)
+            {
+                var actual = pendiente.FiNivelActual ?? 0;
+                var nivel = niveles.FirstOrDefault(n => n.FiNivel == actual)
+                            ?? niveles.Where(n => n.FiNivel > actual).OrderBy(n => n.FiNivel).FirstOrDefault()
+                            ?? niveles.OrderBy(n => n.FiNivel).LastOrDefault();
+                if (nivel != null)
+                {
+                    var siguiente = niveles.Where(n => n.FiNivel > nivel.FiNivel).OrderBy(n => n.FiNivel).FirstOrDefault();
+                    a.PresupuestoNivelActualNombre = nivel.FcNombre;
+                    a.PresupuestoLimiteNivel = nivel.FbUltimo ? null : nivel.FnMontoLimite;
+                    a.PresupuestoExcedeLimite = a.PresupuestoLimiteNivel.HasValue && pendiente.FnMonto > a.PresupuestoLimiteNivel.Value;
+                    a.PresupuestoSiguienteNivelNombre = siguiente?.FcNombre;
+                    // ADMIN decide en cualquier nivel (mig 119) y aprueba cualquier monto, sin límite (mig 124).
+                    a.PresupuestoDecideComoAdmin = admin && !EsAprobadorNivel(nivel, fiUsuarioId, rol);
+                    a.PuedeDecidirPresupuesto = admin || EsAprobadorNivel(nivel, fiUsuarioId, rol);
+                    a.PuedeAprobarPresupuesto = a.PuedeDecidirPresupuesto && (admin || !a.PresupuestoExcedeLimite);
+                    a.PuedeEscalarPresupuesto = a.PuedeDecidirPresupuesto && siguiente != null;
+                }
+                else a.PuedeDecidirPresupuesto = false;
+            }
+            else a.PuedeDecidirPresupuesto = false;
+        }
         return a;
     }
 
+    private static bool EsAprobadorNivel(PresupuestoNivelModelo n, int fiUsuarioId, string? rol) =>
+        (n.FiUsuarioId.HasValue && n.FiUsuarioId.Value == fiUsuarioId)
+        || (!string.IsNullOrWhiteSpace(n.FcRolCodigo) && string.Equals(n.FcRolCodigo, rol, StringComparison.OrdinalIgnoreCase));
+
+    // Callers: TicketsController.Crear, MontacargasServicio. Schema: sp_ticket_crear (mig 122).
+    // User: quitar prioridad/tipo del formulario; CORRECTIVO; categoría opcional; edificio 3 niveles.
     public async Task<RespuestaSp> CrearAsync(
         int fiUsuarioId, int fiSucursalId, int? fiUbicacionId, string? fcUbicacionDetalle,
-        int? fiActivoId, int fiTipoId, int fiCategoriaId, int fiPrioridadId,
-        string fcDescripcion, DateTime? fdFechaSugerida, CancellationToken ct = default)
+        int? fiActivoId, int fiTipoId, int? fiCategoriaId, int? fiPrioridadId,
+        string fcDescripcion, DateTime? fdFechaSugerida, CancellationToken ct = default,
+        int? fiEdificioId = null)
     {
-        var resp = await _tickets.CrearAsync(fiUsuarioId, fiSucursalId, fiUbicacionId, fcUbicacionDetalle, fiActivoId, fiTipoId, fiCategoriaId, fiPrioridadId, fcDescripcion, fdFechaSugerida, ct);
+        var resp = await _tickets.CrearAsync(fiUsuarioId, fiSucursalId, fiEdificioId, fiUbicacionId, fcUbicacionDetalle,
+            fiActivoId, fiTipoId, fiCategoriaId, fiPrioridadId, fcDescripcion, fdFechaSugerida, ct);
         // Correos después del SP exitoso; EncolarXxx no lanza (registra en log). Sin ct: el ticket ya existe.
         if (resp.FbSucces && IdDe(resp.FjData, "ticket") is int id and > 0)
             await _correos.EncolarTicketCreadoAsync(id, fiUsuarioId);
@@ -223,6 +286,16 @@ public class TicketServicio
             _ => EsAdmin(rol)
         };
         if (!ok) return new RespuestaSp { FiCodigo = 403, FcMensaje = "No tiene permiso para esta transición", FbSucces = false };
+        // Reunión 2026-11-20: Mantenimiento clasifica al evaluar; sin prioridad no hay SLA, así que no se aprueba.
+        if (est == EstadosTicket.Aprobado && !det.Ticket.FiPrioridadId.HasValue)
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = "Establezca la prioridad del ticket antes de aprobarlo (botón \"Establecer prioridad\")", FbSucces = false };
+        // Reunión 2026-11-16: si lo atendió un proveedor externo, debe quedar su documento (informe/factura) antes de resolver.
+        if (est == EstadosTicket.Resuelto && det.Ticket.FcTipoResponsable == "PROVEEDOR")
+        {
+            var docs = await _adjuntos.ListarAsync(AdjuntoServicio.EntidadTicket, fiTicketId, "DESPUES", ct);
+            if (!docs.FbSucces || docs.Datos.Count == 0)
+                return new RespuestaSp { FiCodigo = 400, FcMensaje = "Suba el documento del proveedor (informe o factura) en Adjuntos, etapa \"Después\", antes de marcar resuelto", FbSucces = false };
+        }
         var resp = await _tickets.CambiarEstadoAsync(fiTicketId, est, fiMotivo, comentario, fiUsuarioId, ct);
         if (resp.FbSucces)
             await _correos.EncolarCambioEstadoAsync(fiTicketId, est, comentario, fiUsuarioId);
@@ -237,9 +310,14 @@ public class TicketServicio
         var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
         if (!det.Cabecera.FbSucces) return det.Cabecera;
         if (!acciones.PuedeAsignar) return new RespuestaSp { FiCodigo = 403, FcMensaje = "No tiene permiso para asignar", FbSucces = false };
+        // Responsable anterior (antes de reasignar) para avisarle que ya no atiende el ticket.
+        var anteriores = await _correos.ResponsablesActualesAsync(fiTicketId);
         var resp = await _tickets.AsignarAsync(fiTicketId, tipo, tecnicoId, proveedorId, proveedorSapCodigo, proveedorSapNombre, programada, fiUsuarioId, ct);
         if (resp.FbSucces)
+        {
             await _correos.EncolarTicketAsignadoAsync(fiTicketId, fiUsuarioId);
+            await _correos.EncolarResponsableRetiradoAsync(fiTicketId, anteriores, fiUsuarioId);
+        }
         return resp;
     }
 
@@ -251,6 +329,46 @@ public class TicketServicio
         return await _tickets.CambiarPrioridadAsync(fiTicketId, fiPrioridadId, fiUsuarioId, ct);
     }
 
+    /// <summary>
+    /// Clasificación al evaluar (reunión 2026-11-20): prioridad (obligatoria si el ticket no tiene) y categoría
+    /// (opcional, corregible). Solo se llama a cada SP si el valor cambió.
+    /// </summary>
+    public async Task<RespuestaSp> ClasificarAsync(int fiTicketId, int? fiPrioridadId, int? fiCategoriaId, int fiUsuarioId, string? rol, CancellationToken ct = default)
+    {
+        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
+        if (!det.Cabecera.FbSucces || det.Ticket == null) return det.Cabecera;
+        if (!acciones.PuedeCambiarPrioridad) return new RespuestaSp { FiCodigo = 403, FcMensaje = "No tiene permiso para clasificar el ticket", FbSucces = false };
+        var t = det.Ticket;
+        fiPrioridadId = fiPrioridadId is > 0 ? fiPrioridadId : null;
+        fiCategoriaId = fiCategoriaId is > 0 ? fiCategoriaId : null;
+        if (fiPrioridadId == null && !t.FiPrioridadId.HasValue)
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = "Seleccione la prioridad", FbSucces = false };
+
+        var mensajes = new List<string>();
+        RespuestaSp? ultima = null;
+        if (fiPrioridadId.HasValue && fiPrioridadId != t.FiPrioridadId)
+        {
+            ultima = await _tickets.CambiarPrioridadAsync(fiTicketId, fiPrioridadId.Value, fiUsuarioId, ct);
+            if (!ultima.FbSucces) return ultima;
+            mensajes.Add(ultima.FcMensaje);
+        }
+        if (fiCategoriaId != t.FiCategoriaId)
+        {
+            var rc = await _tickets.CambiarCategoriaAsync(fiTicketId, fiCategoriaId, fiUsuarioId, ct);
+            if (!rc.FbSucces)
+            {
+                if (ultima == null) return rc;
+                rc.FcMensaje = $"{ultima.FcMensaje}, pero no se pudo guardar la categoría: {rc.FcMensaje}";
+                return rc;
+            }
+            ultima = rc;
+            mensajes.Add(rc.FcMensaje);
+        }
+        if (ultima == null) return new RespuestaSp { FiCodigo = 200, FcMensaje = "No hubo cambios", FbSucces = true };
+        ultima.FcMensaje = string.Join(". ", mensajes);
+        return ultima;
+    }
+
     public async Task<RespuestaSp> GuardarEjecucionAsync(
         int fiTicketId, DateTime? inicio, DateTime? fin, decimal? horas, decimal? manoObra, decimal? proveedor,
         string? diagnostico, string? causa, string? trabajo, string? preventivas, int fiUsuarioId, string? rol, CancellationToken ct = default)
@@ -258,15 +376,30 @@ public class TicketServicio
         var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
         if (!det.Cabecera.FbSucces) return det.Cabecera;
         if (!acciones.PuedeEjecucion) return new RespuestaSp { FiCodigo = 403, FcMensaje = "No tiene permiso para editar la ejecución", FbSucces = false };
-        return await _tickets.GuardarEjecucionAsync(fiTicketId, inicio, fin, horas, manoObra, proveedor, diagnostico, causa, trabajo, preventivas, fiUsuarioId, ct);
+        var resp = await _tickets.GuardarEjecucionAsync(fiTicketId, inicio, fin, horas, manoObra, proveedor, diagnostico, causa, trabajo, preventivas, fiUsuarioId, ct);
+        if (resp.FbSucces)
+            await _correos.EncolarEjecucionAsync(fiTicketId, string.IsNullOrWhiteSpace(trabajo) ? diagnostico : trabajo, fiUsuarioId);
+        return resp;
     }
 
-    public async Task<RespuestaSp> GuardarMaterialAsync(int? fiId, int fiTicketId, string desc, decimal cant, string? unidad, decimal costo, string? codigoSap, int fiUsuarioId, string? rol, CancellationToken ct = default)
+    public async Task<RespuestaSp> GuardarMaterialAsync(int? fiId, int fiTicketId, string desc, decimal cant, string? unidad, decimal costo, string? codigoSap, string? bodega, int fiUsuarioId, string? rol, CancellationToken ct = default)
     {
         var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
         if (!det.Cabecera.FbSucces) return det.Cabecera;
         if (!acciones.PuedeMateriales) return new RespuestaSp { FiCodigo = 403, FcMensaje = "No tiene permiso para materiales", FbSucces = false };
-        return await _tickets.GuardarMaterialAsync(fiId, fiTicketId, desc, cant, unidad, costo, codigoSap, fiUsuarioId, ct);
+        // Bodega la elige Compras después; Mantenimiento no la envía.
+        return await _tickets.GuardarMaterialAsync(fiId, fiTicketId, desc, cant, unidad, costo, codigoSap, null, fiUsuarioId, ct);
+    }
+
+    /// <summary>Guarda varias filas de material de una vez (grilla del modal). Bodega queda NULL.</summary>
+    public async Task<RespuestaSp> GuardarMaterialesLoteAsync(int fiTicketId, string fjMateriales, int fiUsuarioId, string? rol, CancellationToken ct = default)
+    {
+        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
+        if (!det.Cabecera.FbSucces) return det.Cabecera;
+        if (!acciones.PuedeMateriales) return new RespuestaSp { FiCodigo = 403, FcMensaje = "No tiene permiso para materiales", FbSucces = false };
+        if (string.IsNullOrWhiteSpace(fjMateriales))
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = "Agregue al menos un material", FbSucces = false };
+        return await _tickets.GuardarMaterialesLoteAsync(fiTicketId, fjMateriales, fiUsuarioId, ct);
     }
 
     public async Task<RespuestaSp> EliminarMaterialAsync(int fiId, int fiTicketId, int fiUsuarioId, string? rol, CancellationToken ct = default)
@@ -278,14 +411,101 @@ public class TicketServicio
     }
 
     /// <summary>
-    /// Validación del solicitante (encuesta): conforme → VALIDADO; no conforme → EN_PROCESO y el comentario es obligatorio
-    /// para que mantenimiento sepa qué sigue fallando.
+    /// Presupuesto del proveedor externo: sube la cotización (adjunto etapa COTIZACION) y registra el presupuesto.
+    /// Si el SP lo rechaza, se borra el adjunto para no dejar archivos sueltos. Avisa por correo a quien aprueba
+    /// el primer nivel configurado (mig 118).
     /// </summary>
-    public Task<RespuestaSp> GuardarEncuestaAsync(int fiTicketId, int calificacion, bool conforme, string? comentario, int fiUsuarioId, CancellationToken ct = default)
+    public async Task<RespuestaSp> GuardarPresupuestoAsync(int fiTicketId, decimal monto, string? descripcion, IFormFile? cotizacion,
+        int fiUsuarioId, string? rol, CancellationToken ct = default)
+    {
+        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
+        if (!det.Cabecera.FbSucces || det.Ticket == null) return det.Cabecera;
+        if (!acciones.PuedePresupuesto) return Prohibido("No puede registrar un presupuesto en este ticket");
+        if (monto <= 0) return new RespuestaSp { FiCodigo = 400, FcMensaje = "Escriba el monto del presupuesto", FbSucces = false };
+        if (cotizacion == null || cotizacion.Length == 0)
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = "Adjunte la cotización del proveedor", FbSucces = false };
+
+        var adj = await _adjuntos.GuardarAsync(AdjuntoServicio.EntidadTicket, fiTicketId, AdjuntoServicio.EtapaCotizacion, cotizacion, fiUsuarioId, ct);
+        if (!adj.FbSucces) return adj;
+        var adjuntoId = IdDe(adj.FjData, "adjunto") ?? 0;
+
+        var resp = await _tickets.PresupuestoGuardarAsync(fiTicketId, monto, descripcion, adjuntoId, fiUsuarioId, ct);
+        if (!resp.FbSucces)
+        {
+            if (adjuntoId > 0) await _adjuntos.EliminarAsync(adjuntoId, fiUsuarioId, CancellationToken.None);
+            return resp;
+        }
+        await AvisarAprobadoresPresupuestoAsync(fiTicketId, IdDe(resp.FjData, "nivel"),
+            $"L {monto:N2}" + (string.IsNullOrWhiteSpace(descripcion) ? "" : $" · {descripcion.Trim()}"), fiUsuarioId);
+        return resp;
+    }
+
+    /// <summary>
+    /// Aprobación escalonada (mig 118): el aprobador del nivel actual aprueba (solo dentro de su límite), rechaza o escala
+    /// al siguiente nivel. Rechazar y escalar exigen comentario. Al escalar avisa al siguiente aprobador; al aprobar o
+    /// rechazar avisa a mantenimiento.
+    /// </summary>
+    public async Task<RespuestaSp> DecidirPresupuestoAsync(int fiTicketId, int fiPresupuestoId, string? accion, string? comentario,
+        int fiUsuarioId, string? rol, CancellationToken ct = default)
+    {
+        accion = (accion ?? "").Trim().ToUpperInvariant();
+        if (accion is not (AccionesPresupuesto.Aprobar or AccionesPresupuesto.Rechazar or AccionesPresupuesto.Escalar))
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = "La acción debe ser aprobar, rechazar o escalar", FbSucces = false };
+        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
+        if (!det.Cabecera.FbSucces || det.Ticket == null) return det.Cabecera;
+        if (!acciones.PuedeDecidirPresupuesto || acciones.PresupuestoPendienteId != fiPresupuestoId)
+            return Prohibido("No le corresponde revisar este presupuesto en su nivel actual");
+        if (accion == AccionesPresupuesto.Aprobar && !acciones.PuedeAprobarPresupuesto)
+            return new RespuestaSp { FiCodigo = 409, FcMensaje = $"El monto excede su límite de aprobación (L {acciones.PresupuestoLimiteNivel:N2}). Escálelo al siguiente nivel.", FbSucces = false };
+        if (accion == AccionesPresupuesto.Escalar && !acciones.PuedeEscalarPresupuesto)
+            return new RespuestaSp { FiCodigo = 409, FcMensaje = "Este es el último nivel de aprobación; apruebe o rechace el presupuesto", FbSucces = false };
+        if (accion != AccionesPresupuesto.Aprobar && string.IsNullOrWhiteSpace(comentario))
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = accion == AccionesPresupuesto.Rechazar ? "Escriba el motivo del rechazo" : "Escriba el motivo para escalar", FbSucces = false };
+
+        var resp = await _tickets.PresupuestoDecidirAsync(fiPresupuestoId, fiTicketId, accion, comentario, fiUsuarioId, ct);
+        if (resp.FbSucces)
+        {
+            var p = det.Presupuestos.FirstOrDefault(x => x.FiId == fiPresupuestoId);
+            var extra = $"L {p?.FnMonto:N2}" + (string.IsNullOrWhiteSpace(comentario) ? "" : $" · {comentario.Trim()}");
+            if (accion == AccionesPresupuesto.Escalar)
+                await AvisarAprobadoresPresupuestoAsync(fiTicketId, IdDe(resp.FjData, "nivel"),
+                    $"{extra} (escalado por {acciones.PresupuestoNivelActualNombre?.ToLowerInvariant() ?? "el nivel anterior"})", fiUsuarioId);
+            else
+                await _correos.EncolarPresupuestoAsync(fiTicketId,
+                    accion == AccionesPresupuesto.Aprobar ? EventosCorreo.PresupuestoAprobado : EventosCorreo.PresupuestoRechazado, extra, fiUsuarioId);
+        }
+        return resp;
+    }
+
+    /// <summary>Correo a los aprobadores del nivel; si ninguno tiene correo, se usa el aviso general de presupuesto enviado.</summary>
+    private async Task AvisarAprobadoresPresupuestoAsync(int fiTicketId, int? fiNivel, string extra, int fiUsuarioId)
+    {
+        var destinatarios = new List<FM.OrigenDatos.Modelos.Correo.CorreoDestinatarioModelo>();
+        if (fiNivel is > 0)
+        {
+            var r = await _tickets.PresupuestoAprobadoresListarAsync(fiNivel.Value, CancellationToken.None);
+            if (r.FbSucces) destinatarios = r.Datos;
+        }
+        var n = destinatarios.Count > 0
+            ? await _correos.EncolarPresupuestoAprobadoresAsync(fiTicketId, destinatarios, extra, fiUsuarioId)
+            : 0;
+        if (n <= 0) await _correos.EncolarPresupuestoAsync(fiTicketId, EventosCorreo.PresupuestoEnviado, extra, fiUsuarioId);
+    }
+
+    /// <summary>
+    /// Encuesta (mig 132): conforme → VALIDADO/CERRADO; no conforme → REABRE el mismo ticket (EN_PROCESO) + correo.
+    /// </summary>
+    public async Task<RespuestaSp> GuardarEncuestaAsync(int fiTicketId, int calificacion, bool conforme, string? comentario, int fiUsuarioId, CancellationToken ct = default)
     {
         if (!conforme && string.IsNullOrWhiteSpace(comentario))
-            return Task.FromResult(new RespuestaSp { FiCodigo = 400, FcMensaje = "Escriba qué sigue fallando para que mantenimiento lo revise", FbSucces = false });
-        return _tickets.GuardarEncuestaAsync(fiTicketId, calificacion, conforme, comentario, fiUsuarioId, ct);
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = "Escriba qué sigue fallando para que mantenimiento lo revise", FbSucces = false };
+        var resp = await _tickets.GuardarEncuestaAsync(fiTicketId, calificacion, conforme, comentario, fiUsuarioId, ct);
+        if (!resp.FbSucces) return resp;
+        if (conforme)
+            await _correos.EncolarCambioEstadoAsync(fiTicketId, EstadosTicket.Cerrado, null, fiUsuarioId);
+        else
+            await _correos.EncolarNoConformeAsync(fiTicketId, comentario, fiUsuarioId);
+        return resp;
     }
 
     public async Task<RespuestaSp> AgregarComentarioAsync(int fiTicketId, string comentario, bool interno, int fiUsuarioId, string? rol, CancellationToken ct = default)

@@ -111,6 +111,56 @@ public class ReporteSatisfaccionDetalleModelo
     public decimal? FnPorcentaje { get; set; }
 }
 
+public class ReporteSatisfaccionResponsableModelo
+{
+    public string FcResponsable { get; set; } = "";
+    public string FcTipoResponsable { get; set; } = "";
+    public int FiEncuestas { get; set; }
+    public decimal? FnCalificacionPromedio { get; set; }
+    public decimal? FnPctConformes { get; set; }
+}
+
+public class ReporteSatisfaccionComentarioModelo
+{
+    public int FiTicketId { get; set; }
+    public string FcNumero { get; set; } = "";
+    public DateTime FdFecha { get; set; }
+    public int FiCiclo { get; set; }
+    public int FiCalificacion { get; set; }
+    public bool FbConforme { get; set; }
+    /// <summary>Conforme automática (cierre por plazo). Mig 132.</summary>
+    public bool FbAutomatica { get; set; }
+    public string? FcComentario { get; set; }
+    public string? FcSucursalNombre { get; set; }
+    public string? FcSolicitanteNombre { get; set; }
+    public string? FcResponsable { get; set; }
+}
+
+// Mig 112: calendario general de tickets.
+public class TicketCalendarioDiaModelo
+{
+    public DateTime FdDia { get; set; }
+    public int FiTotal { get; set; }
+    public int FiAbiertos { get; set; }
+    public int FiFinalizados { get; set; }
+    public int FiUrgentes { get; set; }
+}
+
+public class TicketCalendarioItemModelo
+{
+    public int FiId { get; set; }
+    public DateTime FdDia { get; set; }
+    public string FcNumero { get; set; } = "";
+    public string? FcDescripcionCorta { get; set; }
+    public string? FcSucursalNombre { get; set; }
+    public string? FcEstadoNombre { get; set; }
+    public string? FcEstadoColor { get; set; }
+    public bool FbFinal { get; set; }
+    public string? FcPrioridadNombre { get; set; }
+    public string? FcPrioridadCodigo { get; set; }
+    public string? FcTipoNombre { get; set; }
+}
+
 public class ReporteTendenciaModelo
 {
     public string FcPeriodo { get; set; } = "";

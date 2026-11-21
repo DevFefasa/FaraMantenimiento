@@ -3,17 +3,27 @@
     ViewData["Title"] = "Nuevo ticket";
     var combos = (FM.OrigenDatos.Modelos.Catalogos.CatalogoCombosModelo)ViewBag.Combos;
     ViewData["InputName"] = "adjuntos";
-    ViewData["Label"] = "Fotos, videos o documentos";
-    ViewData["MaxMb"] = 25;
+    ViewData["Label"] = ViewData["Label"] as string ?? "Fotos (hasta 10)";
+    ViewData["MaxMb"] = ViewData["MaxMb"] ?? 25;
+    ViewData["MaxCount"] = ViewData["MaxCount"] ?? 10;
+    ViewData["Accept"] = ViewData["Accept"] as string ?? "image/*";
+    var puedeCatalogos = User.HasClaim("permiso", "CATALOGOS");
 }
 <h1 class="h4 mb-3">Nuevo ticket</h1>
 <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+<p class="text-muted small mb-3">El ticket se crea como <strong>correctivo</strong>. La prioridad la asigna Mantenimiento al evaluarlo.</p>
 
 <form asp-action="Crear" method="post" enctype="multipart/form-data" class="row g-3" id="formCrearTicket">
     @Html.AntiForgeryToken()
 
-    <div class="col-12 col-md-6">
-        <label asp-for="FiSucursalId" class="form-label"></label>
+    <div class="col-12 col-md-4">
+        <div class="fara-label-fila">
+            <label asp-for="FiSucursalId" class="form-label"></label>
+            @if (puedeCatalogos)
+            {
+                <button type="button" class="fara-label-mas js-nuevo-cat" data-tipo="sucursales" data-titulo="Nuevo lugar" title="Nuevo lugar" aria-label="Nuevo lugar"><i class="ti ti-plus"></i></button>
+            }
+        </div>
         <select asp-for="FiSucursalId" class="form-select" id="selSucursal" required data-placeholder="Seleccione sucursal">
             <option value="">Seleccione...</option>
             @foreach (var s in combos.Sucursales)
@@ -23,9 +33,22 @@
         </select>
         <span asp-validation-for="FiSucursalId" class="text-danger small"></span>
     </div>
-    <div class="col-12 col-md-6">
-        <label asp-for="FiUbicacionId" class="form-label"></label>
-        <select asp-for="FiUbicacionId" class="form-select" id="selUbicacion" data-placeholder="Opcional">
+    <div class="col-12 col-md-4">
+        <label asp-for="FiEdificioId" class="form-label"></label>
+        <select asp-for="FiEdificioId" class="form-select" id="selEdificio" data-placeholder="Tienda, bodega, oficina…">
+            <option value="">Seleccione...</option>
+        </select>
+        <span asp-validation-for="FiEdificioId" class="text-danger small"></span>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="fara-label-fila">
+            <label asp-for="FiUbicacionId" class="form-label"></label>
+            @if (puedeCatalogos)
+            {
+                <button type="button" class="fara-label-mas js-nuevo-cat" data-tipo="ubicaciones" data-titulo="Nueva ubicación" title="Nueva ubicación" aria-label="Nueva ubicación"><i class="ti ti-plus"></i></button>
+            }
+        </div>
+        <select asp-for="FiUbicacionId" class="form-select" id="selUbicacion" data-placeholder="Techo, baños, canal…">
             <option value="">(Opcional)</option>
         </select>
     </div>
@@ -34,48 +57,31 @@
         <input asp-for="FcUbicacionDetalle" class="form-control" />
     </div>
     <div class="col-12 col-md-6">
-        <label asp-for="FiActivoId" class="form-label"></label>
+        <div class="fara-label-fila">
+            <label asp-for="FiActivoId" class="form-label"></label>
+            @if (puedeCatalogos)
+            {
+                <button type="button" class="fara-label-mas js-nuevo-cat" data-tipo="activos" data-titulo="Nuevo activo" title="Nuevo activo"><i class="ti ti-plus"></i></button>
+            }
+        </div>
         <select asp-for="FiActivoId" class="form-select" id="selActivo">
             <option value="">(Opcional)</option>
         </select>
     </div>
     <div class="col-12 col-md-6">
-        <label asp-for="FiTipoMantenimientoId" class="form-label"></label>
-        <select asp-for="FiTipoMantenimientoId" class="form-select" id="selTipo" required>
-            <option value="">Seleccione...</option>
-            @foreach (var t in combos.Tipos)
-            {
-                <option value="@t.FiId" data-fecha="@t.FbRequiereFechaSugerida.ToString().ToLowerInvariant()">@t.FcNombre</option>
-            }
-        </select>
-    </div>
-    <div class="col-12 col-md-6">
         <label asp-for="FiCategoriaId" class="form-label"></label>
-        <select asp-for="FiCategoriaId" class="form-select" required>
-            <option value="">Seleccione...</option>
+        <select asp-for="FiCategoriaId" class="form-select">
+            <option value="">(Opcional)</option>
             @foreach (var c in combos.Categorias)
             {
                 <option value="@c.FiId">@c.FcNombre</option>
             }
         </select>
     </div>
-    <div class="col-12 col-md-6">
-        <label asp-for="FiPrioridadId" class="form-label"></label>
-        <select asp-for="FiPrioridadId" class="form-select" required>
-            <option value="">Seleccione...</option>
-            @foreach (var p in combos.Prioridades)
-            {
-                <option value="@p.FiId">@p.FcNombre</option>
-            }
-        </select>
-    </div>
-    <div class="col-12 col-md-6" id="wrapFechaSugerida" style="display:none">
-        <label asp-for="FdFechaSugerida" class="form-label"></label>
-        <input asp-for="FdFechaSugerida" type="datetime-local" class="form-control" />
-    </div>
     <div class="col-12">
         <label asp-for="FcDescripcion" class="form-label"></label>
-        <textarea asp-for="FcDescripcion" class="form-control" rows="4" required></textarea>
+        <textarea asp-for="FcDescripcion" class="form-control" rows="5" required></textarea>
+        <span asp-validation-for="FcDescripcion" class="text-danger small"></span>
     </div>
     <div class="col-12">
         <partial name="_AdjuntosInput" />
@@ -89,13 +95,24 @@
 @section Scripts {
 <script>
 (function () {
-    var ubicaciones = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(combos.Ubicaciones.Select(u => new { u.FiId, u.FcNombre, u.FiSucursalId })));
+    var edificios = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(combos.Edificios.Select(e => new { e.FiId, e.FcNombre, e.FiSucursalId, e.FcTipo })));
+    var ubicaciones = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(combos.Ubicaciones.Select(u => new { u.FiId, u.FcNombre, u.FiSucursalId, u.FiEdificioId })));
     var activos = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(combos.Activos.Select(a => new { a.FiId, a.FcNombre, a.FiSucursalId, a.FiUbicacionId })));
-    // Las propiedades llegan en PascalCase (FiId, FcNombre, FiSucursalId), igual que en Preventivos.
     function fill(sel, items, placeholder) {
         var $s = $(sel).empty().append($('<option/>').val('').text(placeholder || '(Opcional)'));
         items.forEach(function (i) { $s.append($('<option/>').val(i.FiId).text(i.FcNombre)); });
         $s.trigger('change');
+    }
+    function llenarEdificios() {
+        var suc = parseInt($('#selSucursal').val() || '0', 10);
+        fill('#selEdificio', edificios.filter(function (x) { return x.FiSucursalId === suc; }), 'Seleccione...');
+    }
+    function llenarUbicaciones() {
+        var suc = parseInt($('#selSucursal').val() || '0', 10);
+        var edif = parseInt($('#selEdificio').val() || '0', 10);
+        fill('#selUbicacion', ubicaciones.filter(function (x) {
+            return x.FiSucursalId === suc && (!edif || !x.FiEdificioId || x.FiEdificioId === edif);
+        }));
     }
     function llenarActivos() {
         var suc = parseInt($('#selSucursal').val() || '0', 10);
@@ -105,16 +122,66 @@
         }));
     }
     $('#selSucursal').on('change', function () {
-        var id = parseInt(this.value || '0', 10);
-        fill('#selUbicacion', ubicaciones.filter(function (x) { return x.FiSucursalId === id; }));
+        llenarEdificios();
+        llenarUbicaciones();
         llenarActivos();
     }).trigger('change');
+    $('#selEdificio').on('change', function () {
+        llenarUbicaciones();
+        llenarActivos();
+    });
     $('#selUbicacion').on('change', llenarActivos);
-    function syncFecha() {
-        var req = $('#selTipo option:selected').data('fecha') === true || $('#selTipo option:selected').data('fecha') === 'true';
-        $('#wrapFechaSugerida').toggle(!!req);
-    }
-    $('#selTipo').on('change', syncFecha); syncFecha();
+
+    var nuevoTipo = null;
+    $('.js-nuevo-cat').on('click', function () {
+        var tipo = this.getAttribute('data-tipo');
+        var suc = $('#selSucursal').val() || '';
+        var ubi = $('#selUbicacion').val() || '';
+        if (tipo !== 'sucursales' && !suc) {
+            FaraComun.mostrarMensaje({ fbSucces: false, fcMensaje: 'Primero seleccione la sucursal' });
+            return;
+        }
+        nuevoTipo = tipo;
+        var url = '/Catalogos/Crear?tipo=' + tipo + '&sucursalId=' + encodeURIComponent(suc) + '&ubicacionId=' + encodeURIComponent(ubi);
+        FaraModal.abrir(url, this.getAttribute('data-titulo'), null, function (r, datos) {
+            var clave = { sucursales: 'sucursal', ubicaciones: 'ubicacion', activos: 'activo' }[tipo];
+            var data = {};
+            try { data = typeof r.fjData === 'string' ? JSON.parse(r.fjData) : (r.fjData || r.FjData || {}); } catch (e) { }
+            var id = parseInt(data[clave], 10);
+            if (!id) { window.location.reload(); return; }
+            var nombre = datos.get('fcNombre') || '';
+            var sucId = parseInt(datos.get('fiSucursalId') || suc || '0', 10);
+            if (tipo === 'sucursales') {
+                $('#selSucursal').append($('<option/>').val(id).text(nombre)).val(String(id)).trigger('change');
+            } else if (tipo === 'ubicaciones') {
+                var edifId = parseInt($('#selEdificio').val() || '0', 10) || null;
+                ubicaciones.push({ FiId: id, FcNombre: nombre, FiSucursalId: sucId, FiEdificioId: edifId });
+                if (String(sucId) !== String($('#selSucursal').val())) $('#selSucursal').val(String(sucId));
+                $('#selSucursal').trigger('change');
+                if (edifId) $('#selEdificio').val(String(edifId)).trigger('change');
+                $('#selUbicacion').val(String(id)).trigger('change');
+            } else {
+                var ubiId = parseInt(datos.get('fiUbicacionId') || '0', 10) || null;
+                activos.push({ FiId: id, FcNombre: nombre, FiSucursalId: sucId, FiUbicacionId: ubiId });
+                if (String(sucId) !== String($('#selSucursal').val())) $('#selSucursal').val(String(sucId)).trigger('change');
+                llenarActivos();
+                $('#selActivo').val(String(id)).trigger('change');
+            }
+        });
+    });
+    document.addEventListener('fara:modal-cargado', function (e) {
+        if (nuevoTipo !== 'activos') return;
+        var cuerpo = e.target;
+        var $suc = $(cuerpo).find('#fiSucursalId'), $ubi = $(cuerpo).find('#fiUbicacionId');
+        var todas = $ubi.find('option[data-suc]').clone();
+        function filtrar() {
+            var s = $suc.val(), actual = $ubi.val();
+            $ubi.find('option[data-suc]').remove();
+            todas.filter(function () { return this.getAttribute('data-suc') === s; }).clone().appendTo($ubi);
+            $ubi.val($ubi.find('option[value="' + actual + '"]').length ? actual : '');
+        }
+        $suc.on('change', filtrar); filtrar();
+    }, true);
 })();
 </script>
 }

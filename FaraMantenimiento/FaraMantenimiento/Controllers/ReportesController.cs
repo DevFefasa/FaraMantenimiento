@@ -75,6 +75,9 @@ public class ReportesController : Controller
                 var sa = await _reportes.SatisfaccionAsync(f, ct);
                 ViewBag.SatisfaccionResumen = sa.Resumen.FirstOrDefault();
                 ViewBag.SatisfaccionDetalle = sa.Detalle;
+                var sc = await _reportes.SatisfaccionComentariosAsync(f, ct);
+                ViewBag.SatisfaccionResponsables = sc.PorResponsable;
+                ViewBag.SatisfaccionComentarios = sc.Comentarios;
                 break;
             case "tendencia":
                 ViewBag.Tendencia = (await _reportes.TendenciaAsync(f, ct)).Datos;

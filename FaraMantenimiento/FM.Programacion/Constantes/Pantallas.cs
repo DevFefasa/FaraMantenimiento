@@ -12,6 +12,8 @@ public static class Pantallas
     public const string Reportes = "REPORTES";
     public const string Seguridad = "SEGURIDAD";
     public const string Preventivos = "PREVENTIVOS";
+    public const string Montacargas = "MONTACARGAS";
+    public const string MontacargasGestion = "MONTACARGAS_GESTION";
 
     public const string ClaimType = "permiso";
 
@@ -19,7 +21,7 @@ public static class Pantallas
     public static readonly IReadOnlyList<string> CodigosProtegidos = new[]
     {
         Dashboard, TicketCrear, TicketMios, TicketBandeja, TicketAprobacion, TicketTodos,
-        Catalogos, Reportes, Seguridad, Preventivos
+        Catalogos, Reportes, Seguridad, Preventivos, Montacargas, MontacargasGestion
     };
 
     public static bool EsProtegida(string? fcCodigo) =>

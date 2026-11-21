@@ -1,0 +1,314 @@
+@model FaraMantenimiento.ViewModels.Montacargas.MontacargasRegistroViewModel
+@using FM.Programacion.Servicios
+@* Callers: MontacargasController.Nuevo (GET/POST)
+   Reemplaza el Forms "Control operativo de montacargas": datos generales + sección por tipo de registro.
+   Checklist SIN marcar por defecto (pedido del usuario). JS: wwwroot/js/montacargas.js *@
+@{
+    var m = Model;
+    var ops = m.Opciones;
+    IEnumerable<FM.OrigenDatos.Modelos.Montacargas.MontacargasOpcionModelo> Grupo(string g) => ops.Where(o => o.FcGrupo == g).OrderBy(o => o.FiOrden);
+    string Chk(int id) => m.Chk.TryGetValue(id, out var v) ? v : "";
+    var tipoIconos = new Dictionary<string, string>
+    {
+        [MontacargasTipos.Inspeccion] = "ti-clipboard-check",
+        [MontacargasTipos.Anomalia] = "ti-alert-triangle",
+        [MontacargasTipos.Gas] = "ti-gas-station",
+        [MontacargasTipos.Salida] = "ti-truck-delivery",
+        [MontacargasTipos.Recepcion] = "ti-truck-loading"
+    };
+}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <a asp-action="Index" class="small text-decoration-none">← Registros</a>
+        <h1 class="h4 mb-0">Control operativo de montacargas</h1>
+    </div>
+</div>
+
+@if (m.Equipos.Count == 0)
+{
+    <div class="alert alert-warning">No hay montacargas activos. Un administrador debe registrarlos en <strong>Montacargas → Equipos</strong>.</div>
+}
+
+<form method="post" asp-action="Nuevo" enctype="multipart/form-data" id="formMontacargas" class="fara-mc" novalidate>
+    @Html.AntiForgeryToken()
+
+    @* ============ Datos generales ============ *@
+    <div class="card mb-3">
+        <div class="card-body">
+            <h2 class="h6 fw-semibold mb-3">Datos generales</h2>
+            <div class="row g-3">
+                <div class="col-12 col-lg-6">
+                    <label class="form-label" for="FiMontacargasId">Montacargas <span class="text-danger">*</span></label>
+                    <select class="form-select" id="FiMontacargasId" name="FiMontacargasId" required>
+                        <option value="">Seleccione el montacargas...</option>
+                        @foreach (var g in m.Equipos.GroupBy(e => e.FcSucursalNombre))
+                        {
+                            <optgroup label="@g.Key">
+                                @foreach (var e in g)
+                                {
+                                    <option value="@e.FiId" selected="@(e.FiId == m.FiMontacargasId)"
+                                            data-sucursal-id="@e.FiSucursalId" data-sucursal="@e.FcSucursalNombre"
+                                            data-ubicacion="@e.FcUbicacionNombre" data-horometro="@e.FnHorometro.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)"
+                                            data-inspeccion-hoy="@(e.FbInspeccionHoy ? "1" : "0")">@e.FcNombre (@e.FcCodigo)</option>
+                                }
+                            </optgroup>
+                        }
+                    </select>
+                    <div class="small text-muted mt-1 d-none" id="mcInfo"></div>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <label class="form-label" for="FnHorometro"><span id="lblHorometro">Horómetro actual</span> <span class="text-danger">*</span></label>
+                    <input type="number" class="form-control" id="FnHorometro" name="FnHorometro" step="0.1" min="0" inputmode="decimal"
+                           value="@m.FnHorometro?.ToString(System.Globalization.CultureInfo.InvariantCulture)" required />
+                    <div class="small text-muted mt-1" id="mcHorometroAyuda"></div>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <label class="form-label">Operador</label>
+                    <input type="text" class="form-control" value="@m.OperadorNombre" readonly tabindex="-1" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label d-block">Turno <span class="text-danger">*</span></label>
+                    <div class="fara-mc-opciones" role="radiogroup" aria-label="Turno">
+                        @foreach (var t in MontacargasTipos.Turnos)
+                        {
+                            <input type="radio" class="btn-check" name="FcTurno" id="turno_@t.Codigo" value="@t.Codigo" checked="@(m.FcTurno == t.Codigo)" required autocomplete="off" />
+                            <label class="btn btn-outline-primary" for="turno_@t.Codigo">@t.Nombre</label>
+                        }
+                    </div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label d-block">Tipo de registro <span class="text-danger">*</span></label>
+                    <div class="fara-mc-tipos" role="radiogroup" aria-label="Tipo de registro">
+                        @foreach (var t in MontacargasTipos.Todos)
+                        {
+                            <input type="radio" class="btn-check" name="FcTipo" id="tipo_@t.Codigo" value="@t.Codigo" checked="@(m.FcTipo == t.Codigo)" required autocomplete="off" />
+                            <label class="fara-mc-tipo" for="tipo_@t.Codigo">
+                                <i class="ti @tipoIconos[t.Codigo] fs-6" aria-hidden="true"></i>
+                                <span>@t.Nombre</span>
+                            </label>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ============ Inspección preoperacional ============ *@
+    <div class="fara-mc-seccion d-none" data-tipo="@MontacargasTipos.Inspeccion">
+        <p class="small text-muted mb-3">Revise cada punto antes de operar el montacargas. Si encuentra una condición insegura o falla, repórtela.</p>
+        @foreach (var g in MontacargasTipos.GruposChecklist)
+        {
+            var items = Grupo(g.Codigo).ToList();
+            if (items.Count == 0) { continue; }
+            var obligatorio = items.Any(i => i.FbObligatorio);
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h2 class="h6 fw-semibold mb-3">@g.Nombre @if (obligatorio) { <span class="text-danger">*</span> } else { <span class="small text-muted fw-normal">(opcional)</span> }</h2>
+                    @foreach (var it in items)
+                    {
+                        var val = Chk(it.FiId);
+                        <div class="fara-chk-item" data-obligatorio="@(it.FbObligatorio ? "1" : "0")">
+                            <div class="fara-chk-nombre">@it.FcNombre</div>
+                            <div class="fara-chk-botones" role="radiogroup" aria-label="@it.FcNombre">
+                                <input type="radio" class="btn-check" name="Chk[@it.FiId]" id="chk_@(it.FiId)_b" value="BUENO" checked="@(val == "BUENO")" required="@it.FbObligatorio" autocomplete="off" />
+                                <label class="btn btn-outline-success" for="chk_@(it.FiId)_b">Bueno</label>
+                                <input type="radio" class="btn-check" name="Chk[@it.FiId]" id="chk_@(it.FiId)_m" value="MALO" checked="@(val == "MALO")" autocomplete="off" />
+                                <label class="btn btn-outline-danger" for="chk_@(it.FiId)_m">Malo</label>
+                                <input type="radio" class="btn-check" name="Chk[@it.FiId]" id="chk_@(it.FiId)_n" value="NA" checked="@(val == "NA")" autocomplete="off" />
+                                <label class="btn btn-outline-secondary" for="chk_@(it.FiId)_n">No aplica</label>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+        <div class="card mb-3">
+            <div class="card-body row g-3">
+                <div class="col-12">
+                    <label class="form-label d-block">¿Encontró algún problema o anomalía? <span class="text-danger">*</span></label>
+                    <div class="fara-mc-opciones">
+                        <input type="radio" class="btn-check" name="FbAnomalia" id="anom_si" value="1" checked="@(m.FbAnomalia == "1")" required autocomplete="off" />
+                        <label class="btn btn-outline-danger" for="anom_si">Sí</label>
+                        <input type="radio" class="btn-check" name="FbAnomalia" id="anom_no" value="0" checked="@(m.FbAnomalia == "0")" autocomplete="off" />
+                        <label class="btn btn-outline-success" for="anom_no">No</label>
+                    </div>
+                </div>
+                <div class="col-12 d-none" id="wrapDescripcionFalla">
+                    <label class="form-label" for="FcDescripcionFalla">Describa la falla o anomalía encontrada <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="FcDescripcionFalla" name="FcDescripcionFalla" rows="3" maxlength="2000">@m.FcDescripcionFalla</textarea>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="FcDetalleRuido">Detalle cualquier ruido, vibración o mal funcionamiento observado</label>
+                    <textarea class="form-control" id="FcDetalleRuido" name="FcDetalleRuido" rows="2" maxlength="2000">@m.FcDetalleRuido</textarea>
+                </div>
+                <div class="col-12">
+                    <label class="form-label d-block">Resultado de la inspección <span class="text-danger">*</span></label>
+                    <div class="fara-mc-lista">
+                        @foreach (var r in MontacargasTipos.Resultados)
+                        {
+                            var cls = r.Codigo switch { "SIN_FALLA" => "btn-outline-success", "CON_FALLA" => "btn-outline-warning", _ => "btn-outline-danger" };
+                            <input type="radio" class="btn-check" name="FcResultado" id="res_@r.Codigo" value="@r.Codigo" checked="@(m.FcResultado == r.Codigo)" required autocomplete="off" />
+                            <label class="btn @cls text-start" for="res_@r.Codigo">@r.Nombre</label>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ============ Anomalía ============ *@
+    <div class="fara-mc-seccion d-none" data-tipo="@MontacargasTipos.Anomalia">
+        <div class="card mb-3">
+            <div class="card-body row g-3">
+                <p class="small text-muted mb-0">Complete esta sección cuando se presente una falla o anomalía durante la operación del montacargas.</p>
+                <div class="col-12">
+                    <label class="form-label d-block">¿Dónde se presenta la anomalía o falla? <span class="text-danger">*</span> <span class="small text-muted fw-normal">(puede marcar varias)</span></label>
+                    <div class="fara-mc-zonas">
+                        @foreach (var z in Grupo(MontacargasTipos.GrupoZona))
+                        {
+                            <input type="checkbox" class="btn-check" name="Zonas" id="zona_@z.FiId" value="@z.FiId" checked="@m.Zonas.Contains(z.FiId)" autocomplete="off" />
+                            <label class="btn btn-outline-danger" for="zona_@z.FiId">@z.FcNombre</label>
+                        }
+                    </div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="FcDescripcionAnomalia">Describa brevemente la falla detectada <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="FcDescripcionAnomalia" name="FcDescripcionAnomalia" rows="3" maxlength="2000" required>@m.FcDescripcionAnomalia</textarea>
+                </div>
+                <div class="col-12">
+                    <label class="form-label d-block">Según la condición observada, ¿el montacargas puede seguir operando? <span class="text-danger">*</span></label>
+                    <div class="fara-mc-lista">
+                        @foreach (var p in MontacargasTipos.PuedeOperar)
+                        {
+                            var cls = p.Codigo switch { "SI" => "btn-outline-success", "REVISION" => "btn-outline-warning", _ => "btn-outline-danger" };
+                            <input type="radio" class="btn-check" name="FcPuedeOperar" id="op_@p.Codigo" value="@p.Codigo" checked="@(m.FcPuedeOperar == p.Codigo)" required autocomplete="off" />
+                            <label class="btn @cls text-start" for="op_@p.Codigo">@p.Nombre</label>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ============ Gas LPG ============ *@
+    <div class="fara-mc-seccion d-none" data-tipo="@MontacargasTipos.Gas">
+        <div class="card mb-3">
+            <div class="card-body row g-3">
+                <p class="small text-muted mb-0">Registre la cantidad real suministrada en libras. El horómetro de arriba es el de <strong>antes</strong> del abastecimiento.</p>
+                <div class="col-12 col-sm-6">
+                    <label class="form-label" for="FnLibrasGas">Cantidad de gas LPG suministrada (lbs) <span class="text-danger">*</span></label>
+                    <input type="number" class="form-control" id="FnLibrasGas" name="FnLibrasGas" step="0.01" min="0.01" inputmode="decimal"
+                           value="@m.FnLibrasGas?.ToString(System.Globalization.CultureInfo.InvariantCulture)" required />
+                </div>
+                <div class="col-12">
+                    <label class="form-label d-block">¿Se detectó fuga, olor a gas o daño en el cilindro, manguera o conexión? <span class="text-danger">*</span></label>
+                    <div class="fara-mc-lista">
+                        <input type="radio" class="btn-check" name="FbCondicionInsegura" id="gas_no" value="0" checked="@(m.FbCondicionInsegura == "0")" required autocomplete="off" />
+                        <label class="btn btn-outline-success text-start" for="gas_no">No, todo está seguro</label>
+                        <input type="radio" class="btn-check" name="FbCondicionInsegura" id="gas_si" value="1" checked="@(m.FbCondicionInsegura == "1")" autocomplete="off" />
+                        <label class="btn btn-outline-danger text-start" for="gas_si">Sí, se detectó una condición insegura</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ============ Salida / Recepción (mismos campos) ============ *@
+    <div class="fara-mc-seccion d-none" data-tipo="@MontacargasTipos.Salida @MontacargasTipos.Recepcion">
+        <div class="card mb-3">
+            <div class="card-body row g-3">
+                <div class="col-12">
+                    <label class="form-label d-block">Motivo del traslado <span class="text-danger">*</span></label>
+                    <div class="fara-mc-zonas">
+                        @foreach (var o in Grupo(MontacargasTipos.GrupoMotivo))
+                        {
+                            <input type="radio" class="btn-check" name="FiMotivoTrasladoId" id="mot_@o.FiId" value="@o.FiId" checked="@(m.FiMotivoTrasladoId == o.FiId)" required autocomplete="off" />
+                            <label class="btn btn-outline-primary" for="mot_@o.FiId">@o.FcNombre</label>
+                        }
+                    </div>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="FiSucursalOrigenId">Sucursal de origen <span class="text-danger">*</span></label>
+                    <select class="form-select" id="FiSucursalOrigenId" name="FiSucursalOrigenId" required>
+                        <option value="">Seleccione...</option>
+                        @foreach (var s in m.Sucursales)
+                        {
+                            <option value="@s.FiId" selected="@(m.FiSucursalOrigenId == s.FiId)">@s.FcNombre</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="FcAreaOrigen">Bodega / área de origen <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="FcAreaOrigen" name="FcAreaOrigen" maxlength="150" value="@m.FcAreaOrigen" required />
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="FiSucursalDestinoId">Sucursal de destino <span class="text-danger">*</span></label>
+                    <select class="form-select" id="FiSucursalDestinoId" name="FiSucursalDestinoId" required>
+                        <option value="">Seleccione...</option>
+                        @foreach (var s in m.Sucursales)
+                        {
+                            <option value="@s.FiId" selected="@(m.FiSucursalDestinoId == s.FiId)">@s.FcNombre</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="FcAreaDestino">Bodega / área de destino <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="FcAreaDestino" name="FcAreaDestino" maxlength="150" value="@m.FcAreaDestino" required />
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="FcResponsable"><span id="lblResponsable">Responsable que entrega el montacargas</span> <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="FcResponsable" name="FcResponsable" maxlength="150" value="@m.FcResponsable" required />
+                </div>
+                <div class="col-12 col-md-6" id="wrapAutoriza">
+                    <label class="form-label" for="FcAutoriza">Persona que autoriza el traslado <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="FcAutoriza" name="FcAutoriza" maxlength="150" value="@m.FcAutoriza" required />
+                </div>
+                <div class="col-12">
+                    <label class="form-label d-block"><span id="lblCondicion">Condición del montacargas al momento de la entrega</span> <span class="text-danger">*</span></label>
+                    <div class="fara-mc-zonas">
+                        @foreach (var o in Grupo(MontacargasTipos.GrupoCondicion))
+                        {
+                            var cls = o.FcCodigo switch { "OPERATIVO" => "btn-outline-success", "OPERATIVO_OBS" => "btn-outline-warning", _ => "btn-outline-danger" };
+                            <input type="radio" class="btn-check" name="FiCondicionId" id="cond_@o.FiId" value="@o.FiId" data-codigo="@o.FcCodigo" checked="@(m.FiCondicionId == o.FiId)" required autocomplete="off" />
+                            <label class="btn @cls" for="cond_@o.FiId">@o.FcNombre</label>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ============ Común: observaciones + fotos ============ *@
+    <div class="fara-mc-seccion d-none" data-tipo="@string.Join(' ', MontacargasTipos.Todos.Select(t => t.Codigo))">
+        <div class="card mb-3">
+            <div class="card-body row g-3">
+                <div class="col-12">
+                    <label class="form-label" for="FcObservaciones">Observaciones</label>
+                    <textarea class="form-control" id="FcObservaciones" name="FcObservaciones" rows="2" maxlength="2000">@m.FcObservaciones</textarea>
+                </div>
+                <div class="col-12 d-none" id="wrapFotos">
+                    @{
+                        ViewData["InputName"] = "fotos";
+                        ViewData["Accept"] = "image/*,video/*";
+                        ViewData["Label"] = "Fotos de la falla (opcional, se adjuntan al ticket)";
+                    }
+                    <partial name="_AdjuntosInput" />
+                </div>
+            </div>
+        </div>
+
+        <div class="alert alert-warning d-none align-items-center gap-2" id="avisoTicket" role="status">
+            <i class="ti ti-ticket fs-6" aria-hidden="true"></i>
+            <span>Al guardar se creará <strong>automáticamente un ticket de mantenimiento</strong> por la falla reportada.</span>
+        </div>
+
+        <div class="fara-mc-acciones">
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-primary" id="btnGuardarMc"><i class="ti ti-device-floppy me-1"></i>Guardar registro</button>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/js/montacargas.js" asp-append-version="true"></script>
+}

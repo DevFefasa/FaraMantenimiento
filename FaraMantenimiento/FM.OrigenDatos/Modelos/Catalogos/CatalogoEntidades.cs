@@ -37,6 +37,23 @@ public class UbicacionModelo
     public string FcNombre { get; set; } = "";
     public int FiSucursalId { get; set; }
     public string? FcSucursalNombre { get; set; }
+    public int? FiEdificioId { get; set; }
+    public string? FcEdificioNombre { get; set; }
+    public bool FbActivo { get; set; }
+    public DateTime FdCreado { get; set; }
+    public DateTime? FdModificado { get; set; }
+}
+
+// Callers: CatalogoRepositorio/Servicio/Controller tipo=edificios. Schema: edificio + tipoedificio (mig 123).
+public class EdificioModelo
+{
+    public int FiId { get; set; }
+    public string FcCodigo { get; set; } = "";
+    public string FcNombre { get; set; } = "";
+    public string FcTipo { get; set; } = "";
+    public string? FcTipoNombre { get; set; }
+    public int FiSucursalId { get; set; }
+    public string? FcSucursalNombre { get; set; }
     public bool FbActivo { get; set; }
     public DateTime FdCreado { get; set; }
     public DateTime? FdModificado { get; set; }
@@ -50,6 +67,7 @@ public class ActivoModelo
     public string? FcMarca { get; set; }
     public string? FcModelo { get; set; }
     public string? FcSerie { get; set; }
+    public string? FcInventario { get; set; }
     public int FiSucursalId { get; set; }
     public string? FcSucursalNombre { get; set; }
     public int? FiUbicacionId { get; set; }
@@ -188,6 +206,24 @@ public class DepartamentoModelo
     public string FcNombre { get; set; } = "";
     public int FiAreaId { get; set; }
     public string? FcAreaNombre { get; set; }
+    public bool FbActivo { get; set; }
+    public DateTime FdCreado { get; set; }
+    public DateTime? FdModificado { get; set; }
+}
+
+/// <summary>Nivel de aprobación de presupuestos (mig 118/119). FcMontoLimite vacío = sin límite definido.</summary>
+public class PresupuestoNivelCatalogoModelo
+{
+    public int FiId { get; set; }
+    public int FiNivel { get; set; }
+    public string FcNombre { get; set; } = "";
+    public int? FiRolId { get; set; }
+    public string? FcRolNombre { get; set; }
+    public int? FiUsuarioId { get; set; }
+    public string? FcUsuarioNombre { get; set; }
+    public string? FcClaveMonto { get; set; }
+    public string? FcMontoLimite { get; set; }
+    public bool FbUltimo { get; set; }
     public bool FbActivo { get; set; }
     public DateTime FdCreado { get; set; }
     public DateTime? FdModificado { get; set; }
