@@ -24,6 +24,7 @@ public class CatalogoCombosModelo
     public List<CatalogoItemModelo> Tecnicos { get; set; } = new();
     public List<CatalogoItemModelo> Proveedores { get; set; } = new();
     public List<CatalogoItemModelo> Activos { get; set; } = new();
+    public List<CatalogoItemModelo> Ubicaciones { get; set; } = new();
     public List<CatalogoItemModelo> Areas { get; set; } = new();
     public List<CatalogoItemModelo> Departamentos { get; set; } = new();
 }

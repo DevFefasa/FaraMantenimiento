@@ -122,7 +122,41 @@ public static class CorreoHtml
 </table>";
 
     /// <summary>Botón verde (píldora). Vacío si no hay URL.</summary>
-    public static string Boton(string texto, string? url)
+    public static string Boton(string texto, string? url) => BotonColor(texto, url, Verde);
+
+    /// <summary>
+    /// Botones Aprobar/Rechazar del correo de presupuesto (mig 140).
+    /// Callers: PlantillaCorreo.Ticket(PresupuestoEnviado). User: "lleva botones Aprobar y Rechazar con un enlace con token".
+    /// </summary>
+    public static string BotonesAprobarRechazar(string? urlAprobar, string? urlRechazar)
+    {
+        if (string.IsNullOrWhiteSpace(urlAprobar) && string.IsNullOrWhiteSpace(urlRechazar)) return string.Empty;
+        var celAprobar = string.IsNullOrWhiteSpace(urlAprobar) ? "" : $@"<td align=""center"" bgcolor=""{Verde}"" style=""background:{Verde};border-radius:22px;"">
+            <a href=""{Codificar(urlAprobar)}"" style=""display:inline-block;padding:12px 28px;font-size:14px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:22px;"">
+              <span style=""color:#FFFFFF;"">Aprobar</span>
+            </a>
+          </td>";
+        var celRechazar = string.IsNullOrWhiteSpace(urlRechazar) ? "" : $@"<td align=""center"" bgcolor=""{Rojo}"" style=""background:{Rojo};border-radius:22px;"">
+            <a href=""{Codificar(urlRechazar)}"" style=""display:inline-block;padding:12px 28px;font-size:14px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:22px;"">
+              <span style=""color:#FFFFFF;"">Rechazar</span>
+            </a>
+          </td>";
+        return $@"<table role=""presentation"" width=""100%"" cellspacing=""0"" cellpadding=""0"" border=""0"" style=""margin:4px 0 16px 0;"">
+  <tr>
+    <td align=""center"">
+      <table role=""presentation"" cellspacing=""0"" cellpadding=""0"" border=""0"">
+        <tr>
+          {celAprobar}
+          <td width=""12"" style=""font-size:0;line-height:0;"">&nbsp;</td>
+          {celRechazar}
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>";
+    }
+
+    private static string BotonColor(string texto, string? url, string color)
     {
         if (string.IsNullOrWhiteSpace(url)) return string.Empty;
         var href = Codificar(url);
@@ -131,7 +165,7 @@ public static class CorreoHtml
     <td align=""center"">
       <table role=""presentation"" cellspacing=""0"" cellpadding=""0"" border=""0"">
         <tr>
-          <td align=""center"" bgcolor=""{Verde}"" style=""background:{Verde};border-radius:22px;"">
+          <td align=""center"" bgcolor=""{color}"" style=""background:{color};border-radius:22px;"">
             <a href=""{href}"" style=""display:inline-block;padding:12px 28px;font-size:14px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:22px;"">
               <span style=""color:#FFFFFF;"">{Codificar(texto)}</span>
             </a>

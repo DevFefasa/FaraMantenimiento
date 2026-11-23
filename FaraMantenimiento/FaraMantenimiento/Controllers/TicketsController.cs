@@ -440,6 +440,64 @@ public class TicketsController : Controller
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
     }
 
+    /// <summary>
+    /// Confirmación desde el correo (mig 140): GET muestra formulario; no decide.
+    /// Callers: enlace del correo (PlantillaCorreo.UrlConfirmarPresupuesto). Views: ConfirmarPresupuesto.cshtml.
+    /// User: "Al abrirlo muestra una página de confirmación (no aprueba con un GET)... Si el usuario no tiene sesión, que inicie sesión y vuelva."
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> ConfirmarPresupuesto(string? token, CancellationToken ct)
+    {
+        ViewData["Title"] = "Confirmar presupuesto";
+        var (cab, tk) = await _tickets.ObtenerTokenPresupuestoAsync(token, UsuarioId, ct);
+        return View(new ConfirmarPresupuestoViewModel
+        {
+            Token = token ?? "",
+            Cabecera = cab,
+            Datos = tk
+        });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmarPresupuesto(string? token, string? comentario, CancellationToken ct)
+    {
+        ViewData["Title"] = "Confirmar presupuesto";
+        var resp = await _tickets.DecidirPresupuestoPorTokenAsync(token, comentario, UsuarioId, RolCodigo, ct);
+        if (resp.FbSucces)
+        {
+            TempData["Exito"] = resp.FcMensaje;
+            var idTicket = ExtraerId(resp.FjData, "ticket");
+            if (idTicket > 0) return RedirectToAction(nameof(Detalle), new { id = idTicket });
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Validación (p. ej. comentario obligatorio): se mantiene el formulario con el error.
+        var (cab, datos) = await _tickets.ObtenerTokenPresupuestoAsync(token, UsuarioId, ct);
+        if (cab.FbSucces && datos != null && string.Equals(datos.FcEstadoToken, "OK", StringComparison.OrdinalIgnoreCase))
+            TempData["Error"] = resp.FcMensaje;
+        else
+            cab = resp.FbSucces ? cab : resp;
+        return View(new ConfirmarPresupuestoViewModel
+        {
+            Token = token ?? "",
+            Cabecera = cab,
+            Datos = datos,
+            Comentario = comentario
+        });
+    }
+
+    /// <summary>
+    /// Envía Excel de materiales a Compras (mig 141).
+    /// Callers: Views/Tickets/Detalle botón Enviar a compras.
+    /// User: "Botón en el ticket Enviar a compras: genera Excel borrador... y lo envía por correo".
+    /// </summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> EnviarACompras(int id, CancellationToken ct)
+    {
+        var resp = await _tickets.EnviarMaterialesAComprasAsync(id, UsuarioId, RolCodigo, ct);
+        return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
+    }
+
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(110_000_000)]
     public async Task<IActionResult> SubirAdjunto(int id, string etapa, IFormFile archivo, CancellationToken ct)
     {

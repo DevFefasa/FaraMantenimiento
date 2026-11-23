@@ -72,6 +72,42 @@
             <div class="form-text">@(Model.FbUltimo ? "Es el último nivel: no tiene límite aunque se escriba un monto." : "Vacío = sin límite definido. Por encima de este monto solo puede escalar o rechazar.")</div>
         </div>
     }
+    else if (tipo == "presupuestosanuales")
+    {
+        @* Mig 144: presupuesto anual — año + sucursal + categoría + monto (sin código/nombre genérico). *@
+        <div class="col-12 col-md-4">
+            <label class="form-label" for="fiAnio">Año</label>
+            <input type="number" min="2000" max="2100" step="1" class="form-control" name="fiAnio" id="fiAnio"
+                   value="@(Model.FiAnio > 0 ? Model.FiAnio : DateTime.Now.Year)" required />
+        </div>
+        <div class="col-12 col-md-8">
+            <label class="form-label" for="fiSucursalId">Sucursal</label>
+            <select class="form-select" name="fiSucursalId" id="fiSucursalId" required>
+                <option value="">Seleccione...</option>
+                @foreach (var s in c.Sucursales)
+                {
+                    if (Model.FiSucursalId == s.FiId) { <option value="@s.FiId" selected>@s.FcNombre</option> }
+                    else { <option value="@s.FiId">@s.FcNombre</option> }
+                }
+            </select>
+        </div>
+        <div class="col-12 col-md-6">
+            <label class="form-label" for="fiCategoriaId">Categoría</label>
+            <select class="form-select" name="fiCategoriaId" id="fiCategoriaId" required>
+                <option value="">Seleccione...</option>
+                @foreach (var cat in c.Categorias)
+                {
+                    if (Model.FiCategoriaId == cat.FiId) { <option value="@cat.FiId" selected>@cat.FcNombre</option> }
+                    else { <option value="@cat.FiId">@cat.FcNombre</option> }
+                }
+            </select>
+        </div>
+        <div class="col-12 col-md-6">
+            <label class="form-label" for="fnMontoAprobado">Monto aprobado (L)</label>
+            <input type="number" min="0" step="0.01" class="form-control" name="fnMontoAprobado" id="fnMontoAprobado"
+                   value="@(Model.FnMontoAprobado > 0 || Model.FiId > 0 ? Model.FnMontoAprobado.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)" required />
+        </div>
+    }
     else if ((tipo is "activos" or "sucursales" or "ubicaciones" or "edificios") && Model.FiId == 0)
     {
         @* Mig 110/113/123: código automático si se deja vacío. *@

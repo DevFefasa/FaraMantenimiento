@@ -142,11 +142,14 @@ public class CorreoServicio
             : EncolarTicketAsync(fiTicketId, evento, _ => new[] { GruposCorreo.Mantenimiento }, extra, null, false, fiUsuarioId, ct);
 
     /// <summary>
-    /// Aprobación escalonada (mig 118): presupuesto por aprobar a los aprobadores de un nivel (usuarios dados).
-    /// Devuelve cuántos se encolaron, o -1 si no se pudieron leer los datos del ticket.
+    /// Aprobación escalonada (mig 118/140): presupuesto por aprobar a los aprobadores de un nivel.
+    /// Callers: TicketServicio.AvisarAprobadoresPresupuestoAsync.
+    /// urlsPorUsuario: fiUsuarioId → (urlAprobar, urlRechazar) con token de un solo uso.
+    /// User: "El correo de presupuesto por aprobar lleva botones Aprobar y Rechazar con un enlace con token".
     /// </summary>
     public async Task<int> EncolarPresupuestoAprobadoresAsync(int fiTicketId, IEnumerable<CorreoDestinatarioModelo> aprobadores,
-        string? extra, int? fiUsuarioId, CancellationToken ct = default)
+        string? extra, int? fiUsuarioId, IReadOnlyDictionary<int, (string UrlAprobar, string UrlRechazar)>? urlsPorUsuario = null,
+        CancellationToken ct = default)
     {
         try
         {
@@ -156,7 +159,15 @@ public class CorreoServicio
             var n = 0;
             foreach (var (_, d) in Elegir(aprobadores, new[] { GruposCorreo.Jefatura }))
             {
-                var correo = PlantillaCorreo.Ticket(EventosCorreo.PresupuestoEnviado, GruposCorreo.Jefatura, d.FcNombre, t, _cfg.UrlBase, extra);
+                string? urlAprobar = null, urlRechazar = null;
+                if (d.FiUsuarioId is > 0 && urlsPorUsuario != null
+                    && urlsPorUsuario.TryGetValue(d.FiUsuarioId.Value, out var urls))
+                {
+                    urlAprobar = urls.UrlAprobar;
+                    urlRechazar = urls.UrlRechazar;
+                }
+                var correo = PlantillaCorreo.Ticket(EventosCorreo.PresupuestoEnviado, GruposCorreo.Jefatura, d.FcNombre, t,
+                    _cfg.UrlBase, extra, urlAprobar: urlAprobar, urlRechazar: urlRechazar);
                 if (await EncolarAsync(d.FcCorreo, correo, EventosCorreo.PresupuestoEnviado, fiTicketId, fiUsuarioId, ct)) n++;
             }
             return n;
@@ -165,6 +176,31 @@ public class CorreoServicio
         {
             _log.LogError(ex, "Error al encolar el presupuesto a los aprobadores del ticket {Ticket}", fiTicketId);
             return -1;
+        }
+    }
+
+    /// <summary>
+    /// Lista de materiales a Compras con Excel adjunto (mig 141).
+    /// Callers: TicketServicio.EnviarMaterialesAComprasAsync. Schema: correopendiente + Excel Base64.
+    /// User: "lo envía por correo a la dirección de compras (parámetro en tabla)".
+    /// </summary>
+    public async Task<bool> EncolarMaterialesComprasAsync(int fiTicketId, string para, byte[] excel,
+        int cantidadMateriales, int? fiUsuarioId, CancellationToken ct = default)
+    {
+        try
+        {
+            var (cab, tickets, _) = await _repo.TicketDatosAsync(fiTicketId, ct);
+            var t = tickets.FirstOrDefault();
+            if (!cab.FbSucces || t == null) return false;
+            var correo = PlantillaCorreo.MaterialesCompras(t, _cfg.UrlBase, cantidadMateriales);
+            var adjunto = new CorreoAdjunto($"materiales_{t.FcNumero}.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", excel);
+            return await EncolarAsync(para, correo, EventosCorreo.MaterialesCompras, fiTicketId, fiUsuarioId, new[] { adjunto }, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log.LogError(ex, "Error al encolar materiales a compras del ticket {Ticket}", fiTicketId);
+            return false;
         }
     }
 

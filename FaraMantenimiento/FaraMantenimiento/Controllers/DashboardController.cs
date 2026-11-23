@@ -8,20 +8,42 @@ using System.Text.Json;
 
 namespace FaraMantenimiento.Controllers;
 
+// El permiso va por acción: Tiempos usa su propia pantalla (DASHBOARD_TIEMPOS).
 [Authorize]
-[RequierePermiso(Pantallas.Dashboard)]
 public class DashboardController : Controller
 {
     private readonly ReporteServicio _reportes;
     private readonly CatalogoServicio _catalogos;
+    private readonly TiempoServicio _tiempos;
 
-    public DashboardController(ReporteServicio reportes, CatalogoServicio catalogos)
+    public DashboardController(ReporteServicio reportes, CatalogoServicio catalogos, TiempoServicio tiempos)
     {
         _reportes = reportes;
         _catalogos = catalogos;
+        _tiempos = tiempos;
+    }
+
+    /// <summary>Dashboard de tiempos: cerrados, abiertos y duración por etapa (mig 139).</summary>
+    [HttpGet]
+    [RequierePermiso(Pantallas.DashboardTiempos)]
+    public async Task<IActionResult> Tiempos(ReporteFiltroViewModel filtro, CancellationToken ct)
+    {
+        ViewData["Title"] = "Dashboard de tiempos";
+        ViewData["SinTarjeta"] = true;
+        filtro.FdDesde ??= DateTime.Today.AddMonths(-3);
+        filtro.FdHasta ??= DateTime.Today;
+
+        var resultado = await _tiempos.ObtenerDashboardAsync(filtro.AFiltro(), AppAccess.UsuarioId(User) ?? 0, ct);
+        if (!resultado.Cabecera.FbSucces) TempData["Error"] = resultado.Cabecera.FcMensaje;
+
+        var combos = await _catalogos.ObtenerCombosAsync(ct);
+        ViewBag.Filtro = filtro;
+        ViewBag.Combos = _catalogos.ACombosReporte(combos.Combos);
+        return View(resultado);
     }
 
     [HttpGet]
+    [RequierePermiso(Pantallas.Dashboard)]
     public async Task<IActionResult> Index(ReporteFiltroViewModel filtro, CancellationToken ct)
     {
         ViewData["Title"] = "Dashboard";
@@ -68,6 +90,7 @@ public class DashboardController : Controller
     /// Reunión 2026-11-16: "un calendario para que vea la cantidad de tickets que caen por día".
     /// </summary>
     [HttpGet]
+    [RequierePermiso(Pantallas.Dashboard)]
     public async Task<IActionResult> Calendario(int? anio, int? mes, int? sucursalId, string? @base, CancellationToken ct)
     {
         var hoy = DateTime.Today;

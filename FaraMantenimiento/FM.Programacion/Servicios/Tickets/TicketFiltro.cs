@@ -54,4 +54,9 @@ public class TicketAccionesDisponibles
     public bool PuedeEscalarPresupuesto { get; set; }
     public string? PresupuestoSiguienteNivelNombre { get; set; }
     public bool PresupuestoDecideComoAdmin { get; set; }
+
+    // Materiales → Compras (mig 141). Callers: TicketServicio.CalcularAcciones; Views/Tickets/Detalle.
+    // User: "Botón en el ticket Enviar a compras" / "Compras sube la orden de venta".
+    public bool PuedeEnviarCompras { get; set; }
+    public bool PuedeSubirOrdenCompra { get; set; }
 }

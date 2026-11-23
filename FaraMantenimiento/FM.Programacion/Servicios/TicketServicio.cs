@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using FM.OrigenDatos.Conexion;
 using FM.OrigenDatos.Modelos.Adjunto;
 using FM.OrigenDatos.Modelos.Tickets;
@@ -11,24 +12,40 @@ using Microsoft.Extensions.Options;
 
 namespace FM.Programacion.Servicios;
 
+/// <summary>
+/// Callers: TicketsController (Detalle, DecidirPresupuesto, ConfirmarPresupuesto, EnviarACompras).
+/// API: sp_presupuesto_token_*, sp_ticket_compras_*, DecidirPresupuesto.
+/// Schema: presupuestotoken, ticket.fdEnvioCompras/fdOrdenCompra (mig 140-143).
+/// User: "Punto 18: aprobar o rechazar cotizaciones... desde el correo" / "Punto 17: lista de materiales a compras".
+/// </summary>
 public class TicketServicio
 {
+    public const string ClaveCorreoCompras = "CORREO_COMPRAS";
+
     private readonly TicketRepositorio _tickets;
     private readonly AdjuntoServicio _adjuntos;
     private readonly SeguridadServicio _seguridad;
     private readonly AdjuntosOptions _optAdjuntos;
     private readonly CorreoServicio _correos;
+    private readonly CatalogoServicio _catalogos;
+    private readonly ExportacionServicio _exportacion;
+    private readonly SmtpOptions _smtp;
 
     // Pantallas que dan visibilidad sobre tickets de otros usuarios.
     private static readonly string[] PantallasVerTodos = { Pantallas.TicketTodos, Pantallas.TicketBandeja, Pantallas.TicketAprobacion };
 
-    public TicketServicio(TicketRepositorio tickets, AdjuntoServicio adjuntos, SeguridadServicio seguridad, IOptions<AdjuntosOptions> optAdjuntos, CorreoServicio correos)
+    public TicketServicio(TicketRepositorio tickets, AdjuntoServicio adjuntos, SeguridadServicio seguridad,
+        IOptions<AdjuntosOptions> optAdjuntos, CorreoServicio correos, CatalogoServicio catalogos,
+        ExportacionServicio exportacion, IOptions<SmtpOptions> smtp)
     {
         _tickets = tickets;
         _adjuntos = adjuntos;
         _seguridad = seguridad;
         _optAdjuntos = optAdjuntos.Value;
         _correos = correos;
+        _catalogos = catalogos;
+        _exportacion = exportacion;
+        _smtp = smtp.Value;
     }
 
     private static RespuestaSp Prohibido(string mensaje) => new() { FiCodigo = 403, FcMensaje = mensaje, FbSucces = false };
@@ -230,6 +247,16 @@ public class TicketServicio
             }
             else a.PuedeDecidirPresupuesto = false;
         }
+
+        // Materiales → Compras (mig 141): enviar lista / subir orden.
+        if (a.PuedeMateriales)
+        {
+            a.PuedeEnviarCompras = true;
+            a.PuedeSubirOrdenCompra = true;
+        }
+        else if ((mant || admin || jef) && t.FdEnvioCompras.HasValue)
+            a.PuedeSubirOrdenCompra = true;
+
         return a;
     }
 
@@ -517,7 +544,8 @@ public class TicketServicio
             return resp;
         }
         await AvisarAprobadoresPresupuestoAsync(fiTicketId, IdDe(resp.FjData, "nivel"),
-            $"L {monto:N2}" + (string.IsNullOrWhiteSpace(descripcion) ? "" : $" · {descripcion.Trim()}"), fiUsuarioId);
+            $"L {monto:N2}" + (string.IsNullOrWhiteSpace(descripcion) ? "" : $" · {descripcion.Trim()}"),
+            fiUsuarioId, IdDe(resp.FjData, "presupuesto") ?? IdDe(resp.FjData, "ticketpresupuesto"));
         return resp;
     }
 
@@ -546,11 +574,13 @@ public class TicketServicio
         var resp = await _tickets.PresupuestoDecidirAsync(fiPresupuestoId, fiTicketId, accion, comentario, fiUsuarioId, ct);
         if (resp.FbSucces)
         {
+            await _tickets.PresupuestoTokenInvalidarAsync(fiPresupuestoId, fiUsuarioId, CancellationToken.None);
             var p = det.Presupuestos.FirstOrDefault(x => x.FiId == fiPresupuestoId);
             var extra = $"L {p?.FnMonto:N2}" + (string.IsNullOrWhiteSpace(comentario) ? "" : $" · {comentario.Trim()}");
             if (accion == AccionesPresupuesto.Escalar)
                 await AvisarAprobadoresPresupuestoAsync(fiTicketId, IdDe(resp.FjData, "nivel"),
-                    $"{extra} (escalado por {acciones.PresupuestoNivelActualNombre?.ToLowerInvariant() ?? "el nivel anterior"})", fiUsuarioId);
+                    $"{extra} (escalado por {acciones.PresupuestoNivelActualNombre?.ToLowerInvariant() ?? "el nivel anterior"})",
+                    fiUsuarioId, fiPresupuestoId);
             else
                 await _correos.EncolarPresupuestoAsync(fiTicketId,
                     accion == AccionesPresupuesto.Aprobar ? EventosCorreo.PresupuestoAprobado : EventosCorreo.PresupuestoRechazado, extra, fiUsuarioId);
@@ -558,8 +588,50 @@ public class TicketServicio
         return resp;
     }
 
-    /// <summary>Correo a los aprobadores del nivel; si ninguno tiene correo, se usa el aviso general de presupuesto enviado.</summary>
-    private async Task AvisarAprobadoresPresupuestoAsync(int fiTicketId, int? fiNivel, string extra, int fiUsuarioId)
+    /// <summary>
+    /// Confirma decisión desde enlace del correo (mig 140): valida token, llama DecidirPresupuesto y consume el token.
+    /// Callers: TicketsController.ConfirmarPresupuesto POST. User: "no aprueba con un GET" / "misma lógica de DecidirPresupuesto".
+    /// </summary>
+    public async Task<(RespuestaSp Resp, PresupuestoTokenModelo? Token)> ObtenerTokenPresupuestoAsync(string? token, int fiUsuarioId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+            return (new RespuestaSp { FiCodigo = 400, FcMensaje = "El enlace no es válido", FbSucces = false }, null);
+        var r = await _tickets.PresupuestoTokenObtenerAsync(token.Trim(), ct);
+        if (!r.FbSucces) return (r, null);
+        var t = r.Datos.FirstOrDefault();
+        if (t == null)
+            return (new RespuestaSp { FiCodigo = 404, FcMensaje = "El enlace no existe o ya no es válido", FbSucces = false }, null);
+        if (t.FiUsuarioId != fiUsuarioId)
+            return (new RespuestaSp { FiCodigo = 403, FcMensaje = "Este enlace es para otro aprobador. Inicie sesión con la cuenta que recibió el correo.", FbSucces = false }, t);
+        return (r, t);
+    }
+
+    public async Task<RespuestaSp> DecidirPresupuestoPorTokenAsync(string? token, string? comentario, int fiUsuarioId, string? rol, CancellationToken ct = default)
+    {
+        var (cab, tk) = await ObtenerTokenPresupuestoAsync(token, fiUsuarioId, ct);
+        if (!cab.FbSucces || tk == null) return cab;
+
+        var estado = (tk.FcEstadoToken ?? "").ToUpperInvariant();
+        if (estado == "USADO")
+            return new RespuestaSp { FiCodigo = 409, FcMensaje = "Este enlace ya fue utilizado", FbSucces = false };
+        if (estado == "VENCIDO")
+            return new RespuestaSp { FiCodigo = 409, FcMensaje = "Este enlace ya venció. Revise el presupuesto desde el sistema.", FbSucces = false };
+        if (estado == "DECIDIDO")
+            return new RespuestaSp { FiCodigo = 409, FcMensaje = "Este presupuesto ya fue decidido", FbSucces = false };
+        if (estado == "NIVEL")
+            return new RespuestaSp { FiCodigo = 409, FcMensaje = "Este presupuesto ya no está pendiente en su nivel", FbSucces = false };
+        if (estado != "OK")
+            return new RespuestaSp { FiCodigo = 409, FcMensaje = "Este enlace ya no es válido", FbSucces = false };
+
+        // DecidirPresupuestoAsync ya invalida los tokens del presupuesto al tener éxito.
+        return await DecidirPresupuestoAsync(tk.FiTicketId, tk.FiPresupuestoId, tk.FcAccion, comentario, fiUsuarioId, rol, ct);
+    }
+
+    /// <summary>
+    /// Correo a los aprobadores del nivel con tokens Aprobar/Rechazar (mig 140).
+    /// Si ninguno tiene correo, se usa el aviso general de presupuesto enviado.
+    /// </summary>
+    private async Task AvisarAprobadoresPresupuestoAsync(int fiTicketId, int? fiNivel, string extra, int fiUsuarioId, int? fiPresupuestoId = null)
     {
         var destinatarios = new List<FM.OrigenDatos.Modelos.Correo.CorreoDestinatarioModelo>();
         if (fiNivel is > 0)
@@ -567,10 +639,73 @@ public class TicketServicio
             var r = await _tickets.PresupuestoAprobadoresListarAsync(fiNivel.Value, CancellationToken.None);
             if (r.FbSucces) destinatarios = r.Datos;
         }
+
+        Dictionary<int, (string UrlAprobar, string UrlRechazar)>? urls = null;
+        if (fiPresupuestoId is > 0 && fiNivel is > 0 && destinatarios.Count > 0)
+        {
+            urls = new Dictionary<int, (string, string)>();
+            foreach (var d in destinatarios.Where(x => x.FiUsuarioId is > 0).GroupBy(x => x.FiUsuarioId!.Value).Select(g => g.First()))
+            {
+                var tokA = GenerarTokenSeguro();
+                var tokR = GenerarTokenSeguro();
+                var crear = await _tickets.PresupuestoTokenCrearAsync(fiPresupuestoId.Value, fiTicketId, fiNivel.Value,
+                    d.FiUsuarioId!.Value, tokA, tokR, fiUsuarioId, CancellationToken.None);
+                if (!crear.FbSucces) continue;
+                urls[d.FiUsuarioId.Value] = (
+                    PlantillaCorreo.UrlConfirmarPresupuesto(_smtp.UrlBase, tokA),
+                    PlantillaCorreo.UrlConfirmarPresupuesto(_smtp.UrlBase, tokR));
+            }
+        }
+
         var n = destinatarios.Count > 0
-            ? await _correos.EncolarPresupuestoAprobadoresAsync(fiTicketId, destinatarios, extra, fiUsuarioId)
+            ? await _correos.EncolarPresupuestoAprobadoresAsync(fiTicketId, destinatarios, extra, fiUsuarioId, urls)
             : 0;
         if (n <= 0) await _correos.EncolarPresupuestoAsync(fiTicketId, EventosCorreo.PresupuestoEnviado, extra, fiUsuarioId);
+    }
+
+    private static string GenerarTokenSeguro()
+    {
+        var bytes = RandomNumberGenerator.GetBytes(32);
+        return Convert.ToHexString(bytes).ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// Envía Excel de materiales a Compras y registra fdEnvioCompras (mig 141).
+    /// Callers: TicketsController.EnviarACompras. User: "Botón en el ticket Enviar a compras".
+    /// </summary>
+    public async Task<RespuestaSp> EnviarMaterialesAComprasAsync(int fiTicketId, int fiUsuarioId, string? rol, CancellationToken ct = default)
+    {
+        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
+        if (!det.Cabecera.FbSucces || det.Ticket == null) return det.Cabecera;
+        if (!acciones.PuedeEnviarCompras) return Prohibido("No puede enviar materiales a compras en este ticket");
+        if (det.Materiales.Count == 0)
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = "Agregue al menos un material antes de enviar a compras", FbSucces = false };
+
+        var para = await LeerParametroAsync(ClaveCorreoCompras, ct);
+        if (string.IsNullOrWhiteSpace(para))
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = "Configure el parámetro CORREO_COMPRAS (Catálogos → Parámetros) con el correo de Compras", FbSucces = false };
+
+        var excel = _exportacion.ExcelMaterialesCompras(det.Ticket.FcNumero, det.Materiales);
+        var ok = await _correos.EncolarMaterialesComprasAsync(fiTicketId, para.Trim(), excel, det.Materiales.Count, fiUsuarioId, ct);
+        if (!ok)
+            return new RespuestaSp { FiCodigo = 500, FcMensaje = "No se pudo encolar el correo a Compras", FbSucces = false };
+
+        var marcar = await _tickets.ComprasMarcarEnvioAsync(fiTicketId, fiUsuarioId, ct);
+        if (!marcar.FbSucces) return marcar;
+        return new RespuestaSp
+        {
+            FiCodigo = 200,
+            FcMensaje = $"Lista de materiales enviada a Compras ({para.Trim()})",
+            FbSucces = true,
+            FjData = marcar.FjData
+        };
+    }
+
+    private async Task<string?> LeerParametroAsync(string clave, CancellationToken ct)
+    {
+        var lista = await _catalogos.ParametroListarAsync(soloActivos: true, ct);
+        if (!lista.FbSucces) return null;
+        return lista.Datos.FirstOrDefault(p => string.Equals(p.FcClave, clave, StringComparison.OrdinalIgnoreCase))?.FcValor;
     }
 
     /// <summary>
@@ -630,13 +765,23 @@ public class TicketServicio
     {
         var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
         if (!det.Cabecera.FbSucces || det.Ticket == null) return det.Cabecera;
-        if (!acciones.PuedeAdjuntos) return Prohibido("No tiene permiso para adjuntar archivos a este ticket");
+        if (!acciones.PuedeAdjuntos && !(etapa != null && etapa.Equals(AdjuntoServicio.EtapaCompra, StringComparison.OrdinalIgnoreCase) && acciones.PuedeSubirOrdenCompra))
+            return Prohibido("No tiene permiso para adjuntar archivos a este ticket");
 
         var et = AdjuntoServicio.NormalizarEtapa(string.IsNullOrWhiteSpace(etapa) ? "SOLICITUD" : etapa);
-        if (et == null) return new RespuestaSp { FiCodigo = 400, FcMensaje = "La etapa debe ser SOLICITUD, ANTES o DESPUES", FbSucces = false };
+        if (et == null)
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = "La etapa debe ser SOLICITUD, ANTES, DESPUES o COMPRA", FbSucces = false };
         // Evidencia ANTES/DESPUES solo la carga mantenimiento o jefatura.
-        if (et != "SOLICITUD" && !PuedeCargarEvidencia(rol))
+        if ((et is "ANTES" or "DESPUES") && !PuedeCargarEvidencia(rol))
             return Prohibido("Solo mantenimiento puede cargar evidencia ANTES/DESPUES");
+        // Orden de compra (mig 141/142).
+        if (et == AdjuntoServicio.EtapaCompra)
+        {
+            if (!acciones.PuedeSubirOrdenCompra) return Prohibido("No puede subir la orden de compra en este ticket");
+            var adj = await _adjuntos.GuardarAsync(AdjuntoServicio.EntidadTicket, fiTicketId, et, archivo, fiUsuarioId, ct);
+            if (adj.FbSucces) await _tickets.ComprasMarcarOrdenAsync(fiTicketId, fiUsuarioId, CancellationToken.None);
+            return adj;
+        }
 
         return await _adjuntos.GuardarAsync(AdjuntoServicio.EntidadTicket, fiTicketId, et, archivo, fiUsuarioId, ct);
     }

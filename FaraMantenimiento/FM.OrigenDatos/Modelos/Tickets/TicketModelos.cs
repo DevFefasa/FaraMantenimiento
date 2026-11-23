@@ -86,6 +86,12 @@ public class TicketDetalleModelo : TicketListaModelo
     public decimal? FnCostoManoObra { get; set; }
     public decimal? FnCostoMateriales { get; set; }
     public decimal? FnCostoProveedor { get; set; }
+    /// <summary>Envío de lista de materiales a Compras (mig 141). Callers: Detalle.cshtml.</summary>
+    public DateTime? FdEnvioCompras { get; set; }
+    /// <summary>Fecha en que se subió la orden de compra/venta (mig 141).</summary>
+    public DateTime? FdOrdenCompra { get; set; }
+    /// <summary>Minutos entre envío a compras y orden subida (NULL si falta alguna fecha).</summary>
+    public int? FiMinutosCompras { get; set; }
     public string? FcDiagnostico { get; set; }
     public string? FcCausaRaiz { get; set; }
     public string? FcTrabajoRealizado { get; set; }
@@ -215,6 +221,33 @@ public class PresupuestoNivelModelo
     public string? FcUsuarioNombre { get; set; }
     public decimal? FnMontoLimite { get; set; }
     public bool FbUltimo { get; set; }
+}
+
+/// <summary>Token de un solo uso para aprobar/rechazar presupuesto desde el correo (mig 140).</summary>
+public class PresupuestoTokenModelo
+{
+    public int FiId { get; set; }
+    public int FiPresupuestoId { get; set; }
+    public int FiTicketId { get; set; }
+    public int FiNivel { get; set; }
+    public int FiUsuarioId { get; set; }
+    public string FcToken { get; set; } = "";
+    public string FcAccion { get; set; } = "";
+    public DateTime FdVence { get; set; }
+    public bool FbUsado { get; set; }
+    public DateTime? FdUsado { get; set; }
+    public DateTime FdCreado { get; set; }
+    public bool FbInvalido { get; set; }
+    /// <summary>OK, USADO, VENCIDO, DECIDIDO, NIVEL.</summary>
+    public string FcEstadoToken { get; set; } = "";
+    public string? FcTicketNumero { get; set; }
+    public decimal FnMonto { get; set; }
+    public string? FcPresupuestoDescripcion { get; set; }
+    public string? FcPresupuestoEstado { get; set; }
+    public int? FiNivelActual { get; set; }
+    public string? FcNivelNombre { get; set; }
+    public string? FcAprobadorNombre { get; set; }
+    public string? FcProveedorNombre { get; set; }
 }
 
 /// <summary>Presupuesto del proveedor externo con la decisión de jefatura (mig 117).</summary>

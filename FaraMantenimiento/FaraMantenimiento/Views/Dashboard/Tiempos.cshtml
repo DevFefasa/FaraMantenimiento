@@ -1,0 +1,181 @@
+@using FaraMantenimiento.Models
+@using FM.OrigenDatos.Modelos.Catalogo
+@using FM.Programacion.Servicios
+@model DashboardTiemposResultado
+@{
+    ViewData["Title"] = "Dashboard de tiempos";
+    ViewData["SinTarjeta"] = true;
+    var filtro = (ReporteFiltroViewModel)ViewBag.Filtro;
+    var combos = (CatalogoCombosModelo)ViewBag.Combos;
+    var antiguo = Model.MasAntiguo;
+    string Dur(decimal? h) => TiempoServicio.Duracion(h);
+    ViewDataDictionary Vista(string modo, string tituloFila) => new(ViewData) { ["Modo"] = modo, ["TituloFila"] = tituloFila };
+}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-0">Dashboard de tiempos</h1>
+        <p class="text-muted mb-0">Resolución, tickets abiertos y duración por etapa</p>
+    </div>
+</div>
+
+@if (!Model.FbVerTodos)
+{
+    <div class="alert alert-info">Se muestran únicamente los tickets que usted solicitó.</div>
+}
+
+<form method="get" asp-controller="Dashboard" asp-action="Tiempos" class="row g-2 align-items-end mb-3 fara-form-row">
+    <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label" for="FdDesde">Desde</label>
+        <input type="date" id="FdDesde" name="FdDesde" class="form-control" value="@(filtro.FdDesde?.ToString("yyyy-MM-dd"))" />
+    </div>
+    <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label" for="FdHasta">Hasta</label>
+        <input type="date" id="FdHasta" name="FdHasta" class="form-control" value="@(filtro.FdHasta?.ToString("yyyy-MM-dd"))" />
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+        <label class="form-label" for="FiSucursalId">Sucursal</label>
+        <select id="FiSucursalId" name="FiSucursalId" class="form-select">
+            <option value="">Todas</option>
+            @foreach (var s in combos.Sucursales)
+            {
+                if (filtro.FiSucursalId == s.FiId) { <option value="@s.FiId" selected>@s.FcNombre</option> }
+                else { <option value="@s.FiId">@s.FcNombre</option> }
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <label class="form-label" for="FiCategoriaId">Categoría</label>
+        <select id="FiCategoriaId" name="FiCategoriaId" class="form-select">
+            <option value="">Todas</option>
+            @foreach (var c in combos.Categorias)
+            {
+                if (filtro.FiCategoriaId == c.FiId) { <option value="@c.FiId" selected>@c.FcNombre</option> }
+                else { <option value="@c.FiId">@c.FcNombre</option> }
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <label class="form-label" for="FiPrioridadId">Prioridad</label>
+        <select id="FiPrioridadId" name="FiPrioridadId" class="form-select">
+            <option value="">Todas</option>
+            @foreach (var p in combos.Prioridades)
+            {
+                if (filtro.FiPrioridadId == p.FiId) { <option value="@p.FiId" selected>@p.FcNombre</option> }
+                else { <option value="@p.FiId">@p.FcNombre</option> }
+            }
+        </select>
+    </div>
+    <div class="col-12 col-md-4 col-xl-1">
+        <button type="submit" class="btn btn-primary w-100">Aplicar</button>
+    </div>
+</form>
+
+<div class="card mb-3"><div class="card-body">
+    <h2 class="h5 mb-1">Tickets cerrados</h2>
+    <p class="small text-muted">Cerrados dentro del rango de fechas. Tiempo corrido desde la creación, incluye el tiempo en espera. Cada celda muestra promedio, mínimo – máximo y cantidad.</p>
+    <div class="row g-3 mb-3">
+        <div class="col-12 col-md-4">
+            <div class="text-muted small">Cerrados</div>
+            <div class="h4 fw-semibold mb-0">@Model.Cierre.Total.FiTickets</div>
+        </div>
+        <div class="col-6 col-md-4">
+            <div class="text-muted small">Creación → resuelto (prom.)</div>
+            <div class="h4 fw-semibold mb-0">@Dur(Model.Resolucion.Total.FnPromedio)</div>
+            <div class="small text-muted">@Dur(Model.Resolucion.Total.FnMinimo) – @Dur(Model.Resolucion.Total.FnMaximo)</div>
+        </div>
+        <div class="col-6 col-md-4">
+            <div class="text-muted small">Creación → cerrado (prom.)</div>
+            <div class="h4 fw-semibold mb-0">@Dur(Model.Cierre.Total.FnPromedio)</div>
+            <div class="small text-muted">@Dur(Model.Cierre.Total.FnMinimo) – @Dur(Model.Cierre.Total.FnMaximo)</div>
+        </div>
+    </div>
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tiempoResuelto" type="button" role="tab" aria-controls="tiempoResuelto" aria-selected="true">Creación → resuelto</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tiempoCerrado" type="button" role="tab" aria-controls="tiempoCerrado" aria-selected="false">Creación → cerrado</button>
+        </li>
+    </ul>
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="tiempoResuelto" role="tabpanel">
+            <partial name="_TiemposMatriz" model="Model.Resolucion" view-data='Vista("rango", "Categoría")' />
+        </div>
+        <div class="tab-pane fade" id="tiempoCerrado" role="tabpanel">
+            <partial name="_TiemposMatriz" model="Model.Cierre" view-data='Vista("rango", "Categoría")' />
+        </div>
+    </div>
+</div></div>
+
+<div class="card mb-3"><div class="card-body">
+    <h2 class="h5 mb-1">Tickets abiertos</h2>
+    <p class="small text-muted">Situación actual. No usa el rango de fechas para no ocultar los tickets más antiguos.</p>
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3">
+            <div class="text-muted small">Abiertos</div>
+            <div class="h4 fw-semibold mb-0">@Model.Abiertos.Total.FiTickets</div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="text-muted small">Espera promedio</div>
+            <div class="h4 fw-semibold mb-0">@Dur(Model.Abiertos.Total.FnPromedio)</div>
+        </div>
+        <div class="col-12 col-md-6">
+            <div class="text-muted small">Más antiguo</div>
+            @if (antiguo != null)
+            {
+                <div class="h4 fw-semibold mb-0">@Dur(antiguo.FnHorasAbierto)</div>
+                <div class="small">
+                    <a href="/Tickets/Detalle/@antiguo.FiTicketId">@antiguo.FcNumero</a>
+                    · @antiguo.FdFechaIngreso.ToString("dd/MM/yyyy HH:mm")
+                    · <span class="fara-badge" style="--fara-badge-color:@TiempoServicio.ColorSeguro(antiguo.FcEstadoColor)">@antiguo.FcEstadoNombre</span>
+                </div>
+            }
+            else
+            {
+                <div class="h4 fw-semibold mb-0">—</div>
+            }
+        </div>
+    </div>
+    <h3 class="h6">Por categoría y prioridad</h3>
+    <div class="mb-3"><partial name="_TiemposMatriz" model="Model.Abiertos" view-data='Vista("abiertos", "Categoría")' /></div>
+    <div class="row g-3">
+        <div class="col-12 col-xl-6">
+            <h3 class="h6">Cantidad por estado y prioridad</h3>
+            <partial name="_TiemposMatriz" model="Model.EstadoPorPrioridad" view-data='Vista("conteo", "Estado")' />
+        </div>
+        <div class="col-12 col-xl-6">
+            <h3 class="h6">Cantidad por estado y categoría</h3>
+            <partial name="_TiemposMatriz" model="Model.EstadoPorCategoria" view-data='Vista("conteo", "Estado")' />
+        </div>
+    </div>
+</div></div>
+
+<div class="card mb-3"><div class="card-body">
+    <h2 class="h5 mb-1">Tiempo promedio por etapa</h2>
+    <p class="small text-muted">Tickets ingresados en el rango. Solo cuenta etapas terminadas. Si un ticket vuelve a una etapa, su tiempo se acumula.</p>
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered align-middle mb-0">
+            <thead>
+                <tr>
+                    <th scope="col">Etapa</th>
+                    <th scope="col" class="text-center">Tickets</th>
+                    <th scope="col" class="text-center">Promedio</th>
+                    <th scope="col" class="text-center">Mínimo</th>
+                    <th scope="col" class="text-center">Máximo</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var e in Model.Etapas)
+                {
+                    <tr>
+                        <th scope="row" class="fw-semibold">@e.FcEtapa</th>
+                        <td class="text-center">@e.FiTickets</td>
+                        <td class="text-center fw-semibold text-nowrap">@Dur(e.FnHorasPromedio)</td>
+                        <td class="text-center text-nowrap">@Dur(e.FnHorasMinimo)</td>
+                        <td class="text-center text-nowrap">@Dur(e.FnHorasMaximo)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div></div>

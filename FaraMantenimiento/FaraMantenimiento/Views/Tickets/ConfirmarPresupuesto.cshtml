@@ -1,0 +1,81 @@
+@model FaraMantenimiento.ViewModels.Tickets.ConfirmarPresupuestoViewModel
+@{
+    ViewData["Title"] = "Confirmar presupuesto";
+    var d = Model.Datos;
+    var ok = Model.Cabecera.FbSucces && d != null && string.Equals(d.FcEstadoToken, "OK", StringComparison.OrdinalIgnoreCase);
+    var accion = (d?.FcAccion ?? "").ToUpperInvariant();
+    var esAprobar = accion == "APROBAR";
+    string Lps(decimal n) => $"L {n:N2}";
+}
+@*
+  Callers: TicketsController.ConfirmarPresupuesto (GET/POST). Enlace del correo (mig 140).
+  API: sp_presupuesto_token_obtener + DecidirPresupuestoPorTokenAsync.
+  Schema: presupuestotoken (fcToken, fcAccion, fdVence, fiUsuarioId, fiNivel).
+  User: "Al abrirlo muestra una página de confirmación (no aprueba con un GET), pide comentario opcional
+        y llama a la misma lógica de /Tickets/DecidirPresupuesto".
+*@
+
+<div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+        <h1 class="h4 mb-3">@(esAprobar ? "Aprobar" : accion == "RECHAZAR" ? "Rechazar" : "Confirmar") presupuesto</h1>
+
+        @if (!ok)
+        {
+            <div class="border rounded p-3 mb-3">
+                <p class="mb-2">@(string.IsNullOrWhiteSpace(Model.Cabecera.FcMensaje) ? "Este enlace no es válido." : Model.Cabecera.FcMensaje)</p>
+                @if (d != null)
+                {
+                    <p class="small text-muted mb-0">
+                        Ticket @(d.FcTicketNumero ?? d.FiTicketId.ToString())
+                        @if (!string.IsNullOrWhiteSpace(d.FcNivelNombre)) { <span>· @d.FcNivelNombre</span> }
+                        · Estado: @(d.FcEstadoToken)
+                    </p>
+                    @if (d.FiTicketId > 0)
+                    {
+                        <a class="btn btn-outline-primary mt-3" style="min-height:40px" href="/Tickets/Detalle/@d.FiTicketId">Ver ticket</a>
+                    }
+                }
+                else
+                {
+                    <a class="btn btn-outline-primary mt-3" style="min-height:40px" asp-action="Index">Ir a tickets</a>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="border rounded p-3 mb-3">
+                <p class="mb-2">Confirme la decisión. <strong>No se aplica hasta que pulse el botón.</strong></p>
+                <dl class="row mb-0 small">
+                    <dt class="col-4">Ticket</dt><dd class="col-8">@d!.FcTicketNumero</dd>
+                    <dt class="col-4">Proveedor</dt><dd class="col-8">@(d.FcProveedorNombre ?? "—")</dd>
+                    <dt class="col-4">Monto</dt><dd class="col-8">@Lps(d.FnMonto)</dd>
+                    <dt class="col-4">Nivel</dt><dd class="col-8">@(d.FcNivelNombre ?? d.FiNivel.ToString())</dd>
+                    <dt class="col-4">Acción</dt>
+                    <dd class="col-8">
+                        <span class="fara-badge" style="--fara-badge-color:@(esAprobar ? "#16a34a" : "#dc2626")">@(esAprobar ? "Aprobar" : "Rechazar")</span>
+                    </dd>
+                    <dt class="col-4">Vence</dt><dd class="col-8">@d.FdVence.ToString("dd/MM/yyyy HH:mm")</dd>
+                </dl>
+                @if (!string.IsNullOrWhiteSpace(d.FcPresupuestoDescripcion))
+                {
+                    <p class="small text-muted mt-2 mb-0">@d.FcPresupuestoDescripcion</p>
+                }
+            </div>
+
+            <form method="post" asp-action="ConfirmarPresupuesto" class="border rounded p-3">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="token" value="@Model.Token" />
+                <div class="mb-3">
+                    <label class="form-label" for="comentario">Comentario @(esAprobar ? "(opcional)" : "(obligatorio al rechazar)")</label>
+                    <textarea class="form-control" id="comentario" name="comentario" rows="3" maxlength="500">@Model.Comentario</textarea>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn @(esAprobar ? "btn-success" : "btn-danger")" style="min-height:40px">
+                        @(esAprobar ? "Confirmar aprobación" : "Confirmar rechazo")
+                    </button>
+                    <a class="btn btn-outline-secondary" style="min-height:40px" href="/Tickets/Detalle/@d.FiTicketId">Cancelar</a>
+                </div>
+            </form>
+        }
+    </div>
+</div>

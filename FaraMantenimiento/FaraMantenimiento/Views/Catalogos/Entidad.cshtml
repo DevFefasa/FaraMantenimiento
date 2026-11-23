@@ -17,9 +17,10 @@
         <h1 class="h4 mb-0">@titulo</h1>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        @if (tipo == "activos")
+        @if (tipo == "activos" || tipo == "presupuestosanuales")
         {
-            <a class="btn btn-outline-secondary" asp-action="PlantillaActivos" style="min-height:40px">Plantilla Excel</a>
+            var plantillaAction = tipo == "activos" ? "PlantillaActivos" : "PlantillaPresupuestosAnuales";
+            <a class="btn btn-outline-secondary" asp-action="@plantillaAction" style="min-height:40px">Plantilla Excel</a>
             <label class="btn btn-outline-primary mb-0" style="min-height:40px;cursor:pointer">Cargar Excel<input type="file" id="fileExcel" accept=".xlsx,.xls" class="d-none" /></label>
         }
         @if (tipo != "estados")
@@ -51,6 +52,7 @@
     case "parametros": <th>Clave</th><th>Valor</th><th>Descripción</th><th>Estado</th> break;
     case "aprobaciones": <th>Nivel</th><th>Nombre</th><th>Aprueba</th><th>Monto límite</th><th>Estado</th> break;
     case "motivosrechazo": case "contables": <th>Código</th><th>Nombre</th><th>Descripción</th><th>Orden</th><th>Estado</th> break;
+    case "presupuestosanuales": <th>Año</th><th>Sucursal</th><th>Categoría</th><th>Monto</th><th>Estado</th> break;
 }
 </tr></thead>
 <tbody>
@@ -140,6 +142,16 @@
             <td data-label="Estado">@if (activo) { <span class="fara-badge fara-badge-activo">Activo</span> } else { <span class="fara-badge fara-badge-inactivo">Inactivo</span> }</td>
         }
         break;
+    case "presupuestosanuales":
+        {
+            decimal montoAprobado = (decimal)row.FnMontoAprobado;
+            <td data-label="Año">@row.FiAnio</td>
+            <td data-label="Sucursal">@row.FcSucursalNombre</td>
+            <td data-label="Categoría">@row.FcCategoriaNombre</td>
+            <td data-label="Monto">L @montoAprobado.ToString("N2")</td>
+            <td data-label="Estado">@if (activo) { <span class="fara-badge fara-badge-activo">Activo</span> } else { <span class="fara-badge fara-badge-inactivo">Inactivo</span> }</td>
+        }
+        break;
 }
 </tr>
 }
@@ -209,7 +221,10 @@
             if (!file.files.length) return;
             var fd = new FormData();
             fd.append('archivo', file.files[0]);
-            FaraComun.ajaxPost('/Catalogos/CargarActivos', fd).then(function (r) {
+            var urlCarga = tipo === 'presupuestosanuales'
+                ? '/Catalogos/CargarPresupuestosAnuales'
+                : '/Catalogos/CargarActivos';
+            FaraComun.ajaxPost(urlCarga, fd).then(function (r) {
                 if (r.FbSucces || r.fbSucces) setTimeout(function () { location.reload(); }, 900);
             });
         });

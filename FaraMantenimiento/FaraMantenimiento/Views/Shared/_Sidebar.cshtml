@@ -1,7 +1,7 @@
 @*
   Callers: Views/Shared/_Layout.cshtml (<partial name="_Sidebar" />).
   Visibilidad por claim "permiso" (pantallas / rolpermiso), no por nombre de rol en código.
-  Montacargas: Pantallas.Montacargas / Pantallas.MontacargasGestion.
+  Montacargas: es un módulo aparte, no se muestra en el menú de FaraFix.
 *@
 @using FM.Programacion.Constantes
 @{
@@ -42,6 +42,17 @@
                                 <i class="ti ti-calendar-stats fs-6"></i>
                             </span>
                             <span class="hide-menu ps-1">Calendario de tickets</span>
+                        </a>
+                    </li>
+                }
+                @if (Tiene(Pantallas.DashboardTiempos))
+                {
+                    <li class="sidebar-item">
+                        <a class="sidebar-link primary-hover-bg" href="/Dashboard/Tiempos" aria-expanded="false">
+                            <span class="aside-icon p-2 bg-primary-subtle rounded-1">
+                                <i class="ti ti-clock-hour-4 fs-6"></i>
+                            </span>
+                            <span class="hide-menu ps-1">Dashboard de tiempos</span>
                         </a>
                     </li>
                 }
@@ -87,47 +98,6 @@
                     </li>
                 }
 
-                @if (Tiene(Pantallas.Montacargas) || Tiene(Pantallas.MontacargasGestion))
-                {
-                    <li class="nav-small-cap">
-                        <i class="ti ti-dots nav-small-cap-icon fs-5"></i>
-                        <span class="hide-menu">Operación</span>
-                    </li>
-                    <li class="sidebar-item">
-                        <a class="sidebar-link has-arrow primary-hover-bg" href="javascript:void(0)" aria-expanded="false">
-                            <span class="aside-icon p-2 bg-primary-subtle rounded-1">
-                                <i class="ti ti-forklift fs-6"></i>
-                            </span>
-                            <span class="hide-menu ps-1">Montacargas</span>
-                        </a>
-                        <ul aria-expanded="false" class="collapse first-level">
-                            @if (Tiene(Pantallas.Montacargas))
-                            {
-                                <li class="sidebar-item">
-                                    <a href="/Montacargas/Nuevo" class="sidebar-link">
-                                        <span class="sidebar-icon"></span>
-                                        <span class="hide-menu">Nuevo registro</span>
-                                    </a>
-                                </li>
-                            }
-                            <li class="sidebar-item">
-                                <a href="/Montacargas" class="sidebar-link">
-                                    <span class="sidebar-icon"></span>
-                                    <span class="hide-menu">Registros</span>
-                                </a>
-                            </li>
-                            @if (Tiene(Pantallas.MontacargasGestion))
-                            {
-                                <li class="sidebar-item">
-                                    <a href="/Montacargas/Equipos" class="sidebar-link">
-                                        <span class="sidebar-icon"></span>
-                                        <span class="hide-menu">Equipos</span>
-                                    </a>
-                                </li>
-                            }
-                        </ul>
-                    </li>
-                }
 
                 @if (Tiene("CATALOGOS") || Tiene("REPORTES") || Tiene("SEGURIDAD"))
                 {
@@ -145,7 +115,8 @@
                         ("departamentos", "Departamentos"), ("ubicaciones", "Ubicaciones"), ("activos", "Activos"),
                         ("tipos", "Tipos de mantenimiento"), ("categorias", "Categorías"), ("prioridades", "Prioridades"),
                         ("estados", "Estados"), ("motivos", "Motivos de espera"), ("medidas", "Medidas"), ("proveedores", "Proveedores"),
-                        ("tecnicos", "Técnicos"), ("parametros", "Parámetros")
+                        ("tecnicos", "Técnicos"), ("aprobaciones", "Niveles de aprobación"),
+                        ("presupuestosanuales", "Presupuesto anual"), ("parametros", "Parámetros")
                     };
                     <li class="sidebar-item">
                         <a class="sidebar-link has-arrow primary-hover-bg" href="javascript:void(0)" aria-expanded="false">

@@ -95,6 +95,11 @@ public class ReportesController : Controller
             case "tendencia":
                 ViewBag.Tendencia = (await _reportes.TendenciaAsync(f, ct)).Datos;
                 break;
+            case "presupuesto":
+                // User: PresupuestoConsumoAsync(año del filtro FdDesde?.Year ?? Today.Year, FiSucursalId, FiCategoriaId)
+                var anio = filtro.FdDesde?.Year ?? DateTime.Today.Year;
+                ViewBag.PresupuestoConsumo = (await _reportes.PresupuestoConsumoAsync(anio, filtro.FiSucursalId, filtro.FiCategoriaId, ct)).Datos;
+                break;
             default:
                 filtro.Pestana = "resumen";
                 ViewBag.Pestana = "resumen";
@@ -105,52 +110,87 @@ public class ReportesController : Controller
         return View();
     }
 
-    /// <summary>Callers: UI /Reportes/HojaVida/{id}. SP: sp_reporte_activo_hojavida. Permiso REPORTES.</summary>
+    /// <summary>
+    /// Callers: UI /Reportes/HojaVida. SP: sp_reporte_activo_hojavida / sp_reporte_ubicacion_hojavida.
+    /// User: "HojaVida: params string? vista=activo, int? id, int? ubicacionId. Si vista==ubicacion usar HojaVidaUbicacionAsync"
+    /// </summary>
     [HttpGet]
-    public async Task<IActionResult> HojaVida(int? id, CancellationToken ct)
+    public async Task<IActionResult> HojaVida(string? vista = "activo", int? id = null, int? ubicacionId = null, CancellationToken ct = default)
     {
-        ViewData["Title"] = "Hoja de vida del activo";
+        vista = string.Equals(vista, "ubicacion", StringComparison.OrdinalIgnoreCase) ? "ubicacion" : "activo";
+        ViewData["Title"] = vista == "ubicacion" ? "Hoja de vida de la ubicación" : "Hoja de vida del activo";
         ViewData["SinTarjeta"] = true;
         var combos = await _catalogos.ObtenerCombosAsync(ct);
-        ViewBag.Activos = _catalogos.ACombosReporte(combos.Combos).Activos;
+        var combosReporte = _catalogos.ACombosReporte(combos.Combos);
+        ViewBag.Vista = vista;
+        ViewBag.Activos = combosReporte.Activos;
+        ViewBag.Ubicaciones = combosReporte.Ubicaciones;
         ViewBag.ActivoId = id;
+        ViewBag.UbicacionId = ubicacionId;
+        ViewBag.Activo = null;
+        ViewBag.Ubicacion = null;
+        ViewBag.Tickets = new List<ActivoHojaVidaTicketModelo>();
+        ViewBag.Totales = null;
+
+        if (vista == "ubicacion")
+        {
+            if (ubicacionId is null or <= 0)
+                return View();
+
+            var r = await _reportes.HojaVidaUbicacionAsync(ubicacionId.Value, ct);
+            if (!r.Cabecera.FbSucces)
+            {
+                TempData["Error"] = r.Cabecera.FcMensaje;
+                return View();
+            }
+
+            ViewBag.Ubicacion = r.Ubicacion.FirstOrDefault();
+            ViewBag.Tickets = r.Tickets;
+            ViewBag.Totales = r.Totales.FirstOrDefault();
+            return View();
+        }
 
         if (id is null or <= 0)
+            return View();
+
+        var ra = await _reportes.HojaVidaAsync(id.Value, ct);
+        if (!ra.Cabecera.FbSucces)
         {
-            ViewBag.Activo = null;
-            ViewBag.Tickets = new List<ActivoHojaVidaTicketModelo>();
-            ViewBag.Totales = null;
+            TempData["Error"] = ra.Cabecera.FcMensaje;
             return View();
         }
 
-        var r = await _reportes.HojaVidaAsync(id.Value, ct);
-        if (!r.Cabecera.FbSucces)
-        {
-            TempData["Error"] = r.Cabecera.FcMensaje;
-            ViewBag.Activo = null;
-            ViewBag.Tickets = new List<ActivoHojaVidaTicketModelo>();
-            ViewBag.Totales = null;
-            return View();
-        }
-
-        ViewBag.Activo = r.Activo.FirstOrDefault();
-        ViewBag.Tickets = r.Tickets;
-        ViewBag.Totales = r.Totales.FirstOrDefault();
+        ViewBag.Activo = ra.Activo.FirstOrDefault();
+        ViewBag.Tickets = ra.Tickets;
+        ViewBag.Totales = ra.Totales.FirstOrDefault();
         return View();
     }
 
-    /// <summary>Callers: botón Exportar PDF en HojaVida. Schema: ActivoHojaVida*.</summary>
+    /// <summary>Callers: botón Exportar PDF en HojaVida. Schema: ActivoHojaVida* / UbicacionHojaVida*.</summary>
     [HttpGet]
-    public async Task<IActionResult> ExportarHojaVidaPdf(int id, CancellationToken ct)
+    public async Task<IActionResult> ExportarHojaVidaPdf(string? vista = "activo", int? id = null, int? ubicacionId = null, CancellationToken ct = default)
     {
-        if (id <= 0) return BadRequest();
-        var r = await _reportes.HojaVidaAsync(id, ct);
-        if (!r.Cabecera.FbSucces || r.Activo.Count == 0)
-            return NotFound(r.Cabecera.FcMensaje);
+        if (string.Equals(vista, "ubicacion", StringComparison.OrdinalIgnoreCase))
+        {
+            if (ubicacionId is null or <= 0) return BadRequest();
+            var r = await _reportes.HojaVidaUbicacionAsync(ubicacionId.Value, ct);
+            if (!r.Cabecera.FbSucces || r.Ubicacion.Count == 0)
+                return NotFound(r.Cabecera.FcMensaje);
 
-        var activo = r.Activo[0];
-        var bytes = _exportacion.PdfHojaVida(activo, r.Tickets, r.Totales.FirstOrDefault());
-        return File(bytes, "application/pdf",
+            var ubicacion = r.Ubicacion[0];
+            var bytes = _exportacion.PdfHojaVidaUbicacion(ubicacion, r.Tickets, r.Totales.FirstOrDefault());
+            return File(bytes, "application/pdf",
+                $"hoja_vida_ubicacion_{ubicacion.FcCodigo}_{DateTime.Now:yyyyMMdd}.pdf");
+        }
+
+        if (id is null or <= 0) return BadRequest();
+        var ra = await _reportes.HojaVidaAsync(id.Value, ct);
+        if (!ra.Cabecera.FbSucces || ra.Activo.Count == 0)
+            return NotFound(ra.Cabecera.FcMensaje);
+
+        var activo = ra.Activo[0];
+        var pdf = _exportacion.PdfHojaVida(activo, ra.Tickets, ra.Totales.FirstOrDefault());
+        return File(pdf, "application/pdf",
             $"hoja_vida_{activo.FcCodigo}_{DateTime.Now:yyyyMMdd}.pdf");
     }
 
@@ -245,6 +285,22 @@ public class ReportesController : Controller
                     {
                         x.FcPeriodoEtiqueta, x.FiRecibidos.ToString(), x.FiCerrados.ToString(),
                         x.FiAbiertos.ToString(), x.FnMttrHoras?.ToString("0.##") ?? "-"
+                    }).ToList());
+            }
+            case "presupuesto":
+            {
+                var anio = filtro.FdDesde?.Year ?? DateTime.Today.Year;
+                var d = (await _reportes.PresupuestoConsumoAsync(anio, filtro.FiSucursalId, filtro.FiCategoriaId, ct)).Datos;
+                return ("Consumo de presupuesto " + anio,
+                    new[] { "Periodo", "Sucursal", "Categoría", "Aprobado", "Consumo mes", "Acumulado", "% usado", "Semáforo" },
+                    d.Select(x => (IReadOnlyList<string>)new[]
+                    {
+                        x.FcPeriodoEtiqueta, x.FcSucursalNombre, x.FcCategoriaNombre,
+                        ExportacionServicio.FormatoMoneda(x.FnMontoAprobado),
+                        ExportacionServicio.FormatoMoneda(x.FnConsumoMes),
+                        ExportacionServicio.FormatoMoneda(x.FnConsumoAcumulado),
+                        (x.FnPctUsado?.ToString("0.##") ?? "-") + "%",
+                        x.FcSemaforo
                     }).ToList());
             }
             default:

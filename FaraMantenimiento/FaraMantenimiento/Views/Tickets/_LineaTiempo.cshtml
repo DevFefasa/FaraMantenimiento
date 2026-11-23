@@ -1,0 +1,35 @@
+@using FM.Programacion.Servicios
+@model TicketLineaTiempo
+@* Línea de tiempo por etapa. Modelo: TiempoServicio.ConstruirLineaTiempo(Model.Ticket, Model.Historial). *@
+<div class="border rounded p-3 mb-3">
+    <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+        <h2 class="h6 mb-0">Tiempos por etapa</h2>
+        <span class="small text-muted">Total: <strong>@TiempoServicio.Duracion(Model.FnHorasTotal)</strong></span>
+    </div>
+    @if (Model.FbSinHistorial)
+    {
+        <p class="small text-muted mb-0">Ingresó el @Model.FdIngreso.ToString("dd/MM/yyyy HH:mm"). Este ticket no tiene cambios de estado registrados.</p>
+    }
+    else
+    {
+        <ol class="list-unstyled small mb-0">
+            @foreach (var e in Model.Etapas)
+            {
+                <li class="mb-2 border-start border-3 ps-2" style="border-color:@e.FcColor !important">
+                    <div class="d-flex flex-wrap justify-content-between gap-2">
+                        <span class="fw-semibold">@e.FcEstado</span>
+                        @if (e.FnHoras.HasValue)
+                        {
+                            <span class="text-nowrap">@TiempoServicio.Duracion(e.FnHoras)@(e.FbEnCurso ? " (en curso)" : "")</span>
+                        }
+                    </div>
+                    <div class="text-muted">
+                        @e.FdInicio.ToString("dd/MM/yyyy HH:mm")
+                        @if (e.FdFin.HasValue) { <text>→ @e.FdFin.Value.ToString("dd/MM/yyyy HH:mm")</text> }
+                        · @e.FcUsuario
+                    </div>
+                </li>
+            }
+        </ol>
+    }
+</div>

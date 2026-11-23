@@ -31,6 +31,8 @@ public static class EventosCorreo
     public const string SlaAlerta = "SLA_ALERTA";
     // Callers: ReporteMensualServicio. User: "reporte SLA del mes anterior"
     public const string ReporteMensual = "REPORTE_MENSUAL";
+    // Callers: CorreoServicio.EncolarMaterialesComprasAsync. User: "lo envía por correo a la dirección de compras"
+    public const string MaterialesCompras = "MATERIALES_COMPRAS";
 }
 
 /// <summary>Grupos de destinatarios que devuelve sp_correo_ticket_datos.</summary>
@@ -53,18 +55,28 @@ public static class PlantillaCorreo
     public static string UrlTicket(string? urlBase, int fiTicketId) =>
         string.IsNullOrWhiteSpace(urlBase) ? "" : $"{urlBase.TrimEnd('/')}/Tickets/Detalle/{fiTicketId}";
 
+    /// <summary>Página de confirmación de presupuesto por token (mig 140). Callers: CorreoServicio. User: no aprueba con GET.</summary>
+    public static string UrlConfirmarPresupuesto(string? urlBase, string token) =>
+        string.IsNullOrWhiteSpace(urlBase) || string.IsNullOrWhiteSpace(token)
+            ? ""
+            : $"{urlBase.TrimEnd('/')}/Tickets/ConfirmarPresupuesto?token={Uri.EscapeDataString(token)}";
+
     /// <summary>
     /// Correo de un evento de ticket para un destinatario.
-    /// extra: comentario/motivo del cambio de estado o detalle de la alerta SLA; tipoSla: POR_VENCER / VENCIDO_*.
+    /// extra: comentario/motivo; tipoSla: POR_VENCER / VENCIDO_*.
+    /// urlAprobar/urlRechazar: tokens de un solo uso (PRESUPUESTO_ENVIADO, mig 140).
+    /// Callers: CorreoServicio. User: "lleva botones Aprobar y Rechazar con un enlace con token".
     /// </summary>
     public static CorreoRender Ticket(string evento, string grupo, string? nombreDestinatario, CorreoTicketModelo t,
-        string? urlBase, string? extra = null, string? tipoSla = null, bool cierreAutomatico = false)
+        string? urlBase, string? extra = null, string? tipoSla = null, bool cierreAutomatico = false,
+        string? urlAprobar = null, string? urlRechazar = null)
     {
         var url = UrlTicket(urlBase, t.FiId);
         var saludo = string.IsNullOrWhiteSpace(nombreDestinatario) ? "Hola," : $"Hola {nombreDestinatario.Trim()},";
         string etiqueta, tituloHtml, tituloTexto, intro, asunto, boton = "Ver ticket";
         var cajasExtra = new StringBuilder();
         var textoExtra = new StringBuilder();
+        var botonesDecision = "";
 
         void Motivo(string etq, string? valor, bool rojo = true)
         {
@@ -198,11 +210,18 @@ public static class PlantillaCorreo
             case EventosCorreo.PresupuestoEnviado:
                 etiqueta = "Presupuesto por aprobar";
                 tituloHtml = "Presupuesto de proveedor por " + Acento("aprobar"); tituloTexto = "Presupuesto de proveedor por aprobar";
-                intro = "Mantenimiento registró el presupuesto del proveedor externo. Revise la cotización adjunta y apruébelo o rechácelo; el trabajo no puede iniciar sin su aprobación.";
+                intro = "Mantenimiento registró el presupuesto del proveedor externo. Revise la cotización y apruébelo o rechácelo; el trabajo no puede iniciar sin su aprobación. Los botones abren una página de confirmación (no deciden al hacer clic en el correo).";
                 asunto = $"Ticket {t.FcNumero}: presupuesto por aprobar";
-                boton = "Revisar presupuesto";
+                boton = "Ver ticket";
                 Motivo("Proveedor", t.FcResponsableNombre, rojo: false);
                 Motivo("Presupuesto", extra, rojo: false);
+                // Mig 140: botones Aprobar/Rechazar con token de un solo uso.
+                if (!string.IsNullOrWhiteSpace(urlAprobar) || !string.IsNullOrWhiteSpace(urlRechazar))
+                {
+                    botonesDecision = BotonesAprobarRechazar(urlAprobar, urlRechazar);
+                    if (!string.IsNullOrWhiteSpace(urlAprobar)) textoExtra.AppendLine($"Aprobar: {urlAprobar}");
+                    if (!string.IsNullOrWhiteSpace(urlRechazar)) textoExtra.AppendLine($"Rechazar: {urlRechazar}");
+                }
                 break;
             case EventosCorreo.PresupuestoAprobado:
                 etiqueta = "Presupuesto aprobado";
@@ -258,6 +277,7 @@ public static class PlantillaCorreo
             .Append(FilaCajas(CajaDato("Sucursal", t.FcSucursalNombre), CajaDato("Prioridad", t.FcPrioridadNombre)))
             .Append(cajasExtra)
             .Append(CajaTexto("Descripción", t.FcDescripcion, rojo: false))
+            .Append(botonesDecision)
             .Append(Boton(boton, url))
             .Append(EnlaceAlterno(url))
             .ToString();
@@ -276,6 +296,32 @@ public static class PlantillaCorreo
         if (!string.IsNullOrWhiteSpace(url)) texto.AppendLine().AppendLine($"{boton}: {url}");
         texto.AppendLine().AppendLine("Mensaje automático; no responda a este correo.");
 
+        return new CorreoRender(asunto, html, texto.ToString());
+    }
+
+    /// <summary>
+    /// Correo a Compras con Excel de materiales (mig 141).
+    /// Callers: CorreoServicio.EncolarMaterialesComprasAsync. User: "lo envía por correo a la dirección de compras".
+    /// </summary>
+    public static CorreoRender MaterialesCompras(CorreoTicketModelo t, string? urlBase, int cantidadMateriales)
+    {
+        var url = UrlTicket(urlBase, t.FiId);
+        var asunto = $"Ticket {t.FcNumero}: lista de materiales para compras";
+        var intro = $"Mantenimiento envió la lista de materiales del ticket {t.FcNumero} ({cantidadMateriales} ítem(s)). Se adjunta el Excel borrador (código SAP, descripción, cantidad, unidad, bodega). Cuando genere la orden, súbala en el ticket (etapa Compra).";
+        var contenido = new StringBuilder()
+            .Append(Parrafo("Hola,"))
+            .Append(Parrafo(Codificar(intro)))
+            .Append(FilaCajas(CajaDato("Ticket", t.FcNumero), CajaDato("Sucursal", t.FcSucursalNombre)))
+            .Append(CajaTexto("Excel adjunto", "Borrador de materiales para preparar la orden de compra/venta.", rojo: false))
+            .Append(Boton("Ver ticket", url))
+            .Append(EnlaceAlterno(url))
+            .ToString();
+        var html = PlantillaBase(asunto, $"Materiales · {t.FcNumero}", "Compras", "Lista de " + Acento("materiales"), contenido, Firma);
+        var texto = new StringBuilder()
+            .AppendLine("FARA MANTENIMIENTO · FEFASA").AppendLine()
+            .AppendLine(asunto).AppendLine().AppendLine(intro).AppendLine()
+            .AppendLine($"Ticket: {t.FcNumero}").AppendLine($"Sucursal: {t.FcSucursalNombre}");
+        if (!string.IsNullOrWhiteSpace(url)) texto.AppendLine().AppendLine($"Ver ticket: {url}");
         return new CorreoRender(asunto, html, texto.ToString());
     }
 

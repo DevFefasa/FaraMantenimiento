@@ -57,5 +57,13 @@ public class ReporteServicio
 
     public Task<(RespuestaSp Cabecera, List<ActivoHojaVidaModelo> Activo, List<ActivoHojaVidaTicketModelo> Tickets, List<ActivoHojaVidaTotalesModelo> Totales)> HojaVidaAsync(int fiActivoId, CancellationToken ct = default) =>
         _repo.HojaVidaAsync(fiActivoId, ct);
+
+    // Callers: ReportesController.HojaVida / ExportarHojaVidaPdf. Schema: sp_reporte_ubicacion_hojavida (mig 148)
+    // User: "wrappers HojaVidaUbicacionAsync y PresupuestoConsumoAsync"
+    public Task<(RespuestaSp Cabecera, List<UbicacionHojaVidaModelo> Ubicacion, List<ActivoHojaVidaTicketModelo> Tickets, List<ActivoHojaVidaTotalesModelo> Totales)> HojaVidaUbicacionAsync(int fiUbicacionId, CancellationToken ct = default) =>
+        _repo.HojaVidaUbicacionAsync(fiUbicacionId, ct);
+
+    public Task<RespuestaSp<PresupuestoConsumoModelo>> PresupuestoConsumoAsync(int anio, int? sucursalId = null, int? categoriaId = null, CancellationToken ct = default) =>
+        _repo.PresupuestoConsumoAsync(anio, sucursalId, categoriaId, ct);
 }
 

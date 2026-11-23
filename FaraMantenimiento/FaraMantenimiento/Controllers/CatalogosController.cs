@@ -25,7 +25,8 @@ public class CatalogosController : Controller
         "regiones", "sucursales", "areas", "departamentos", "edificios", "ubicaciones", "activos", "tipos", "categorias",
         "prioridades", "estados", "motivos", "medidas", "proveedores", "tecnicos", "parametros",
         "aprobaciones", // niveles de aprobación de presupuestos (mig 119)
-        "motivosrechazo", "contables" // motivos de rechazo y categorías contables (mig 133)
+        "motivosrechazo", "contables", // motivos de rechazo y categorías contables (mig 133)
+        "presupuestosanuales" // presupuesto anual por año/sucursal/categoría (mig 144)
     };
 
     // Callers: DI; Views/Catalogos/_FormularioCatalogo tecnicos
@@ -83,6 +84,7 @@ public class CatalogosController : Controller
             "aprobaciones" => (await _catalogos.PresupuestoNivelListarAsync(false, ct)).Datos,
             "motivosrechazo" => (await _catalogos.MotivoRechazoListarAsync(false, ct)).Datos,
             "contables" => (await _catalogos.CategoriaContableListarAsync(false, ct)).Datos,
+            "presupuestosanuales" => (await _catalogos.PresupuestoAnualListarAsync(false, null, null, null, ct)).Datos,
             _ => Array.Empty<object>()
         };
         return View(datos);
@@ -152,6 +154,7 @@ public class CatalogosController : Controller
             "aprobaciones" => await _catalogos.PresupuestoNivelGuardarAsync(id, ParseInt(f["fiNivel"]), f["fcNombre"]!, ParseOpt(f["fiRolId"]), ParseOpt(f["fiUsuarioId"]), f["fcMontoLimite"], uid, ct),
             "motivosrechazo" => await _catalogos.MotivoRechazoGuardarAsync(id, f["fcCodigo"]!, f["fcNombre"]!, f["fcDescripcion"], ParseInt(f["fiOrden"]), uid, ct),
             "contables" => await _catalogos.CategoriaContableGuardarAsync(id, f["fcCodigo"]!, f["fcNombre"]!, f["fcDescripcion"], ParseInt(f["fiOrden"]), uid, ct),
+            "presupuestosanuales" => await _catalogos.PresupuestoAnualGuardarAsync(id, ParseInt(f["fiAnio"]), ParseInt(f["fiSucursalId"]), ParseInt(f["fiCategoriaId"]), ParseDecimal(f["fnMontoAprobado"]), uid, ct),
             _ => new FM.OrigenDatos.Conexion.RespuestaSp { FiCodigo = 400, FcMensaje = "Catálogo no válido", FbSucces = false }
         };
 
@@ -196,6 +199,7 @@ public class CatalogosController : Controller
             "aprobaciones" => await _catalogos.PresupuestoNivelActivarAsync(id, activo, uid, ct),
             "motivosrechazo" => await _catalogos.MotivoRechazoActivarAsync(id, activo, uid, ct),
             "contables" => await _catalogos.CategoriaContableActivarAsync(id, activo, uid, ct),
+            "presupuestosanuales" => await _catalogos.PresupuestoAnualActivarAsync(id, activo, uid, ct),
             _ => new FM.OrigenDatos.Conexion.RespuestaSp { FiCodigo = 400, FcMensaje = "Catálogo no válido", FbSucces = false }
         };
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
@@ -212,6 +216,20 @@ public class CatalogosController : Controller
     public async Task<IActionResult> CargarActivos(IFormFile archivo, CancellationToken ct)
     {
         var resp = await _catalogos.CargarActivosExcelAsync(archivo, UsuarioId, ct);
+        return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
+    }
+
+    [HttpGet]
+    public IActionResult PlantillaPresupuestosAnuales()
+    {
+        var bytes = _catalogos.PlantillaPresupuestoAnualExcel();
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "plantilla_presupuestos_anuales.xlsx");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(20_000_000)]
+    public async Task<IActionResult> CargarPresupuestosAnuales(IFormFile archivo, CancellationToken ct)
+    {
+        var resp = await _catalogos.CargarPresupuestoAnualExcelAsync(archivo, UsuarioId, ct);
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
     }
 
@@ -243,7 +261,12 @@ public class CatalogosController : Controller
                 ?? new List<FM.OrigenDatos.Modelos.Seguridad.UsuarioModelo>()).OrderBy(u => u.FcNombre).ToList();
         }
 
-        if (id is null or <= 0) return vm;
+        if (id is null or <= 0)
+        {
+            if (tipo == "presupuestosanuales" && vm.FiAnio <= 0)
+                vm.FiAnio = DateTime.Now.Year;
+            return vm;
+        }
 
         switch (tipo)
         {
@@ -303,6 +326,9 @@ public class CatalogosController : Controller
                 break;
             case "contables":
                 MapDescripcion(vm, (await _catalogos.CategoriaContableObtenerAsync(id.Value, ct)).Datos.FirstOrDefault());
+                break;
+            case "presupuestosanuales":
+                MapPresupuestoAnual(vm, (await _catalogos.PresupuestoAnualObtenerAsync(id.Value, ct)).Datos.FirstOrDefault());
                 break;
         }
 
@@ -409,6 +435,12 @@ public class CatalogosController : Controller
         vm.FiId = x.FiId; vm.FiNivel = x.FiNivel; vm.FcNombre = x.FcNombre; vm.FiRolId = x.FiRolId;
         vm.FiUsuarioId = x.FiUsuarioId; vm.FcMontoLimite = x.FcMontoLimite; vm.FbUltimo = x.FbUltimo;
     }
+    private static void MapPresupuestoAnual(CatalogoFormViewModel vm, PresupuestoAnualModelo? x)
+    {
+        if (x == null) return;
+        vm.FiId = x.FiId; vm.FiAnio = x.FiAnio; vm.FiSucursalId = x.FiSucursalId;
+        vm.FiCategoriaId = x.FiCategoriaId; vm.FnMontoAprobado = x.FnMontoAprobado;
+    }
 
     private static void RellenarDesdeForm(CatalogoFormViewModel vm, IFormCollection f)
     {
@@ -439,6 +471,8 @@ public class CatalogosController : Controller
         vm.FiNivel = ParseInt(f["fiNivel"]);
         vm.FiRolId = ParseOpt(f["fiRolId"]);
         vm.FcMontoLimite = f["fcMontoLimite"];
+        vm.FiAnio = ParseInt(f["fiAnio"]);
+        vm.FnMontoAprobado = ParseDecimal(f["fnMontoAprobado"]);
         vm.FiOrden = ParseInt(f["fiOrden"]);
         vm.FiHorasRespuesta = ParseInt(f["fiHorasRespuesta"]);
         vm.FiHorasSolucion = ParseInt(f["fiHorasSolucion"]);
@@ -477,6 +511,7 @@ public class CatalogosController : Controller
         "aprobaciones" => "Niveles de aprobación",
         "motivosrechazo" => "Motivos de rechazo",
         "contables" => "Categorías contables",
+        "presupuestosanuales" => "Presupuesto anual",
         _ => "Catálogo"
     };
 
@@ -484,4 +519,10 @@ public class CatalogosController : Controller
     private static int ParseInt(string? v) => int.TryParse(v, out var n) ? n : 0;
     private static int? ParseOpt(string? v) => int.TryParse(v, out var n) && n > 0 ? n : null;
     private static DateTime? ParseDate(string? v) => DateTime.TryParse(v, out var d) ? d.Date : null;
+    private static decimal ParseDecimal(string? v)
+    {
+        if (string.IsNullOrWhiteSpace(v)) return 0m;
+        var s = v.Trim().Replace(',', '.');
+        return decimal.TryParse(s, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0m;
+    }
 }

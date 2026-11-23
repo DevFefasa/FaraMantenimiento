@@ -31,6 +31,7 @@ public class CatalogoServicio
         Tecnicos = MapItems(c.Tecnicos),
         Proveedores = MapItems(c.Proveedores),
         Activos = MapItems(c.Activos),
+        Ubicaciones = MapItems(c.Ubicaciones),
         Areas = MapItems(c.Areas),
         Departamentos = MapItems(c.Departamentos)
     };
@@ -161,6 +162,15 @@ public class CatalogoServicio
         _repo.DepartamentoGuardarAsync(id, codigo, nombre, areaId, usuarioId, ct);
     public Task<RespuestaSp> DepartamentoActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) => _repo.DepartamentoActivarAsync(id, activo, usuarioId, ct);
 
+    // Mig 144: presupuesto anual por año + sucursal + categoría.
+    public Task<RespuestaSp<PresupuestoAnualModelo>> PresupuestoAnualListarAsync(bool soloActivos = false, int? anio = null, int? sucursalId = null, int? categoriaId = null, CancellationToken ct = default) =>
+        _repo.PresupuestoAnualListarAsync(soloActivos, anio, sucursalId, categoriaId, ct);
+    public Task<RespuestaSp<PresupuestoAnualModelo>> PresupuestoAnualObtenerAsync(int id, CancellationToken ct = default) => _repo.PresupuestoAnualObtenerAsync(id, ct);
+    public Task<RespuestaSp> PresupuestoAnualGuardarAsync(int? id, int anio, int sucursalId, int categoriaId, decimal montoAprobado, int usuarioId, CancellationToken ct = default) =>
+        _repo.PresupuestoAnualGuardarAsync(id, anio, sucursalId, categoriaId, montoAprobado, usuarioId, ct);
+    public Task<RespuestaSp> PresupuestoAnualActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) =>
+        _repo.PresupuestoAnualActivarAsync(id, activo, usuarioId, ct);
+
     public byte[] PlantillaActivosExcel()
     {
         using var wb = new XLWorkbook();
@@ -253,6 +263,118 @@ public class CatalogoServicio
             FcMensaje = ok > 0
                 ? $"Se importaron {ok} activo(s)" + (errores.Count > 0 ? $"; {errores.Count} con error" : "")
                 : (errores.FirstOrDefault() ?? "No se importó ningún activo"),
+            FbSucces = ok > 0,
+            FjData = $"{{\"ok\":{ok},\"errores\":{errores.Count}}}"
+        };
+    }
+
+    public byte[] PlantillaPresupuestoAnualExcel()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.Worksheets.Add("PresupuestoAnual");
+        var headers = new[] { "Anio", "CodigoSucursal", "CodigoCategoria", "MontoAprobado" };
+        for (var i = 0; i < headers.Length; i++) ws.Cell(1, i + 1).Value = headers[i];
+        ws.Row(1).Style.Font.Bold = true;
+        ws.Cell(2, 1).Value = DateTime.Now.Year;
+        ws.Cell(2, 2).Value = "SPS_PRUEBA";
+        ws.Cell(2, 3).Value = "ELECTRICO";
+        ws.Cell(2, 4).Value = 150000.00;
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        return ms.ToArray();
+    }
+
+    public async Task<RespuestaSp> CargarPresupuestoAnualExcelAsync(IFormFile archivo, int usuarioId, CancellationToken ct = default)
+    {
+        if (archivo == null || archivo.Length == 0)
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = "Debe seleccionar un archivo Excel", FbSucces = false };
+
+        var sucursales = (await _repo.SucursalListarAsync(true, null, ct)).Datos;
+        var categorias = (await _repo.CategoriaListarAsync(true, ct)).Datos;
+        var existentes = (await _repo.PresupuestoAnualListarAsync(false, null, null, null, ct)).Datos;
+        var ok = 0; var errores = new List<string>();
+
+        await using var stream = archivo.OpenReadStream();
+        using var wb = new XLWorkbook(stream);
+        var ws = wb.Worksheets.First();
+        var filas = ws.RangeUsed()?.RowsUsed().Skip(1) ?? Enumerable.Empty<IXLRangeRow>();
+
+        foreach (var row in filas)
+        {
+            int anio;
+            if (row.Cell(1).TryGetValue<int>(out var anioNum)) anio = anioNum;
+            else if (!int.TryParse(row.Cell(1).GetString().Trim(), out anio))
+            {
+                errores.Add($"Fila {row.RowNumber()}: año inválido");
+                continue;
+            }
+
+            var codSuc = row.Cell(2).GetString().Trim();
+            var codCat = row.Cell(3).GetString().Trim();
+            decimal monto;
+            if (row.Cell(4).TryGetValue<decimal>(out var montoNum)) monto = montoNum;
+            else if (!decimal.TryParse(row.Cell(4).GetString().Trim().Replace(',', '.'),
+                System.Globalization.NumberStyles.Number,
+                System.Globalization.CultureInfo.InvariantCulture, out monto))
+            {
+                errores.Add($"Fila {row.RowNumber()}: monto inválido");
+                continue;
+            }
+
+            var suc = sucursales.FirstOrDefault(s => string.Equals(s.FcCodigo, codSuc, StringComparison.OrdinalIgnoreCase));
+            if (suc == null)
+            {
+                errores.Add($"Fila {row.RowNumber()}: sucursal '{codSuc}' no encontrada");
+                continue;
+            }
+            var cat = categorias.FirstOrDefault(c => string.Equals(c.FcCodigo, codCat, StringComparison.OrdinalIgnoreCase));
+            if (cat == null)
+            {
+                errores.Add($"Fila {row.RowNumber()}: categoría '{codCat}' no encontrada");
+                continue;
+            }
+
+            var existente = existentes.FirstOrDefault(e =>
+                e.FiAnio == anio && e.FiSucursalId == suc.FiId && e.FiCategoriaId == cat.FiId);
+            var id = existente?.FiId ?? 0;
+            var resp = await _repo.PresupuestoAnualGuardarAsync(id, anio, suc.FiId, cat.FiId, monto, usuarioId, ct);
+            if (resp.FbSucces)
+            {
+                ok++;
+                if (existente != null) existente.FnMontoAprobado = monto;
+                else
+                {
+                    var nuevoId = 0;
+                    if (!string.IsNullOrWhiteSpace(resp.FjData))
+                    {
+                        try
+                        {
+                            using var doc = System.Text.Json.JsonDocument.Parse(resp.FjData);
+                            if (doc.RootElement.TryGetProperty("presupuestoanual", out var el))
+                                nuevoId = el.GetInt32();
+                        }
+                        catch { /* fjData opcional */ }
+                    }
+                    existentes.Add(new PresupuestoAnualModelo
+                    {
+                        FiId = nuevoId > 0 ? nuevoId : 0,
+                        FiAnio = anio,
+                        FiSucursalId = suc.FiId,
+                        FiCategoriaId = cat.FiId,
+                        FnMontoAprobado = monto,
+                        FbActivo = true
+                    });
+                }
+            }
+            else errores.Add($"Fila {row.RowNumber()}: {resp.FcMensaje}");
+        }
+
+        return new RespuestaSp
+        {
+            FiCodigo = ok > 0 ? 200 : 400,
+            FcMensaje = ok > 0
+                ? $"Se importaron {ok} presupuesto(s)" + (errores.Count > 0 ? $"; {errores.Count} con error" : "")
+                : (errores.FirstOrDefault() ?? "No se importó ningún presupuesto"),
             FbSucces = ok > 0,
             FjData = $"{{\"ok\":{ok},\"errores\":{errores.Count}}}"
         };

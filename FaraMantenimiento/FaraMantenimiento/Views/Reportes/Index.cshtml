@@ -69,6 +69,7 @@
     <li class="nav-item"><a class="@Tab("productividad")" href="@Q("productividad")">Productividad</a></li>
     <li class="nav-item"><a class="@Tab("satisfaccion")" href="@Q("satisfaccion")">Satisfacción</a></li>
     <li class="nav-item"><a class="@Tab("tendencia")" href="@Q("tendencia")">Tendencia</a></li>
+    <li class="nav-item"><a class="@Tab("presupuesto")" href="@Q("presupuesto")">Presupuesto</a></li>
 </ul>
 
 <div class="card"><div class="card-body">
@@ -386,6 +387,51 @@ else if (pestana == "tendencia")
                 <td data-label="MTTR (h)">@(x.FnMttrHoras?.ToString("0.##") ?? "-")</td>
             </tr>
         }
+        </tbody>
+    </table></div>
+}
+else if (pestana == "presupuesto")
+{
+    @* Callers: Index pestana=presupuesto. Schema: PresupuestoConsumoModelo (mig 145). User: Periodo, Sucursal, Categoría, Aprobado, Consumo mes, Acumulado, % usado, Semáforo *@
+    var d = ViewBag.PresupuestoConsumo as List<PresupuestoConsumoModelo> ?? new();
+    string ColorSemaforo(string? s) => (s ?? "").ToUpperInvariant() switch
+    {
+        "VERDE" => "#1B5E35",
+        "AMARILLO" => "#F5C400",
+        "ROJO" => "#C41E1E",
+        _ => "#9E9E9E"
+    };
+    string TextoSemaforo(string? s) => (s ?? "").ToUpperInvariant() switch
+    {
+        "VERDE" => "OK",
+        "AMARILLO" => "Alerta",
+        "ROJO" => "Crítico",
+        _ => "Sin dato"
+    };
+    <p class="small text-muted mb-2">Consumo del año @(filtro.FdDesde?.Year ?? DateTime.Today.Year) (presupuesto aprobado vs. materiales + presupuestos de tickets).</p>
+    <div class="table-responsive"><table class="table table-sm fara-tabla-movil" data-fara-tabla>
+        <thead class="custom-header">
+            <tr>
+                <th>Periodo</th><th>Sucursal</th><th>Categoría</th><th>Aprobado</th>
+                <th>Consumo mes</th><th>Acumulado</th><th>% usado</th><th>Semáforo</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var x in d) {
+            <tr>
+                <td data-label="Periodo">@x.FcPeriodoEtiqueta</td>
+                <td data-label="Sucursal">@x.FcSucursalNombre</td>
+                <td data-label="Categoría">@x.FcCategoriaNombre</td>
+                <td data-label="Aprobado">@ExportacionServicio.FormatoMoneda(x.FnMontoAprobado)</td>
+                <td data-label="Consumo mes">@ExportacionServicio.FormatoMoneda(x.FnConsumoMes)</td>
+                <td data-label="Acumulado">@ExportacionServicio.FormatoMoneda(x.FnConsumoAcumulado)</td>
+                <td data-label="% usado">@(x.FnPctUsado?.ToString("0.##") ?? "-")%</td>
+                <td data-label="Semáforo">
+                    <span class="fara-badge" style="--fara-badge-color:@ColorSemaforo(x.FcSemaforo)">@TextoSemaforo(x.FcSemaforo)</span>
+                </td>
+            </tr>
+        }
+        @if (!d.Any()) { <tr><td colspan="8" class="text-muted">Sin presupuestos anuales para el año/filtros seleccionados.</td></tr> }
         </tbody>
     </table></div>
 }

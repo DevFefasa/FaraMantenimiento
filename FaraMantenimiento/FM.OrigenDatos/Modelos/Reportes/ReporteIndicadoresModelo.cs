@@ -228,9 +228,16 @@ public class ReporteMensualTicketModelo
     public int FiTicketId { get; set; }
     public string FcNumero { get; set; } = "";
     public DateTime FdFechaIngreso { get; set; }
+    // Mig 146: fechas por etapa para Excel del correo mensual
+    public DateTime? FdCreacion { get; set; }
+    public DateTime? FdEvaluacion { get; set; }
+    public DateTime? FdAprobacion { get; set; }
+    public DateTime? FdAsignacion { get; set; }
+    public DateTime? FdInicio { get; set; }
     public string? FcSucursalNombre { get; set; }
     public string? FcCategoriaNombre { get; set; }
     public string? FcPrioridadNombre { get; set; }
+    public string? FcCategoriaContableNombre { get; set; }
     public string? FcEstadoCodigo { get; set; }
     public string? FcEstadoNombre { get; set; }
     public string? FcSolicitanteNombre { get; set; }
@@ -247,5 +254,8 @@ public class ReporteMensualTicketModelo
     public DateTime? FdLimiteSolucion { get; set; }
     public bool? FbSlaRespuestaCumplido { get; set; }
     public bool? FbSlaSolucionCumplido { get; set; }
+    public decimal FnCostoPresupuestos { get; set; }
+    public decimal FnCostoMateriales { get; set; }
+    public decimal FnCostoTotal { get; set; }
 }
 

@@ -58,3 +58,16 @@ public class TicketDetalleViewModel
     public List<FM.OrigenDatos.Modelos.Catalogos.CatalogoDescripcionModelo> MotivosRechazo { get; set; } = new();
     public List<FM.OrigenDatos.Modelos.Catalogos.CatalogoDescripcionModelo> CategoriasContables { get; set; } = new();
 }
+
+/// <summary>
+/// Página de confirmación al abrir el enlace del correo de presupuesto (mig 140).
+/// Callers: TicketsController.ConfirmarPresupuesto. Views: ConfirmarPresupuesto.cshtml.
+/// User: "muestra una página de confirmación (no aprueba con un GET)".
+/// </summary>
+public class ConfirmarPresupuestoViewModel
+{
+    public string Token { get; set; } = "";
+    public FM.OrigenDatos.Conexion.RespuestaSp Cabecera { get; set; } = new();
+    public FM.OrigenDatos.Modelos.Tickets.PresupuestoTokenModelo? Datos { get; set; }
+    public string? Comentario { get; set; }
+}

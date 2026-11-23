@@ -198,39 +198,63 @@
         }
 
         @*
-          Callers: Tickets/Detalle. API: tabla materiales + fcCodigoSap. Schema: ticketmaterial (mig 91).
-          Confirm: claude2 toca otras secciones; solo materiales/proveedor aquí.
-          User instruction: "Puedes editar Views/Tickets/Detalle.cshtml SOLO en las secciones de materiales y de proveedor"
+          Callers: TicketsController.Detalle. API: ticketmaterial + ticket.fdEnvioCompras/fdOrdenCompra (mig 141).
+          User: "Botón Enviar a compras" / "se mide el tiempo de compras (envío -> orden subida) y se muestra en el ticket".
         *@
-        <div class="border rounded p-3 mb-3">
-            <div class="d-flex justify-content-between align-items-center mb-2">
+        <div class="border rounded p-3 mb-3" id="seccionMateriales">
+            <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                 <h2 class="h6 mb-0">Materiales</h2>
-                <span class="small text-muted">Solo informativo (costo del ticket)</span>
+                <span class="small text-muted">Costo del ticket · lista a Compras</span>
             </div>
             <div class="table-responsive">
                 <table class="table table-sm fara-tabla-movil">
-                    <thead><tr><th>SAP</th><th>Descripción</th><th>Cant.</th><th>Costo</th><th>Total</th></tr></thead>
+                    <thead><tr><th>SAP</th><th>Descripción</th><th>Cant.</th><th>Unidad</th><th>Bodega</th><th>Costo</th><th>Total</th></tr></thead>
                     <tbody>
                     @foreach (var m in Model.Materiales)
                     {
                         <tr>
                             <td data-label="SAP">@(m.FcCodigoSap ?? "—")</td>
                             <td data-label="Descripción">@m.FcDescripcion</td>
-                            <td data-label="Cant.">@m.FnCantidad @m.FcUnidad</td>
+                            <td data-label="Cant.">@m.FnCantidad</td>
+                            <td data-label="Unidad">@(m.FcUnidad ?? "—")</td>
+                            <td data-label="Bodega">@(m.FcBodega ?? "—")</td>
                             <td data-label="Costo">@Lps(m.FnCostoUnitario)</td>
                             <td data-label="Total">@Lps(m.FnTotal)</td>
                         </tr>
                     }
-                    @if (!Model.Materiales.Any()) { <tr><td colspan="5" class="text-muted">Sin materiales</td></tr> }
+                    @if (!Model.Materiales.Any()) { <tr><td colspan="7" class="text-muted">Sin materiales</td></tr> }
                     </tbody>
                 </table>
             </div>
+            @if (t.FdEnvioCompras.HasValue || t.FdOrdenCompra.HasValue)
+            {
+                <div class="small mt-2">
+                    @if (t.FdEnvioCompras.HasValue)
+                    {
+                        <span class="me-3">Enviado a compras: <strong>@t.FdEnvioCompras.Value.ToString("dd/MM/yyyy HH:mm")</strong></span>
+                    }
+                    @if (t.FdOrdenCompra.HasValue)
+                    {
+                        <span class="me-3">Orden subida: <strong>@t.FdOrdenCompra.Value.ToString("dd/MM/yyyy HH:mm")</strong></span>
+                    }
+                    @if (t.FiMinutosCompras.HasValue)
+                    {
+                        var mins = t.FiMinutosCompras.Value;
+                        var tiempo = mins < 60 ? $"{mins} min" : mins < 1440 ? $"{mins / 60} h {mins % 60} min" : $"{mins / 1440} d {(mins % 1440) / 60} h";
+                        <span class="fara-badge" style="--fara-badge-color:#0d6efd">Tiempo de compras: @tiempo</span>
+                    }
+                    else if (t.FdEnvioCompras.HasValue && !t.FdOrdenCompra.HasValue)
+                    {
+                        <span class="text-muted">Pendiente de orden de compra</span>
+                    }
+                </div>
+            }
         </div>
 
         <div class="border rounded p-3 mb-3">
             <h2 class="h6">Adjuntos</h2>
             @{
-                var etapas = new[] { ("SOLICITUD", "Solicitud"), ("ANTES", "Antes"), ("DESPUES", "Después"), ("COTIZACION", "Cotización del proveedor") };
+                var etapas = new[] { ("SOLICITUD", "Solicitud"), ("ANTES", "Antes"), ("DESPUES", "Después"), ("COTIZACION", "Cotización del proveedor"), ("COMPRA", "Orden de compra") };
             }
             @foreach (var (cod, titulo) in etapas)
             {
@@ -251,21 +275,36 @@
                 }
             }
             @if (!Model.Adjuntos.Any()) { <p class="text-muted small mb-0">Sin adjuntos</p> }
-            @if (a.PuedeAdjuntos)
+            @if (a.PuedeAdjuntos || a.PuedeSubirOrdenCompra)
             {
                 <hr />
                 <form id="formAdjunto" class="m-0">
                     <div class="mb-2">
                         <span class="form-label d-block mb-1">Etapa</span>
                         <div class="btn-group flex-wrap" role="group" aria-label="Etapa del adjunto">
-                            <input type="radio" class="btn-check" name="etapa" id="etapaSolicitud" value="SOLICITUD" checked />
-                            <label class="btn btn-outline-primary" for="etapaSolicitud" style="min-height:40px">Solicitud</label>
-                            @if (puedeEvidencia)
+                            @if (a.PuedeAdjuntos)
                             {
-                                <input type="radio" class="btn-check" name="etapa" id="etapaAntes" value="ANTES" />
-                                <label class="btn btn-outline-primary" for="etapaAntes" style="min-height:40px">Antes</label>
-                                <input type="radio" class="btn-check" name="etapa" id="etapaDespues" value="DESPUES" />
-                                <label class="btn btn-outline-primary" for="etapaDespues" style="min-height:40px">Después</label>
+                                <input type="radio" class="btn-check" name="etapa" id="etapaSolicitud" value="SOLICITUD" checked />
+                                <label class="btn btn-outline-primary" for="etapaSolicitud" style="min-height:40px">Solicitud</label>
+                                @if (puedeEvidencia)
+                                {
+                                    <input type="radio" class="btn-check" name="etapa" id="etapaAntes" value="ANTES" />
+                                    <label class="btn btn-outline-primary" for="etapaAntes" style="min-height:40px">Antes</label>
+                                    <input type="radio" class="btn-check" name="etapa" id="etapaDespues" value="DESPUES" />
+                                    <label class="btn btn-outline-primary" for="etapaDespues" style="min-height:40px">Después</label>
+                                }
+                            }
+                            @if (a.PuedeSubirOrdenCompra)
+                            {
+                                if (a.PuedeAdjuntos)
+                                {
+                                    <input type="radio" class="btn-check" name="etapa" id="etapaCompra" value="COMPRA" />
+                                }
+                                else
+                                {
+                                    <input type="radio" class="btn-check" name="etapa" id="etapaCompra" value="COMPRA" checked />
+                                }
+                                <label class="btn btn-outline-primary" for="etapaCompra" style="min-height:40px" title="Orden de venta/compra de Compras">Orden de compra</label>
                             }
                         </div>
                     </div>
@@ -369,6 +408,13 @@
                 @if (a.PuedeSalirEspera) { <button type="button" class="btn btn-outline-primary js-estado" data-estado="EN_PROCESO" style="min-height:40px">Salir de espera</button> }
                 @if (a.PuedeEjecucion) { <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEjecucion" style="min-height:40px">@(tieneEjecucion ? "Editar ejecución" : "Registrar ejecución")</button> }
                 @if (a.PuedeMateriales) { <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalMaterial" style="min-height:40px">Agregar material</button> }
+                @if (a.PuedeEnviarCompras && Model.Materiales.Any())
+                {
+                    <button type="button" class="btn btn-outline-success" id="btnEnviarCompras" style="min-height:40px"
+                            title="@(t.FdEnvioCompras.HasValue ? "Ya se envió; se puede reenviar el Excel" : "Genera Excel y lo envía al correo de Compras")">
+                        Enviar a compras
+                    </button>
+                }
                 @if (a.PuedeResolver)
                 {
                     <button type="button" class="btn btn-success js-estado" data-estado="RESUELTO" style="min-height:40px">Marcar resuelto</button>
@@ -382,12 +428,14 @@
                     }
                 }
                 @if (a.PuedeCerrar) { <button type="button" class="btn btn-dark js-estado" data-estado="CERRADO" style="min-height:40px">Cerrar</button> }
-                @if (!(a.PuedeEvaluar || a.PuedeAprobar || a.PuedeRechazar || a.PuedeCambiarPrioridad || a.PuedeAsignar || a.PuedeIniciar || a.PuedePonerEspera || a.PuedeSalirEspera || a.PuedeEjecucion || a.PuedeMateriales || a.PuedeResolver || a.PuedeCerrar || a.PuedePresupuesto || a.PuedeDecidirPresupuesto))
+                @if (!(a.PuedeEvaluar || a.PuedeAprobar || a.PuedeRechazar || a.PuedeCambiarPrioridad || a.PuedeAsignar || a.PuedeIniciar || a.PuedePonerEspera || a.PuedeSalirEspera || a.PuedeEjecucion || a.PuedeMateriales || a.PuedeResolver || a.PuedeCerrar || a.PuedePresupuesto || a.PuedeDecidirPresupuesto || a.PuedeEnviarCompras))
                 {
                     <p class="small text-muted mb-0">No tiene acciones pendientes en el estado "@t.FcEstadoNombre".</p>
                 }
             </div>
         </div>
+
+        <partial name="_LineaTiempo" model="@FM.Programacion.Servicios.TiempoServicio.ConstruirLineaTiempo(t, Model.Historial)" />
 
         <div class="border rounded p-3 mb-3">
             <h2 class="h6">Línea de tiempo</h2>
@@ -1047,6 +1095,11 @@
         $b.prop('disabled', true);
         ajaxPost('/Tickets/DecidirPresupuesto', { id:id, presupuestoId:@(a.PresupuestoPendienteId ?? 0), accion:accion, comentario:com })
             .then(reloadOk).always(function(){ $b.each(function(i){ this.disabled = deshab[i]; }); });
+    });
+    // Mig 141: Excel de materiales al correo de Compras. User: "Botón Enviar a compras".
+    $('#btnEnviarCompras').on('click', function(){
+        var $b = $(this).prop('disabled', true);
+        ajaxPost('/Tickets/EnviarACompras', { id:id }).then(reloadOk).always(function(){ $b.prop('disabled', false); });
     });
     $('#formComentario').on('submit', function(e){
         e.preventDefault();

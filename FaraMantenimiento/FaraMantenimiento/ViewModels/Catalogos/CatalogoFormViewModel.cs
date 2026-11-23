@@ -46,6 +46,9 @@ public class CatalogoFormViewModel
     public int? FiRolId { get; set; }
     public string? FcMontoLimite { get; set; }
     public bool FbUltimo { get; set; }
+    // Presupuesto anual (mig 144): año + sucursal + categoría + monto aprobado LPS.
+    public int FiAnio { get; set; }
+    public decimal FnMontoAprobado { get; set; }
     public int FiOrden { get; set; }
     public int FiHorasRespuesta { get; set; } = 4;
     public int FiHorasSolucion { get; set; } = 24;

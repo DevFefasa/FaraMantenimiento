@@ -14,6 +14,9 @@ public static class Pantallas
     public const string Preventivos = "PREVENTIVOS";
     public const string Montacargas = "MONTACARGAS";
     public const string MontacargasGestion = "MONTACARGAS_GESTION";
+    // Mig 149 / punto 19: catálogo presupuesto anual (menú lo agrega el usuario en _Sidebar)
+    public const string PresupuestoAnual = "PRESUPUESTO_ANUAL";
+    public const string DashboardTiempos = "DASHBOARD_TIEMPOS";
 
     public const string ClaimType = "permiso";
 
@@ -21,10 +24,12 @@ public static class Pantallas
     public static readonly IReadOnlyList<string> CodigosProtegidos = new[]
     {
         Dashboard, TicketCrear, TicketMios, TicketBandeja, TicketAprobacion, TicketTodos,
-        Catalogos, Reportes, Seguridad, Preventivos, Montacargas, MontacargasGestion
+        Catalogos, Reportes, Seguridad, Preventivos, Montacargas, MontacargasGestion,
+        PresupuestoAnual, DashboardTiempos
     };
 
     public static bool EsProtegida(string? fcCodigo) =>
         !string.IsNullOrWhiteSpace(fcCodigo) &&
         CodigosProtegidos.Contains(fcCodigo.Trim(), StringComparer.OrdinalIgnoreCase);
+
 }

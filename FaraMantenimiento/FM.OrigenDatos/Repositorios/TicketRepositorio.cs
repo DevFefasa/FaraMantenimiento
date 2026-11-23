@@ -207,10 +207,43 @@ public class TicketRepositorio
             p_fiUsuarioId = fiUsuarioId
         }, ct);
 
-    /// <summary>Usuarios con correo que aprueban presupuestos en el nivel (mig 118).</summary>
+    /// <summary>Usuarios con correo que aprueban presupuestos en el nivel (mig 118/140: +fiUsuarioId).</summary>
+    /// Callers: TicketServicio.AvisarAprobadoresPresupuestoAsync. API: sp_ticket_presupuesto_aprobadores_listar.
     public Task<RespuestaSp<FM.OrigenDatos.Modelos.Correo.CorreoDestinatarioModelo>> PresupuestoAprobadoresListarAsync(int fiNivel, CancellationToken ct = default) =>
         _sp.EjecutarAsync<FM.OrigenDatos.Modelos.Correo.CorreoDestinatarioModelo>("sp_ticket_presupuesto_aprobadores_listar",
             new { p_fiNivel = fiNivel }, ct);
+
+    // Tokens de aprobación desde correo (mig 140). Callers: TicketServicio.
+    // User: "enlace con token aleatorio seguro... de un solo uso, que vence... ligado al aprobador y al nivel".
+    public Task<RespuestaSp> PresupuestoTokenCrearAsync(int fiPresupuestoId, int fiTicketId, int fiNivel, int fiUsuarioId,
+        string fcTokenAprobar, string fcTokenRechazar, int fiCreadoPor, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_presupuesto_token_crear", new
+        {
+            p_fiPresupuestoId = fiPresupuestoId,
+            p_fiTicketId = fiTicketId,
+            p_fiNivel = fiNivel,
+            p_fiUsuarioId = fiUsuarioId,
+            p_fcTokenAprobar = fcTokenAprobar,
+            p_fcTokenRechazar = fcTokenRechazar,
+            p_fiCreadoPor = fiCreadoPor
+        }, ct);
+
+    public Task<RespuestaSp<PresupuestoTokenModelo>> PresupuestoTokenObtenerAsync(string fcToken, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<PresupuestoTokenModelo>("sp_presupuesto_token_obtener", new { p_fcToken = fcToken }, ct);
+
+    public Task<RespuestaSp> PresupuestoTokenConsumirAsync(string fcToken, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_presupuesto_token_consumir", new { p_fcToken = fcToken, p_fiUsuarioId = fiUsuarioId }, ct);
+
+    public Task<RespuestaSp> PresupuestoTokenInvalidarAsync(int fiPresupuestoId, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_presupuesto_token_invalidar", new { p_fiPresupuestoId = fiPresupuestoId, p_fiUsuarioId = fiUsuarioId }, ct);
+
+    // Materiales → Compras (mig 141). Callers: TicketServicio.EnviarMaterialesAComprasAsync / SubirAdjuntoAsync(COMPRA).
+    // User: "Botón en el ticket Enviar a compras" / "Compras sube la orden de venta... queda registrada la fecha".
+    public Task<RespuestaSp> ComprasMarcarEnvioAsync(int fiTicketId, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_ticket_compras_marcar_envio", new { p_fiTicketId = fiTicketId, p_fiUsuarioId = fiUsuarioId }, ct);
+
+    public Task<RespuestaSp> ComprasMarcarOrdenAsync(int fiTicketId, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_ticket_compras_marcar_orden", new { p_fiTicketId = fiTicketId, p_fiUsuarioId = fiUsuarioId }, ct);
 
     public Task<RespuestaSp> SlaCierreAutomaticoAsync(DateTime ahora, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_ticket_cierre_automatico", new { p_fdAhora = ahora }, ct);

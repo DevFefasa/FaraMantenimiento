@@ -1,64 +1,117 @@
 @*
-  Callers: ReportesController.HojaVida. Combos: CatalogoCombosModelo.Activos.
-  Schema: ActivoHojaVidaModelo + Tickets + Totales (sp_reporte_activo_hojavida).
-  Instrucción: «Pantalla /Reportes/HojaVida/{id} … buscador de activo (select con busqueda) + boton exportar PDF».
+  Callers: ReportesController.HojaVida. Combos: CatalogoCombosModelo.Activos / Ubicaciones.
+  Schema: ActivoHojaVidaModelo | UbicacionHojaVidaModelo + Tickets + Totales.
+  User: "selector Activo/Ubicación; mostrar reincidencias, costos presupuestos+materiales; columna Reincidente"
 *@
 @using FM.OrigenDatos.Modelos.Catalogo
 @using FM.OrigenDatos.Modelos.Reportes
 @using FM.Programacion.Servicios
 @{
-    ViewData["Title"] = "Hoja de vida del activo";
+    ViewData["Title"] = "Hoja de vida";
     ViewData["SinTarjeta"] = true;
+    var vista = (ViewBag.Vista as string) ?? "activo";
+    var esUbicacion = vista == "ubicacion";
     var activos = ViewBag.Activos as List<CatalogoItemModelo> ?? new();
+    var ubicaciones = ViewBag.Ubicaciones as List<CatalogoItemModelo> ?? new();
     var activoId = ViewBag.ActivoId as int?;
+    var ubicacionId = ViewBag.UbicacionId as int?;
     var activo = ViewBag.Activo as ActivoHojaVidaModelo;
+    var ubicacion = ViewBag.Ubicacion as UbicacionHojaVidaModelo;
     var tickets = ViewBag.Tickets as List<ActivoHojaVidaTicketModelo> ?? new();
     var totales = ViewBag.Totales as ActivoHojaVidaTotalesModelo;
+    var hayDatos = esUbicacion ? ubicacion != null : activo != null;
 }
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
-        <h1 class="h3 mb-0">Hoja de vida del activo</h1>
-        <p class="text-muted mb-0">Historial, costos y MTBF por equipo</p>
+        <h1 class="h3 mb-0">@(esUbicacion ? "Hoja de vida de la ubicación" : "Hoja de vida del activo")</h1>
+        <p class="text-muted mb-0">Historial, reincidencias y costos (presupuestos + materiales)</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-outline-secondary" asp-action="Index" asp-route-Pestana="mtbf">Volver a reportes</a>
-        @if (activoId is > 0 && activo != null)
+        @if (hayDatos)
         {
-            <a class="btn btn-outline-danger" asp-action="ExportarHojaVidaPdf" asp-route-id="@activoId">
-                <i class="ti ti-file-type-pdf"></i> Exportar PDF
-            </a>
+            if (esUbicacion && ubicacionId is > 0)
+            {
+                <a class="btn btn-outline-danger" asp-action="ExportarHojaVidaPdf" asp-route-vista="ubicacion" asp-route-ubicacionId="@ubicacionId">
+                    <i class="ti ti-file-type-pdf"></i> Exportar PDF
+                </a>
+            }
+            else if (!esUbicacion && activoId is > 0)
+            {
+                <a class="btn btn-outline-danger" asp-action="ExportarHojaVidaPdf" asp-route-vista="activo" asp-route-id="@activoId">
+                    <i class="ti ti-file-type-pdf"></i> Exportar PDF
+                </a>
+            }
         }
     </div>
 </div>
 
 <form method="get" asp-action="HojaVida" class="card mb-3">
     <div class="card-body row g-3 align-items-end">
-        <div class="col-md-8">
-            <label class="form-label" for="activoSelect">Activo</label>
-            <select id="activoSelect" name="id" class="form-select" data-placeholder="Buscar activo...">
-                <option value="">Seleccione un activo</option>
-                @foreach (var a in activos)
+        <div class="col-md-3">
+            <label class="form-label" for="vistaSelect">Vista</label>
+            <select id="vistaSelect" name="vista" class="form-select" onchange="this.form.submit()">
+                @if (esUbicacion)
                 {
-                    if (activoId == a.FiId)
-                    {
-                        <option value="@a.FiId" selected="selected">@(string.IsNullOrEmpty(a.FcCodigo) ? a.FcNombre : a.FcCodigo + " — " + a.FcNombre)</option>
-                    }
-                    else
-                    {
-                        <option value="@a.FiId">@(string.IsNullOrEmpty(a.FcCodigo) ? a.FcNombre : a.FcCodigo + " — " + a.FcNombre)</option>
-                    }
+                    <option value="activo">Activo</option>
+                    <option value="ubicacion" selected="selected">Ubicación</option>
+                }
+                else
+                {
+                    <option value="activo" selected="selected">Activo</option>
+                    <option value="ubicacion">Ubicación</option>
                 }
             </select>
         </div>
-        <div class="col-md-4">
+        @if (esUbicacion)
+        {
+            <div class="col-md-6">
+                <label class="form-label" for="ubicacionSelect">Ubicación</label>
+                <select id="ubicacionSelect" name="ubicacionId" class="form-select" data-placeholder="Buscar ubicación...">
+                    <option value="">Seleccione una ubicación</option>
+                    @foreach (var u in ubicaciones)
+                    {
+                        if (ubicacionId == u.FiId)
+                        {
+                            <option value="@u.FiId" selected="selected">@(string.IsNullOrEmpty(u.FcCodigo) ? u.FcNombre : u.FcCodigo + " — " + u.FcNombre)</option>
+                        }
+                        else
+                        {
+                            <option value="@u.FiId">@(string.IsNullOrEmpty(u.FcCodigo) ? u.FcNombre : u.FcCodigo + " — " + u.FcNombre)</option>
+                        }
+                    }
+                </select>
+            </div>
+        }
+        else
+        {
+            <div class="col-md-6">
+                <label class="form-label" for="activoSelect">Activo</label>
+                <select id="activoSelect" name="id" class="form-select" data-placeholder="Buscar activo...">
+                    <option value="">Seleccione un activo</option>
+                    @foreach (var a in activos)
+                    {
+                        if (activoId == a.FiId)
+                        {
+                            <option value="@a.FiId" selected="selected">@(string.IsNullOrEmpty(a.FcCodigo) ? a.FcNombre : a.FcCodigo + " — " + a.FcNombre)</option>
+                        }
+                        else
+                        {
+                            <option value="@a.FiId">@(string.IsNullOrEmpty(a.FcCodigo) ? a.FcNombre : a.FcCodigo + " — " + a.FcNombre)</option>
+                        }
+                    }
+                </select>
+            </div>
+        }
+        <div class="col-md-3">
             <button type="submit" class="btn btn-primary w-100">Consultar</button>
         </div>
     </div>
 </form>
 
-@if (activo == null)
+@if (!hayDatos)
 {
-    <div class="alert alert-light border">Seleccione un activo para ver su hoja de vida.</div>
+    <div class="alert alert-light border">Seleccione @(esUbicacion ? "una ubicación" : "un activo") para ver su hoja de vida.</div>
 }
 else
 {
@@ -66,25 +119,45 @@ else
         <div class="col-lg-6">
             <div class="card h-100">
                 <div class="card-body">
-                    <h2 class="h6 text-primary">Datos del activo</h2>
-                    <dl class="row mb-0 small">
-                        <dt class="col-sm-4">Código</dt><dd class="col-sm-8">@activo.FcCodigo</dd>
-                        <dt class="col-sm-4">Nombre</dt><dd class="col-sm-8">@activo.FcNombre</dd>
-                        <dt class="col-sm-4">Sucursal</dt><dd class="col-sm-8">@activo.FcSucursalNombre</dd>
-                        <dt class="col-sm-4">Ubicación</dt><dd class="col-sm-8">@(activo.FcUbicacionNombre ?? "-")</dd>
-                        <dt class="col-sm-4">Categoría</dt><dd class="col-sm-8">@(activo.FcCategoriaNombre ?? "-")</dd>
-                        <dt class="col-sm-4">Marca</dt><dd class="col-sm-8">@(activo.FcMarca ?? "-")</dd>
-                        <dt class="col-sm-4">Modelo</dt><dd class="col-sm-8">@(activo.FcModelo ?? "-")</dd>
-                        <dt class="col-sm-4">Serie</dt><dd class="col-sm-8">@(activo.FcSerie ?? "-")</dd>
-                        <dt class="col-sm-4">Instalación</dt><dd class="col-sm-8">@ExportacionServicio.FormatoFecha(activo.FdFechaInstalacion)</dd>
-                    </dl>
+                    @if (esUbicacion && ubicacion != null)
+                    {
+                        <h2 class="h6 text-primary">Datos de la ubicación</h2>
+                        <dl class="row mb-0 small">
+                            <dt class="col-sm-4">Código</dt><dd class="col-sm-8">@ubicacion.FcCodigo</dd>
+                            <dt class="col-sm-4">Nombre</dt><dd class="col-sm-8">@ubicacion.FcNombre</dd>
+                            <dt class="col-sm-4">Sucursal</dt><dd class="col-sm-8">@ubicacion.FcSucursalNombre</dd>
+                            <dt class="col-sm-4">Edificio</dt><dd class="col-sm-8">@(ubicacion.FcEdificioNombre ?? "-")</dd>
+                            <dt class="col-sm-4">Activos</dt><dd class="col-sm-8">@ubicacion.FiActivos</dd>
+                        </dl>
+                    }
+                    else if (activo != null)
+                    {
+                        <h2 class="h6 text-primary">Datos del activo</h2>
+                        <dl class="row mb-0 small">
+                            <dt class="col-sm-4">Código</dt><dd class="col-sm-8">@activo.FcCodigo</dd>
+                            <dt class="col-sm-4">Nombre</dt><dd class="col-sm-8">@activo.FcNombre</dd>
+                            <dt class="col-sm-4">Sucursal</dt><dd class="col-sm-8">@activo.FcSucursalNombre</dd>
+                            <dt class="col-sm-4">Ubicación</dt><dd class="col-sm-8">@(activo.FcUbicacionNombre ?? "-")</dd>
+                            <dt class="col-sm-4">Categoría</dt><dd class="col-sm-8">@(activo.FcCategoriaNombre ?? "-")</dd>
+                            <dt class="col-sm-4">Marca</dt><dd class="col-sm-8">@(activo.FcMarca ?? "-")</dd>
+                            <dt class="col-sm-4">Modelo</dt><dd class="col-sm-8">@(activo.FcModelo ?? "-")</dd>
+                            <dt class="col-sm-4">Serie</dt><dd class="col-sm-8">@(activo.FcSerie ?? "-")</dd>
+                            <dt class="col-sm-4">Instalación</dt><dd class="col-sm-8">@ExportacionServicio.FormatoFecha(activo.FdFechaInstalacion)</dd>
+                        </dl>
+                    }
                 </div>
             </div>
         </div>
         <div class="col-lg-6">
             <div class="card h-100">
                 <div class="card-body">
-                    <h2 class="h6 text-primary">Totales</h2>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h2 class="h6 text-primary mb-0">Totales</h2>
+                        @if (totales is { FiReincidencias: > 0 })
+                        {
+                            <span class="fara-badge" style="--fara-badge-color:#C41E1E">Reincidente · @totales.FiReincidencias</span>
+                        }
+                    </div>
                     @if (totales == null)
                     {
                         <p class="mb-0 text-muted">Sin datos.</p>
@@ -96,10 +169,9 @@ else
                             <div class="col-6">Correctivos: <strong>@totales.FiCorrectivos</strong></div>
                             <div class="col-6">Preventivos: <strong>@totales.FiPreventivos</strong></div>
                             <div class="col-6">Reincidencias: <strong>@totales.FiReincidencias</strong></div>
-                            <div class="col-6">Mano de obra: <strong>@ExportacionServicio.FormatoMoneda(totales.FnCostoManoObra)</strong></div>
+                            <div class="col-6">Presupuestos: <strong>@ExportacionServicio.FormatoMoneda(totales.FnCostoPresupuestos)</strong></div>
                             <div class="col-6">Materiales: <strong>@ExportacionServicio.FormatoMoneda(totales.FnCostoMateriales)</strong></div>
-                            <div class="col-6">Proveedor: <strong>@ExportacionServicio.FormatoMoneda(totales.FnCostoProveedor)</strong></div>
-                            <div class="col-6">Costo total: <strong>@ExportacionServicio.FormatoMoneda(totales.FnCostoTotal)</strong></div>
+                            <div class="col-6">Costo total (pres.+mat.): <strong>@ExportacionServicio.FormatoMoneda(totales.FnCostoTotal)</strong></div>
                             <div class="col-6">MTBF: <strong>@(totales.FnMtbfDias?.ToString("0.##") ?? "-") días</strong></div>
                             <div class="col-6">Última intervención: <strong>@ExportacionServicio.FormatoFecha(totales.FdUltimaIntervencion)</strong></div>
                         </div>
@@ -116,8 +188,11 @@ else
                 <table class="table table-sm fara-tabla-movil" data-fara-tabla>
                     <thead class="custom-header">
                         <tr>
-                            <th>Número</th><th>Fecha</th><th>Tipo</th><th>Categoría</th>
-                            <th>Estado</th><th>Diagnóstico</th><th>Causa raíz</th><th>Costo</th>
+                            <th>Número</th><th>Fecha</th>
+                            @if (esUbicacion) { <th>Activo</th> }
+                            <th>Tipo</th><th>Categoría</th><th>Estado</th><th>Reincidente</th>
+                            <th>Diagnóstico</th><th>Causa raíz</th>
+                            <th>Presupuestos</th><th>Materiales</th><th>Costo</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -126,17 +201,33 @@ else
                         <tr>
                             <td data-label="Número">@t.FcNumero</td>
                             <td data-label="Fecha">@ExportacionServicio.FormatoFecha(t.FdFechaIngreso)</td>
+                            @if (esUbicacion)
+                            {
+                                <td data-label="Activo">@(string.IsNullOrEmpty(t.FcActivoCodigo) ? (t.FcActivoNombre ?? "-") : t.FcActivoCodigo + " — " + t.FcActivoNombre)</td>
+                            }
                             <td data-label="Tipo">@t.FcTipoNombre</td>
                             <td data-label="Categoría">@t.FcCategoriaNombre</td>
                             <td data-label="Estado">@t.FcEstadoNombre</td>
+                            <td data-label="Reincidente">
+                                @if (t.FbReincidente)
+                                {
+                                    <span class="fara-badge" style="--fara-badge-color:#C41E1E">Sí</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">No</span>
+                                }
+                            </td>
                             <td data-label="Diagnóstico">@(t.FcDiagnostico ?? "-")</td>
                             <td data-label="Causa raíz">@(t.FcCausaRaiz ?? "-")</td>
+                            <td data-label="Presupuestos">@ExportacionServicio.FormatoMoneda(t.FnCostoPresupuestos)</td>
+                            <td data-label="Materiales">@ExportacionServicio.FormatoMoneda(t.FnCostoMateriales)</td>
                             <td data-label="Costo">@ExportacionServicio.FormatoMoneda(t.FnCostoTotal)</td>
                         </tr>
                     }
                     @if (tickets.Count == 0)
                     {
-                        <tr><td colspan="8" class="text-muted">Sin tickets para este activo.</td></tr>
+                        <tr><td colspan="@(esUbicacion ? 12 : 11)" class="text-muted">Sin tickets para @(esUbicacion ? "esta ubicación" : "este activo").</td></tr>
                     }
                     </tbody>
                 </table>

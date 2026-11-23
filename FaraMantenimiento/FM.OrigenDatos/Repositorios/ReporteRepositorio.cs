@@ -72,6 +72,20 @@ public class ReporteRepositorio
         _sp.EjecutarTresAsync<ActivoHojaVidaModelo, ActivoHojaVidaTicketModelo, ActivoHojaVidaTotalesModelo>(
             "sp_reporte_activo_hojavida", new { p_fiActivoId = fiActivoId }, ct);
 
+    // Callers: ReporteServicio.HojaVidaUbicacionAsync; ReportesController.HojaVida vista=ubicacion; ExportacionServicio.PdfHojaVidaUbicacion
+    // API: sp_reporte_ubicacion_hojavida(p_fiUbicacionId). Schema: UbicacionHojaVidaModelo + ActivoHojaVidaTicketModelo + Totales (mig 148)
+    // User: "HojaVidaUbicacionAsync → sp_reporte_ubicacion_hojavida"
+    public Task<(RespuestaSp Cabecera, List<UbicacionHojaVidaModelo> Ubicacion, List<ActivoHojaVidaTicketModelo> Tickets, List<ActivoHojaVidaTotalesModelo> Totales)> HojaVidaUbicacionAsync(int fiUbicacionId, CancellationToken ct = default) =>
+        _sp.EjecutarTresAsync<UbicacionHojaVidaModelo, ActivoHojaVidaTicketModelo, ActivoHojaVidaTotalesModelo>(
+            "sp_reporte_ubicacion_hojavida", new { p_fiUbicacionId = fiUbicacionId }, ct);
+
+    // Callers: ReporteServicio.PresupuestoConsumoAsync; ReportesController Index pestana=presupuesto; ArmarTablaAsync
+    // API: sp_reporte_presupuesto_consumo(p_fiAnio, p_fiSucursalId, p_fiCategoriaId). Schema: PresupuestoConsumoModelo (mig 145)
+    // User: "PresupuestoConsumoAsync(anio, sucursalId?, categoriaId?) → sp_reporte_presupuesto_consumo"
+    public Task<RespuestaSp<PresupuestoConsumoModelo>> PresupuestoConsumoAsync(int anio, int? sucursalId = null, int? categoriaId = null, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<PresupuestoConsumoModelo>("sp_reporte_presupuesto_consumo",
+            new { p_fiAnio = anio, p_fiSucursalId = sucursalId, p_fiCategoriaId = categoriaId }, ct);
+
     // Callers: ReporteMensualServicio. Schema: sp_reporte_mensual_* p_fdDesde/p_fdHasta. User: "reporte SLA del mes anterior"
     public Task<(RespuestaSp Cabecera, List<ReporteSlaModelo> SlaPrioridad, List<ReporteSlaCategoriaModelo> SlaCategoria, List<ReporteTiempoCerradoModelo> TiemposCerrados)> MensualIndicadoresAsync(
         DateTime desde, DateTime hasta, CancellationToken ct = default) =>
@@ -85,5 +99,21 @@ public class ReporteRepositorio
 
     public Task<RespuestaSp> MensualMarcarEnviadoAsync(string periodoYyyyMm, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_reporte_mensual_marcar_enviado", new { p_fcPeriodo = periodoYyyyMm }, ct);
+
+    // Mig 139: Dashboard de tiempos (cerrados, abiertos y duración por etapa).
+    public Task<(RespuestaSp Cabecera, List<DashboardTiempoCerradoModelo> Cerrados, List<DashboardTiempoAbiertoModelo> Abiertos, List<DashboardTiempoEtapaModelo> Etapas)> DashboardTiemposAsync(
+        ReporteFiltroModelo f, int fiUsuarioId, bool fbVerTodos, CancellationToken ct = default) =>
+        _sp.EjecutarTresAsync<DashboardTiempoCerradoModelo, DashboardTiempoAbiertoModelo, DashboardTiempoEtapaModelo>(
+            "sp_reporte_dashboard_tiempos",
+            new
+            {
+                p_fdDesde = f.FdDesde,
+                p_fdHasta = f.FdHasta,
+                p_fiSucursalId = f.FiSucursalId,
+                p_fiCategoriaId = f.FiCategoriaId,
+                p_fiPrioridadId = f.FiPrioridadId,
+                p_fiUsuarioId = fiUsuarioId,
+                p_fbVerTodos = fbVerTodos
+            }, ct);
 }
 

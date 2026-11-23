@@ -17,8 +17,11 @@ public class AdjuntoServicio
     public const string EntidadTicket = "TICKET";
 
     private static readonly HashSet<string> EntidadesPermitidas = new(StringComparer.OrdinalIgnoreCase) { EntidadTicket };
-    public static readonly IReadOnlyCollection<string> Etapas = new[] { "SOLICITUD", "ANTES", "DESPUES", "COTIZACION" };
+    // Callers: TicketServicio.SubirAdjuntoAsync / GuardarPresupuestoAsync. API: sp_adjunto_guardar (mig 142).
+    // Schema: adjunto.fcEtapa. User: "Compras sube la orden de venta (adjunto, etapa nueva o tipo COMPRA)".
+    public static readonly IReadOnlyCollection<string> Etapas = new[] { "SOLICITUD", "ANTES", "DESPUES", "COTIZACION", "COMPRA" };
     public const string EtapaCotizacion = "COTIZACION";
+    public const string EtapaCompra = "COMPRA";
 
     // Extensión → MIME que se guarda y se devuelve (no se confía en el ContentType del cliente).
     private static readonly Dictionary<string, string> MimePorExtension = new(StringComparer.OrdinalIgnoreCase)

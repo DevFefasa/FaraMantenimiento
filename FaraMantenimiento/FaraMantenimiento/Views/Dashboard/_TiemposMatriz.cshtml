@@ -1,0 +1,101 @@
+@using FM.Programacion.Servicios
+@model TiempoMatriz
+@*
+  Matriz de tiempos. ViewData["Modo"]: "rango" (promedio, mín–máx), "abiertos" (cantidad, espera) o "conteo".
+  ViewData["TituloFila"]: encabezado de la primera columna.
+*@
+@{
+    var modo = ViewData["Modo"] as string ?? "rango";
+    var tituloFila = ViewData["TituloFila"] as string ?? "Categoría";
+}
+@functions {
+    private static string Dur(decimal? h) => TiempoServicio.Duracion(h);
+}
+@{
+    void Valor(TiempoEstadistica e)
+    {
+        if (e.FiTickets == 0)
+        {
+            <span class="text-muted">—</span>
+            return;
+        }
+        if (modo == "conteo")
+        {
+            <span class="fw-semibold">@e.FiTickets</span>
+        }
+        else if (modo == "abiertos")
+        {
+            <div class="fw-semibold">@e.FiTickets @(e.FiTickets == 1 ? "ticket" : "tickets")</div>
+            <div class="small text-muted text-nowrap">Prom. @Dur(e.FnPromedio)</div>
+            <div class="small text-muted text-nowrap">Máx. @Dur(e.FnMaximo)</div>
+        }
+        else
+        {
+            <div class="fw-semibold text-nowrap">@Dur(e.FnPromedio)</div>
+            <div class="small text-muted text-nowrap">@Dur(e.FnMinimo) – @Dur(e.FnMaximo)</div>
+            <div class="small text-muted">@e.FiTickets @(e.FiTickets == 1 ? "ticket" : "tickets")</div>
+        }
+    }
+}
+@if (Model.Filas.Count == 0)
+{
+    <p class="text-muted mb-0">No hay tickets con los filtros seleccionados.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered align-middle mb-0">
+            <thead>
+                <tr>
+                    <th scope="col">@tituloFila</th>
+                    @foreach (var c in Model.Columnas)
+                    {
+                        <th scope="col" class="text-center">
+                            @if (c.FcColor != null)
+                            {
+                                <span class="fara-badge" style="--fara-badge-color:@c.FcColor">@c.FcNombre</span>
+                            }
+                            else
+                            {
+                                @c.FcNombre
+                            }
+                        </th>
+                    }
+                    <th scope="col" class="text-center">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var f in Model.Filas)
+                {
+                    <tr>
+                        <th scope="row" class="fw-semibold">
+                            @if (f.FcColor != null)
+                            {
+                                <span class="fara-badge" style="--fara-badge-color:@f.FcColor">@f.FcNombre</span>
+                            }
+                            else
+                            {
+                                @f.FcNombre
+                            }
+                        </th>
+                        @foreach (var c in Model.Columnas)
+                        {
+                            <td class="text-center">@{ Valor(Model.Celda(f.FiId, c.FiId)); }</td>
+                        }
+                        <td class="text-center bg-light">@{ Valor(Model.TotalFila(f.FiId)); }</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr class="bg-light">
+                    <th scope="row">Total</th>
+                    @foreach (var c in Model.Columnas)
+                    {
+                        <td class="text-center">@{ Valor(Model.TotalColumna(c.FiId)); }</td>
+                    }
+                    <td class="text-center">@{ Valor(Model.Total); }</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+}

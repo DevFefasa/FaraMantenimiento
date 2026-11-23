@@ -40,11 +40,15 @@ public class CorreoTicketModelo
 }
 
 /// <summary>Destinatario por grupo: SOLICITANTE, RESPONSABLE, JEFATURA, MANTENIMIENTO.</summary>
+/// Callers: sp_ticket_presupuesto_aprobadores_listar (mig 140 + fiUsuarioId); CorreoServicio.EncolarPresupuestoAprobadoresAsync.
+/// User: "ligado al aprobador y al nivel" (tokens de presupuesto desde el correo).
 public class CorreoDestinatarioModelo
 {
     public string FcGrupo { get; set; } = "";
     public string FcCorreo { get; set; } = "";
     public string? FcNombre { get; set; }
+    /// <summary>Usuario del aprobador (mig 140: tokens de presupuesto ligados al usuario).</summary>
+    public int? FiUsuarioId { get; set; }
 }
 
 /// <summary>Alerta SLA sin correo encolado (sp_correo_sla_alertas_pendientes).</summary>

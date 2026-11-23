@@ -235,4 +235,14 @@ public class CatalogoRepositorio
         _sp.EjecutarAsync("sp_catalogo_departamento_guardar", new { p_fiId = id ?? 0, p_fcCodigo = codigo, p_fcNombre = nombre, p_fiAreaId = areaId, p_fiUsuarioId = usuarioId }, ct);
     public Task<RespuestaSp> DepartamentoActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_catalogo_departamento_activar", new { p_fiId = id, p_fbActivo = activo ? 1 : 0, p_fiUsuarioId = usuarioId }, ct);
+
+    // Mig 144: presupuesto anual por año + sucursal + categoría (monto aprobado LPS).
+    public Task<RespuestaSp<PresupuestoAnualModelo>> PresupuestoAnualListarAsync(bool soloActivos = false, int? anio = null, int? sucursalId = null, int? categoriaId = null, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<PresupuestoAnualModelo>("sp_catalogo_presupuestoanual_listar", new { p_fbSoloActivos = soloActivos ? 1 : 0, p_fiAnio = anio, p_fiSucursalId = sucursalId, p_fiCategoriaId = categoriaId }, ct);
+    public Task<RespuestaSp<PresupuestoAnualModelo>> PresupuestoAnualObtenerAsync(int id, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<PresupuestoAnualModelo>("sp_catalogo_presupuestoanual_obtener", new { p_fiId = id }, ct);
+    public Task<RespuestaSp> PresupuestoAnualGuardarAsync(int? id, int anio, int sucursalId, int categoriaId, decimal montoAprobado, int usuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_catalogo_presupuestoanual_guardar", new { p_fiId = id ?? 0, p_fiAnio = anio, p_fiSucursalId = sucursalId, p_fiCategoriaId = categoriaId, p_fnMontoAprobado = montoAprobado, p_fiUsuarioId = usuarioId }, ct);
+    public Task<RespuestaSp> PresupuestoAnualActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_catalogo_presupuestoanual_activar", new { p_fiId = id, p_fbActivo = activo ? 1 : 0, p_fiUsuarioId = usuarioId }, ct);
 }
