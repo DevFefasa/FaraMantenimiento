@@ -1,0 +1,55 @@
+@* Mig 133: próximos trabajos programados (Inicio y Dashboard). Solicitante: los suyos y los de su sucursal. *@
+@model FaraMantenimiento.ViewComponents.ProximosProgramadosVista
+@{
+    static string ColorSeguro(string? c) =>
+        !string.IsNullOrWhiteSpace(c) && System.Text.RegularExpressions.Regex.IsMatch(c, "^#[0-9a-fA-F]{3,8}$") ? c : "#6c757d";
+    static string Cuando(DateTime f)
+    {
+        var dias = (f.Date - DateTime.Today).Days;
+        return dias switch
+        {
+            0 => "Hoy " + f.ToString("HH:mm"),
+            1 => "Mañana " + f.ToString("HH:mm"),
+            _ => f.ToString("ddd dd/MM HH:mm", System.Globalization.CultureInfo.GetCultureInfo("es-HN"))
+        };
+    }
+}
+<div class="card h-100">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h5 mb-0"><i class="ti ti-calendar-event me-1"></i>Próximos trabajos programados</h2>
+            <span class="small text-muted">@(Model.VeTodos ? "Todas las sucursales" : "Suyos y de su sucursal") · @Model.Dias días</span>
+        </div>
+        @if (Model.Trabajos.Count == 0)
+        {
+            <p class="text-muted small mb-0">No hay trabajos programados en los próximos @Model.Dias días.</p>
+        }
+        else
+        {
+            <ul class="list-unstyled mb-0">
+                @foreach (var p in Model.Trabajos)
+                {
+                    <li class="border-top py-2">
+                        <a class="d-flex gap-3 text-decoration-none text-reset" href="/Tickets/Detalle/@p.FiId">
+                            <span class="fw-semibold text-primary text-nowrap" style="min-width:7.5rem">@Cuando(p.FdFechaProgramada)</span>
+                            <span class="min-w-0 flex-grow-1">
+                                <span class="d-block">
+                                    <strong>@p.FcNumero</strong>
+                                    <span class="fara-badge ms-1" style="--fara-badge-color:@ColorSeguro(p.FcEstadoColor)">@p.FcEstadoNombre</span>
+                                    @if (p.FbEsMio && Model.VeTodos == false) { <span class="small text-muted ms-1">(suyo)</span> }
+                                </span>
+                                <span class="d-block small text-muted text-truncate">
+                                    @p.FcSucursalNombre@(string.IsNullOrWhiteSpace(p.FcUbicacionNombre) ? "" : " · " + p.FcUbicacionNombre)@(string.IsNullOrWhiteSpace(p.FcResponsableNombre) ? "" : " · " + p.FcResponsableNombre)
+                                </span>
+                                @if (!string.IsNullOrWhiteSpace(p.FcDescripcion))
+                                {
+                                    <span class="d-block small text-truncate">@p.FcDescripcion</span>
+                                }
+                            </span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</div>

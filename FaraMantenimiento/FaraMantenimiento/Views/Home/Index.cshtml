@@ -42,6 +42,13 @@
 }
 </div>
 
+@* Mig 133: próximos trabajos programados (el solicitante ve los suyos y los de su sucursal). *@
+<div class="row g-3 mt-1">
+    <div class="col-12 col-xl-8">
+        @await Component.InvokeAsync("ProximosProgramados")
+    </div>
+</div>
+
 @if (!User.Claims.Any(c => c.Type == "permiso"))
 {
     <div class="alert alert-warning mt-4 mb-0">

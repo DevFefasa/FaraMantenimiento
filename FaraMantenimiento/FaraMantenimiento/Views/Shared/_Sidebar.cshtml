@@ -1,11 +1,11 @@
 @*
   Callers: Views/Shared/_Layout.cshtml (<partial name="_Sidebar" />).
-  No existe _Sidebar (Glob Shared sin él).
-  Claims permiso: DASHBOARD, TICKET_*, PREVENTIVOS, CATALOGOS, REPORTES, SEGURIDAD.
-  Instrucción Etapa 4: sección PLANIFICACION con Plan preventivo y Calendario (permiso PREVENTIVOS).
+  Visibilidad por claim "permiso" (pantallas / rolpermiso), no por nombre de rol en código.
+  Montacargas: Pantallas.Montacargas / Pantallas.MontacargasGestion.
 *@
+@using FM.Programacion.Constantes
 @{
-    bool Tiene(string pantalla) => User.HasClaim("permiso", pantalla);
+    bool Tiene(string pantalla) => User.HasClaim(Pantallas.ClaimType, pantalla);
 }
 <aside class="left-sidebar with-vertical">
     <div class="brand-logo d-flex align-items-center justify-content-between">
@@ -87,7 +87,7 @@
                     </li>
                 }
 
-                @if (Tiene("MONTACARGAS") || Tiene("MONTACARGAS_GESTION"))
+                @if (Tiene(Pantallas.Montacargas) || Tiene(Pantallas.MontacargasGestion))
                 {
                     <li class="nav-small-cap">
                         <i class="ti ti-dots nav-small-cap-icon fs-5"></i>
@@ -101,7 +101,7 @@
                             <span class="hide-menu ps-1">Montacargas</span>
                         </a>
                         <ul aria-expanded="false" class="collapse first-level">
-                            @if (Tiene("MONTACARGAS"))
+                            @if (Tiene(Pantallas.Montacargas))
                             {
                                 <li class="sidebar-item">
                                     <a href="/Montacargas/Nuevo" class="sidebar-link">
@@ -116,7 +116,7 @@
                                     <span class="hide-menu">Registros</span>
                                 </a>
                             </li>
-                            @if (Tiene("MONTACARGAS_GESTION"))
+                            @if (Tiene(Pantallas.MontacargasGestion))
                             {
                                 <li class="sidebar-item">
                                     <a href="/Montacargas/Equipos" class="sidebar-link">

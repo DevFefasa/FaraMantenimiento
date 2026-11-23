@@ -281,7 +281,16 @@
         </div></div>
     }
 
-    @if (tipo == "categorias" || tipo == "motivos" || tipo == "medidas")
+    @if (tipo == "motivosrechazo" || tipo == "contables")
+    {
+        @* Mig 133: descripción + orden. *@
+        <div class="col-12">
+            <label class="form-label" for="fcDescripcion">Descripción <span class="text-muted fw-normal">(opcional)</span></label>
+            <input class="form-control" name="fcDescripcion" id="fcDescripcion" value="@Model.FcDescripcion" maxlength="300" />
+        </div>
+    }
+
+    @if (tipo == "categorias" || tipo == "motivos" || tipo == "medidas" || tipo == "motivosrechazo" || tipo == "contables")
     {
         <div class="col-12 col-md-6">
             <label class="form-label" for="fiOrden">Orden</label>

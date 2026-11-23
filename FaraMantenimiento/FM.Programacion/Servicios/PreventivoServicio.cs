@@ -61,7 +61,8 @@ public class PreventivoServicio
         _repo.CumplimientoAsync(desde, hasta, fiSucursalId, ct);
 
     /// <summary>
-    /// Vista previa del calendario anual: reparte fechas, pasa domingo a lunes y evita traslapes activo/técnico.
+    /// Vista previa del calendario anual: reparte fechas, pasa domingo a lunes y evita traslapes activo/técnico
+    /// durante toda la duración de la visita (días seguidos).
     /// Si es paquete por categoría, una unidad por activo (mismo paquete, seguimiento separado).
     /// </summary>
     public async Task<(RespuestaSp Cabecera, List<PreventivoPreviewUnidadModelo> Unidades)> PreviewAnualAsync(
@@ -77,6 +78,7 @@ public class PreventivoServicio
         if (fiSucursalId <= 0 || fiCategoriaId <= 0)
             return (new RespuestaSp { FiCodigo = 400, FcMensaje = "Sucursal y categoría son obligatorias", FbSucces = false }, new());
 
+        var duracion = Math.Max(1, fiDuracionDias);
         var inicio = fdFechaInicio.Date;
         if (inicio.Year != fiAnio)
             inicio = new DateTime(fiAnio, Math.Clamp(inicio.Month, 1, 12), Math.Min(inicio.Day, DateTime.DaysInMonth(fiAnio, Math.Clamp(inicio.Month, 1, 12))));
@@ -115,14 +117,10 @@ public class PreventivoServicio
         if (!ocup.FbSucces)
             return (ocup, new());
 
+        // El SP (mig 127) ya entrega un día por fila de la visita; se marcan igual al colocar.
         var ocupadas = new HashSet<string>(StringComparer.Ordinal);
         foreach (var o in ocup.Datos)
-        {
-            if (o.FiActivoId is > 0)
-                ocupadas.Add($"A:{o.FiActivoId}:{o.FdFecha:yyyy-MM-dd}");
-            if (o.FiTecnicoId is > 0)
-                ocupadas.Add($"T:{o.FiTecnicoId}:{o.FdFecha:yyyy-MM-dd}");
-        }
+            MarcarOcupacion(ocupadas, o.FdFecha.Date, 1, o.FiActivoId, o.FiTecnicoId);
 
         var diasRestantes = Math.Max(1, (finAnio - inicio).Days);
         var paso = Math.Max(1, diasRestantes / fiVecesAnio);
@@ -136,7 +134,7 @@ public class PreventivoServicio
             {
                 var d = inicio.AddDays(i * paso);
                 if (d > finAnio) break;
-                var (ajustada, avisosFecha) = AjustarFecha(d, finAnio, u.ActivoId, fiTecnicoId, ocupadas);
+                var (ajustada, avisosFecha) = AjustarFecha(d, finAnio, u.ActivoId, fiTecnicoId, duracion, ocupadas);
                 if (ajustada == null)
                 {
                     avisos.Add($"No se pudo ubicar la visita {i + 1} sin traslape antes del 31/12.");
@@ -144,8 +142,7 @@ public class PreventivoServicio
                 }
                 fechas.Add(ajustada.Value);
                 avisos.AddRange(avisosFecha);
-                if (u.ActivoId is > 0) ocupadas.Add($"A:{u.ActivoId}:{ajustada:yyyy-MM-dd}");
-                if (fiTecnicoId is > 0) ocupadas.Add($"T:{fiTecnicoId}:{ajustada:yyyy-MM-dd}");
+                MarcarOcupacion(ocupadas, ajustada.Value, duracion, u.ActivoId, fiTecnicoId);
             }
 
             resultado.Add(new PreventivoPreviewUnidadModelo
@@ -195,12 +192,14 @@ public class PreventivoServicio
         return await _repo.ConfirmarAnualAsync(json, fiUsuarioId, ct);
     }
 
+    /// <summary>Busca el primer día de inicio libre donde caben <paramref name="fiDuracionDias"/> días seguidos sin traslape.</summary>
     private static (DateTime? Fecha, List<string> Avisos) AjustarFecha(
-        DateTime propuesta, DateTime finAnio, int? fiActivoId, int? fiTecnicoId, HashSet<string> ocupadas)
+        DateTime propuesta, DateTime finAnio, int? fiActivoId, int? fiTecnicoId, int fiDuracionDias, HashSet<string> ocupadas)
     {
         var avisos = new List<string>();
+        var dur = Math.Max(1, fiDuracionDias);
         var d = propuesta.Date;
-        for (var intento = 0; intento < 60; intento++)
+        for (var intento = 0; intento < 90; intento++)
         {
             if (d > finAnio) return (null, avisos);
             if (d.DayOfWeek == DayOfWeek.Sunday)
@@ -209,16 +208,45 @@ public class PreventivoServicio
                 d = d.AddDays(1);
                 continue;
             }
-            var choqueActivo = fiActivoId is > 0 && ocupadas.Contains($"A:{fiActivoId}:{d:yyyy-MM-dd}");
-            var choqueTec = fiTecnicoId is > 0 && ocupadas.Contains($"T:{fiTecnicoId}:{d:yyyy-MM-dd}");
-            if (choqueActivo || choqueTec)
+            if (d.AddDays(dur - 1) > finAnio)
             {
-                avisos.Add($"{d:dd/MM}: traslape → día siguiente");
+                avisos.Add($"{d:dd/MM}: la visita de {dur} día(s) no cabe en el año");
+                return (null, avisos);
+            }
+            if (!RangoLibre(d, dur, fiActivoId, fiTecnicoId, ocupadas))
+            {
+                avisos.Add($"{d:dd/MM}: traslape en los {dur} día(s) → día siguiente");
                 d = d.AddDays(1);
                 continue;
             }
             return (d, avisos);
         }
         return (null, avisos);
+    }
+
+    private static bool RangoLibre(DateTime inicio, int duracion, int? fiActivoId, int? fiTecnicoId, HashSet<string> ocupadas)
+    {
+        for (var i = 0; i < duracion; i++)
+        {
+            var dia = inicio.AddDays(i);
+            if (fiActivoId is > 0 && ocupadas.Contains($"A:{fiActivoId}:{dia:yyyy-MM-dd}"))
+                return false;
+            if (fiTecnicoId is > 0 && ocupadas.Contains($"T:{fiTecnicoId}:{dia:yyyy-MM-dd}"))
+                return false;
+        }
+        return true;
+    }
+
+    private static void MarcarOcupacion(HashSet<string> ocupadas, DateTime inicio, int duracion, int? fiActivoId, int? fiTecnicoId)
+    {
+        var dur = Math.Max(1, duracion);
+        for (var i = 0; i < dur; i++)
+        {
+            var dia = inicio.AddDays(i);
+            if (fiActivoId is > 0)
+                ocupadas.Add($"A:{fiActivoId}:{dia:yyyy-MM-dd}");
+            if (fiTecnicoId is > 0)
+                ocupadas.Add($"T:{fiTecnicoId}:{dia:yyyy-MM-dd}");
+        }
     }
 }

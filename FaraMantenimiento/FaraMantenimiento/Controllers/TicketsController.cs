@@ -260,8 +260,13 @@ public class TicketsController : Controller
         if (TicketServicio.PuedeCambiarRecordatorioSla(RolCodigo))
             ViewBag.RecordatorioSla = await _tickets.ObtenerRecordatorioSlaAsync(id, ct);
         var adj =await _tickets.ListarAdjuntosAsync(id, null, UsuarioId, RolCodigo, ct);
+        // Mig 133: motivos de rechazo y categorías contables (solo activos) para los modales de evaluar.
+        var motivosRechazo = acciones.PuedeRechazar ? (await _catalogos.MotivoRechazoListarAsync(true, ct)).Datos : new List<FM.OrigenDatos.Modelos.Catalogos.CatalogoDescripcionModelo>();
+        var categoriasContables = acciones.PuedeCambiarPrioridad ? (await _catalogos.CategoriaContableListarAsync(true, ct)).Datos : new List<FM.OrigenDatos.Modelos.Catalogos.CatalogoDescripcionModelo>();
         return View(new TicketDetalleViewModel
         {
+            MotivosRechazo = motivosRechazo,
+            CategoriasContables = categoriasContables,
             Ticket = det.Ticket,
             Historial = det.Historial,
             Materiales = det.Materiales,
@@ -276,9 +281,11 @@ public class TicketsController : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> CambiarEstado(int id, string estado, int? motivoEsperaId, string? comentario, CancellationToken ct)
+    public async Task<IActionResult> CambiarEstado(int id, string estado, int? motivoEsperaId, int? motivoRechazoId, string? comentario, CancellationToken ct)
     {
-        var resp = await _tickets.CambiarEstadoAsync(id, estado, motivoEsperaId, comentario, UsuarioId, RolCodigo, ct);
+        // Mig 133: al rechazar, el motivo viene del catálogo de motivos de rechazo.
+        var motivo = string.Equals(estado, EstadosTicket.Rechazado, StringComparison.OrdinalIgnoreCase) ? motivoRechazoId : motivoEsperaId;
+        var resp = await _tickets.CambiarEstadoAsync(id, estado, motivo, comentario, UsuarioId, RolCodigo, ct);
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
     }
 
@@ -346,9 +353,11 @@ public class TicketsController : Controller
 
     [HttpPost, ValidateAntiForgeryToken]
     // Reunión 2026-11-20: prioridad + categoría (opcional) en el mismo modal ("Establecer prioridad").
-    public async Task<IActionResult> CambiarPrioridad(int id, int? prioridadId, int? categoriaId, CancellationToken ct)
+    public async Task<IActionResult> CambiarPrioridad(int id, int? prioridadId, int? categoriaId, int? categoriaContableId, CancellationToken ct)
     {
-        var resp = await _tickets.ClasificarAsync(id, prioridadId, categoriaId, UsuarioId, RolCodigo, ct);
+        // Mig 133: la categoría contable solo se toca si el formulario la envía.
+        var resp = await _tickets.ClasificarAsync(id, prioridadId, categoriaId, UsuarioId, RolCodigo, ct,
+            categoriaContableId, Request.HasFormContentType && Request.Form.ContainsKey("categoriaContableId"));
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
     }
 

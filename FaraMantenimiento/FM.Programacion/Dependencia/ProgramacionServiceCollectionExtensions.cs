@@ -24,7 +24,9 @@ public static class ProgramacionServiceCollectionExtensions
         services.AddScoped<CatalogoServicio>();
         services.AddScoped<TicketServicio>();
         services.AddScoped<SlaServicio>();
+        // Callers: SlaTarea / ReportesController. User: "reporte mensual por correo"
         services.AddScoped<ReporteServicio>();
+        services.AddScoped<ReporteMensualServicio>();
         services.AddScoped<ExportacionServicio>();
         services.AddScoped<PreventivoServicio>();
         services.AddScoped<MontacargasServicio>();

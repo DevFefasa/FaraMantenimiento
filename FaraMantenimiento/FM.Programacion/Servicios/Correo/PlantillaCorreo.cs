@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using FM.OrigenDatos.Modelos.Correo;
+using FM.OrigenDatos.Modelos.Reportes;
 using static FM.Programacion.Servicios.Correo.CorreoHtml;
 
 namespace FM.Programacion.Servicios.Correo;
@@ -22,10 +23,14 @@ public static class EventosCorreo
     public const string TicketNoConforme = "TICKET_NO_CONFORME";
     public const string TicketEjecucion = "TICKET_EJECUCION";
     public const string TicketReasignado = "TICKET_REASIGNADO";
+    public const string TicketProgramado = "TICKET_PROGRAMADO";     // mig 133
+    public const string TicketReprogramado = "TICKET_REPROGRAMADO"; // mig 133 (también cuando se quita la fecha)
     public const string PresupuestoEnviado = "PRESUPUESTO_ENVIADO";
     public const string PresupuestoAprobado = "PRESUPUESTO_APROBADO";
     public const string PresupuestoRechazado = "PRESUPUESTO_RECHAZADO";
     public const string SlaAlerta = "SLA_ALERTA";
+    // Callers: ReporteMensualServicio. User: "reporte SLA del mes anterior"
+    public const string ReporteMensual = "REPORTE_MENSUAL";
 }
 
 /// <summary>Grupos de destinatarios que devuelve sp_correo_ticket_datos.</summary>
@@ -115,8 +120,33 @@ public static class PlantillaCorreo
                 tituloHtml = "Su ticket fue " + Acento("rechazado", rojo: true); tituloTexto = "Su ticket fue rechazado";
                 intro = "Su solicitud no fue aprobada. Revise el motivo a continuación.";
                 asunto = $"Ticket {t.FcNumero} rechazado";
-                cajasExtra.Append(CajaTexto("Motivo del rechazo", extra));
-                textoExtra.AppendLine($"Motivo del rechazo: {(string.IsNullOrWhiteSpace(extra) ? "Sin detalle adicional." : extra)}");
+                // Mig 133: motivo del catálogo + comentario de quien rechazó.
+                cajasExtra.Append(CajaTexto("Motivo del rechazo", string.IsNullOrWhiteSpace(t.FcMotivoRechazoNombre) ? extra : t.FcMotivoRechazoNombre));
+                textoExtra.AppendLine($"Motivo del rechazo: {(string.IsNullOrWhiteSpace(t.FcMotivoRechazoNombre) ? (string.IsNullOrWhiteSpace(extra) ? "Sin detalle adicional." : extra) : t.FcMotivoRechazoNombre)}");
+                if (!string.IsNullOrWhiteSpace(t.FcMotivoRechazoNombre)) Motivo("Comentario", extra);
+                break;
+            case EventosCorreo.TicketProgramado:
+                etiqueta = "Trabajo programado";
+                tituloHtml = "El trabajo fue " + Acento("programado"); tituloTexto = "El trabajo fue programado";
+                intro = grupo == GruposCorreo.Solicitante
+                    ? "Ya hay fecha para atender su solicitud de mantenimiento."
+                    : "Se definió la fecha para atender este ticket.";
+                asunto = $"Ticket {t.FcNumero}: programado para el {Fecha(t.FdFechaProgramada)}";
+                Motivo("Fecha programada", Fecha(t.FdFechaProgramada), rojo: false);
+                Motivo("Responsable", t.FcResponsableNombre, rojo: false);
+                break;
+            case EventosCorreo.TicketReprogramado:
+                etiqueta = "Trabajo reprogramado";
+                tituloHtml = "El trabajo fue " + Acento("reprogramado"); tituloTexto = "El trabajo fue reprogramado";
+                intro = t.FdFechaProgramada.HasValue
+                    ? "Cambió la fecha en que se atenderá el trabajo."
+                    : "Se quitó la fecha programada; le avisaremos cuando haya una nueva.";
+                asunto = t.FdFechaProgramada.HasValue
+                    ? $"Ticket {t.FcNumero}: reprogramado para el {Fecha(t.FdFechaProgramada)}"
+                    : $"Ticket {t.FcNumero}: sin fecha programada";
+                Motivo("Nueva fecha", t.FdFechaProgramada.HasValue ? Fecha(t.FdFechaProgramada) : "Por definir", rojo: false);
+                Motivo("Fecha anterior", extra, rojo: false);
+                Motivo("Responsable", t.FcResponsableNombre, rojo: false);
                 break;
             case EventosCorreo.TicketEnEspera:
                 etiqueta = "Ticket en espera";
@@ -247,6 +277,77 @@ public static class PlantillaCorreo
         texto.AppendLine().AppendLine("Mensaje automático; no responda a este correo.");
 
         return new CorreoRender(asunto, html, texto.ToString());
+    }
+
+    /// <summary>
+    /// Reporte mensual SLA (mig 135): resumen HTML; el Excel va como adjunto aparte.
+    /// Callers: ReporteMensualServicio. User: "cumplimiento por prioridad y categoria... abiertos... vencidos"
+    /// </summary>
+    public static CorreoRender ReporteMensual(
+        string periodoEtiqueta,
+        DateTime desde, DateTime hasta,
+        IReadOnlyList<ReporteSlaModelo> slaPrioridad,
+        IReadOnlyList<ReporteSlaCategoriaModelo> slaCategoria,
+        IReadOnlyList<ReporteTiempoCerradoModelo> tiemposCerrados,
+        IReadOnlyList<ReporteAbiertoAntiguoModelo> abiertos,
+        IReadOnlyList<ReporteVencidoModelo> vencidos,
+        int totalTicketsMes,
+        string? urlBase)
+    {
+        var asunto = $"Reporte mensual SLA · {periodoEtiqueta}";
+        var urlReportes = string.IsNullOrWhiteSpace(urlBase) ? "" : $"{urlBase.TrimEnd('/')}/Reportes";
+        var sb = new StringBuilder();
+        sb.Append(Parrafo(Codificar($"Resumen de mantenimiento del periodo {periodoEtiqueta} ({desde:dd/MM/yyyy} – {hasta:dd/MM/yyyy}).")));
+        sb.Append(FilaCajas(CajaDato("Tickets del mes", totalTicketsMes.ToString(Cultura)), CajaDato("Vencidos abiertos", vencidos.Count.ToString(Cultura), true)));
+
+        sb.Append(Parrafo("<strong>Cumplimiento SLA por prioridad</strong>"));
+        if (slaPrioridad.Count == 0) sb.Append(Parrafo(Codificar("Sin datos."), secundario: true));
+        foreach (var x in slaPrioridad.Take(12))
+            sb.Append(CajaDato($"{x.FcPrioridadNombre} ({x.FiTickets})",
+                $"Resp. {Pct(x.FnPctSlaRespuesta)} · Sol. {Pct(x.FnPctSlaSolucion)}"));
+
+        sb.Append(Parrafo("<strong>Cumplimiento SLA por categoría</strong>"));
+        if (slaCategoria.Count == 0) sb.Append(Parrafo(Codificar("Sin datos."), secundario: true));
+        foreach (var x in slaCategoria.Take(12))
+            sb.Append(CajaDato($"{x.FcCategoriaNombre} ({x.FiTickets})",
+                $"Resp. {Pct(x.FnPctSlaRespuesta)} · Sol. {Pct(x.FnPctSlaSolucion)}"));
+
+        sb.Append(Parrafo("<strong>Tickets cerrados · tiempos (h) min / prom / máx</strong>"));
+        if (tiemposCerrados.Count == 0) sb.Append(Parrafo(Codificar("Sin cierres en el periodo."), secundario: true));
+        foreach (var x in tiemposCerrados.Take(12))
+            sb.Append(CajaDato($"{x.FcPrioridadNombre} ({x.FiTickets})",
+                $"{Horas(x.FnHorasMin)} / {Horas(x.FnHorasPromedio)} / {Horas(x.FnHorasMax)}"));
+
+        sb.Append(Parrafo("<strong>Abiertos más antiguos</strong>"));
+        if (abiertos.Count == 0) sb.Append(Parrafo(Codificar("Ninguno."), secundario: true));
+        foreach (var x in abiertos.Take(10))
+            sb.Append(CajaDato($"{x.FcNumero} · {x.FiDiasAbierto} días",
+                $"{x.FcSucursalNombre} · {x.FcEstadoNombre} · {x.FcPrioridadNombre}"));
+
+        sb.Append(Parrafo("<strong>Vencidos (abiertos)</strong>"));
+        if (vencidos.Count == 0) sb.Append(Parrafo(Codificar("Ninguno."), secundario: true));
+        foreach (var x in vencidos.Take(10))
+            sb.Append(CajaDato($"{x.FcNumero} · {x.FcTipoVencimiento}",
+                $"{x.FcSucursalNombre} · Lím. sol. {Fecha(x.FdLimiteSolucion)}", etiquetaRoja: true));
+
+        sb.Append(CajaTexto("Excel adjunto", "Se adjunta el detalle de todos los tickets del mes con fechas por etapa.", rojo: false));
+        sb.Append(Boton("Ver reportes", urlReportes)).Append(EnlaceAlterno(urlReportes));
+
+        var html = PlantillaBase(asunto, $"Reporte SLA {periodoEtiqueta}", "Reporte mensual",
+            "Reporte " + Acento("mensual") + " de SLA", sb.ToString(), Firma);
+
+        var texto = new StringBuilder()
+            .AppendLine("FARA MANTENIMIENTO · FEFASA").AppendLine()
+            .AppendLine($"REPORTE MENSUAL SLA · {periodoEtiqueta}").AppendLine()
+            .AppendLine($"Del {desde:dd/MM/yyyy} al {hasta:dd/MM/yyyy}")
+            .AppendLine($"Tickets del mes: {totalTicketsMes}")
+            .AppendLine($"Vencidos abiertos: {vencidos.Count}")
+            .AppendLine().AppendLine("Detalle completo en el Excel adjunto.")
+            .AppendLine().AppendLine("Mensaje automático; no responda a este correo.");
+        return new CorreoRender(asunto, html, texto.ToString());
+
+        static string Pct(decimal? n) => n.HasValue ? n.Value.ToString("0.#", Cultura) + "%" : "—";
+        static string Horas(decimal? n) => n.HasValue ? n.Value.ToString("0.##", Cultura) : "—";
     }
 
     /// <summary>

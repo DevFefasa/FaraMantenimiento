@@ -31,6 +31,10 @@
         <p class="text-muted mb-0">Indicadores de mantenimiento</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
+        @* Callers: POST /Reportes/EnviarMensual. Schema: REPORTE_MENSUAL_DESTINATARIOS. User: "boton Enviar ahora" *@
+        <button type="button" class="btn btn-outline-success" id="btnEnviarMensual" style="min-height:40px">
+            <i class="ti ti-mail-forward"></i> Enviar ahora
+        </button>
         <a class="btn btn-outline-primary" asp-action="ExportarExcel" asp-route-indicador="@pestana"
            asp-route-FdDesde="@filtro.FdDesde?.ToString("yyyy-MM-dd")" asp-route-FdHasta="@filtro.FdHasta?.ToString("yyyy-MM-dd")"
            asp-route-FiRegionId="@filtro.FiRegionId" asp-route-FiSucursalId="@filtro.FiSucursalId"
@@ -206,7 +210,9 @@ else if (pestana == "costos")
     var cs = ViewBag.CostosSucursal as List<ReporteCostoModelo> ?? new();
     var cc = ViewBag.CostosCategoria as List<ReporteCostoModelo> ?? new();
     var ca = ViewBag.CostosActivo as List<ReporteCostoModelo> ?? new();
+    var ccont = ViewBag.CostosContable as List<ReporteCostoModelo> ?? new(); // mig 134
     var bloques = new[] {
+        new { Titulo = "Por categoría contable (OPEX / CAPEX)", Rows = ccont, EsActivo = false },
         new { Titulo = "Por sucursal", Rows = cs, EsActivo = false },
         new { Titulo = "Por categoría", Rows = cc, EsActivo = false },
         new { Titulo = "Por activo", Rows = ca, EsActivo = true }
@@ -384,4 +390,17 @@ else if (pestana == "tendencia")
     </table></div>
 }
 </div></div>
+
+@section Scripts {
+<script>
+(function () {
+    // POST /Reportes/EnviarMensual → reporte SLA mes anterior + Excel (REPORTE_MENSUAL_DESTINATARIOS).
+    $('#btnEnviarMensual').on('click', function () {
+        var $b = $(this).prop('disabled', true);
+        FaraComun.ajaxPost('/Reportes/EnviarMensual', {})
+            .always(function () { $b.prop('disabled', false); });
+    });
+})();
+</script>
+}
 

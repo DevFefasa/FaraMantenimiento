@@ -99,6 +99,8 @@ public class PreventivoObtenerResultado
 public class PreventivoFechaOcupadaModelo
 {
     public DateTime FdFecha { get; set; }
+    /// <summary>Días de la visita; el SP (mig 127) ya expande una fila por día ocupado.</summary>
+    public int FiDuracionDias { get; set; } = 1;
     public int? FiActivoId { get; set; }
     public int? FiTecnicoId { get; set; }
     public int FiPlanId { get; set; }

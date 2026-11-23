@@ -24,7 +24,8 @@ public class CatalogosController : Controller
         // User: "CRUD de edificios en Catalogos" (mig 123)
         "regiones", "sucursales", "areas", "departamentos", "edificios", "ubicaciones", "activos", "tipos", "categorias",
         "prioridades", "estados", "motivos", "medidas", "proveedores", "tecnicos", "parametros",
-        "aprobaciones" // niveles de aprobación de presupuestos (mig 119)
+        "aprobaciones", // niveles de aprobación de presupuestos (mig 119)
+        "motivosrechazo", "contables" // motivos de rechazo y categorías contables (mig 133)
     };
 
     // Callers: DI; Views/Catalogos/_FormularioCatalogo tecnicos
@@ -80,6 +81,8 @@ public class CatalogosController : Controller
             "tecnicos" => (await _catalogos.TecnicoListarAsync(false, null, ct)).Datos,
             "parametros" => (await _catalogos.ParametroListarAsync(false, ct)).Datos,
             "aprobaciones" => (await _catalogos.PresupuestoNivelListarAsync(false, ct)).Datos,
+            "motivosrechazo" => (await _catalogos.MotivoRechazoListarAsync(false, ct)).Datos,
+            "contables" => (await _catalogos.CategoriaContableListarAsync(false, ct)).Datos,
             _ => Array.Empty<object>()
         };
         return View(datos);
@@ -147,6 +150,8 @@ public class CatalogosController : Controller
             "tecnicos" => await _catalogos.TecnicoGuardarAsync(id, f["fcCodigo"]!, f["fcNombre"]!, ParseOpt(f["fiUsuarioId"]), f["fcTelefono"], ParseOpt(f["fiCategoriaId"]), uid, ct),
             "parametros" => await _catalogos.ParametroGuardarAsync(id, f["fcClave"]!, f["fcValor"]!, f["fcDescripcion"], uid, ct),
             "aprobaciones" => await _catalogos.PresupuestoNivelGuardarAsync(id, ParseInt(f["fiNivel"]), f["fcNombre"]!, ParseOpt(f["fiRolId"]), ParseOpt(f["fiUsuarioId"]), f["fcMontoLimite"], uid, ct),
+            "motivosrechazo" => await _catalogos.MotivoRechazoGuardarAsync(id, f["fcCodigo"]!, f["fcNombre"]!, f["fcDescripcion"], ParseInt(f["fiOrden"]), uid, ct),
+            "contables" => await _catalogos.CategoriaContableGuardarAsync(id, f["fcCodigo"]!, f["fcNombre"]!, f["fcDescripcion"], ParseInt(f["fiOrden"]), uid, ct),
             _ => new FM.OrigenDatos.Conexion.RespuestaSp { FiCodigo = 400, FcMensaje = "Catálogo no válido", FbSucces = false }
         };
 
@@ -189,6 +194,8 @@ public class CatalogosController : Controller
             "tecnicos" => await _catalogos.TecnicoActivarAsync(id, activo, uid, ct),
             "parametros" => await _catalogos.ParametroActivarAsync(id, activo, uid, ct),
             "aprobaciones" => await _catalogos.PresupuestoNivelActivarAsync(id, activo, uid, ct),
+            "motivosrechazo" => await _catalogos.MotivoRechazoActivarAsync(id, activo, uid, ct),
+            "contables" => await _catalogos.CategoriaContableActivarAsync(id, activo, uid, ct),
             _ => new FM.OrigenDatos.Conexion.RespuestaSp { FiCodigo = 400, FcMensaje = "Catálogo no válido", FbSucces = false }
         };
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
@@ -291,6 +298,12 @@ public class CatalogosController : Controller
             case "aprobaciones":
                 MapPresupuestoNivel(vm, (await _catalogos.PresupuestoNivelObtenerAsync(id.Value, ct)).Datos.FirstOrDefault());
                 break;
+            case "motivosrechazo":
+                MapDescripcion(vm, (await _catalogos.MotivoRechazoObtenerAsync(id.Value, ct)).Datos.FirstOrDefault());
+                break;
+            case "contables":
+                MapDescripcion(vm, (await _catalogos.CategoriaContableObtenerAsync(id.Value, ct)).Datos.FirstOrDefault());
+                break;
         }
 
         return vm;
@@ -366,6 +379,11 @@ public class CatalogosController : Controller
     {
         if (x == null) return;
         vm.FiId = x.FiId; vm.FcCodigo = x.FcCodigo; vm.FcNombre = x.FcNombre; vm.FiOrden = x.FiOrden;
+    }
+    private static void MapDescripcion(CatalogoFormViewModel vm, CatalogoDescripcionModelo? x)
+    {
+        if (x == null) return;
+        vm.FiId = x.FiId; vm.FcCodigo = x.FcCodigo; vm.FcNombre = x.FcNombre; vm.FcDescripcion = x.FcDescripcion; vm.FiOrden = x.FiOrden;
     }
     private static void MapProveedor(CatalogoFormViewModel vm, ProveedorModelo? x)
     {
@@ -457,6 +475,8 @@ public class CatalogosController : Controller
         "tecnicos" => "Técnicos",
         "parametros" => "Parámetros",
         "aprobaciones" => "Niveles de aprobación",
+        "motivosrechazo" => "Motivos de rechazo",
+        "contables" => "Categorías contables",
         _ => "Catálogo"
     };
 

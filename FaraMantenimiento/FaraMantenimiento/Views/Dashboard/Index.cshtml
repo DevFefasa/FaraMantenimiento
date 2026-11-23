@@ -90,6 +90,10 @@
             <div id="chartTipo" style="min-height:280px"></div>
         </div></div>
     </div>
+    @* Mig 133: próximos trabajos programados (filtra por la sucursal del filtro). *@
+    <div class="col-12 col-xl-7">
+        @await Component.InvokeAsync("ProximosProgramados", new { sucursalId = (ViewBag.Filtro as FaraMantenimiento.Models.ReporteFiltroViewModel)?.FiSucursalId })
+    </div>
 </div>
 
 @section Scripts {

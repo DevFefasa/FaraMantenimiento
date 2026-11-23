@@ -54,4 +54,7 @@ public class TicketDetalleViewModel
     public FM.Programacion.Servicios.Tickets.TicketAccionesDisponibles Acciones { get; set; } = new();
     public FM.OrigenDatos.Modelos.Catalogos.CatalogoCombosModelo? Combos { get; set; }
     public List<FM.OrigenDatos.Modelos.Adjunto.AdjuntoModelo> Adjuntos { get; set; } = new();
+    // Mig 133: catálogos de los modales de evaluar (rechazo y clasificación).
+    public List<FM.OrigenDatos.Modelos.Catalogos.CatalogoDescripcionModelo> MotivosRechazo { get; set; } = new();
+    public List<FM.OrigenDatos.Modelos.Catalogos.CatalogoDescripcionModelo> CategoriasContables { get; set; } = new();
 }

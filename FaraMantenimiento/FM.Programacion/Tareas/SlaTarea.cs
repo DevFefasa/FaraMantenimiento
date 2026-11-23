@@ -58,6 +58,13 @@ public class SlaTarea : BackgroundService
             var cierre = await sla.CierreAutomaticoAsync(DateTime.Now, ct);
             if (cierre.FbSucces) _log.LogInformation("SlaTarea cierre: {Mensaje} {Data}", cierre.FcMensaje, cierre.FjData);
             else _log.LogWarning("SlaTarea cierre: {Codigo} {Mensaje}", cierre.FiCodigo, cierre.FcMensaje);
+
+            // Callers: host SlaTarea. API: ReporteMensualServicio.IntentarEnvioAutomaticoAsync.
+            // User: "Reutiliza ... la tarea en segundo plano existentes (busca la tarea diaria de recordatorios/cierre)"
+            var mensual = scope.ServiceProvider.GetRequiredService<ReporteMensualServicio>();
+            var rep = await mensual.IntentarEnvioAutomaticoAsync(DateTime.Now, ct);
+            if (rep.FbSucces) _log.LogInformation("SlaTarea reporte mensual: {Mensaje}", rep.FcMensaje);
+            else _log.LogWarning("SlaTarea reporte mensual: {Codigo} {Mensaje}", rep.FiCodigo, rep.FcMensaje);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex)

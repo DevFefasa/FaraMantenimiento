@@ -236,4 +236,30 @@ public class ExportacionServicio
                 t.FbReincidencia ? "Sí" : "No", t.FcDescripcionCorta ?? ""
             }));
     }
+
+    // Callers: ReporteMensualServicio. API: ExcelReporteMensual. Schema: fechas etapa dd/MM/yyyy HH:mm
+    // User: "Excel adjunto con todos los tickets del mes y sus fechas por etapa"
+    public byte[] ExcelReporteMensual(string periodoEtiqueta, IEnumerable<ReporteMensualTicketModelo> filas)
+    {
+        static string Fecha(DateTime? f) => f.HasValue ? f.Value.ToString("dd/MM/yyyy HH:mm", Cultura) : "";
+        static string SiNo(bool? b) => b switch { true => "Sí", false => "No", _ => "" };
+
+        return ExcelTabla($"Tickets del mes · {periodoEtiqueta}",
+            new[]
+            {
+                "Número", "Ingreso", "Sucursal", "Categoría", "Prioridad", "Estado", "Solicitante", "Responsable",
+                "Fecha sugerida", "Programada", "1ª respuesta", "Inicio trabajo", "Fin trabajo",
+                "Resuelto", "Validado", "Cerrado", "Límite respuesta", "Límite solución",
+                "SLA respuesta", "SLA solución"
+            },
+            filas.Select(t => (IReadOnlyList<string>)new[]
+            {
+                t.FcNumero, Fecha(t.FdFechaIngreso), t.FcSucursalNombre ?? "", t.FcCategoriaNombre ?? "",
+                t.FcPrioridadNombre ?? "", t.FcEstadoNombre ?? "", t.FcSolicitanteNombre ?? "", t.FcResponsableNombre ?? "",
+                Fecha(t.FdFechaSugerida), Fecha(t.FdFechaProgramada), Fecha(t.FdPrimeraRespuesta),
+                Fecha(t.FdFechaInicio), Fecha(t.FdFechaFin), Fecha(t.FdResuelto), Fecha(t.FdValidado), Fecha(t.FdCerrado),
+                Fecha(t.FdLimiteRespuesta), Fecha(t.FdLimiteSolucion),
+                SiNo(t.FbSlaRespuestaCumplido), SiNo(t.FbSlaSolucionCumplido)
+            }));
+    }
 }

@@ -171,3 +171,81 @@ public class ReporteTendenciaModelo
     public decimal? FnMttrHoras { get; set; }
 }
 
+// Callers: ReporteRepositorio.Mensual*; ReporteMensualServicio; PlantillaCorreo.ReporteMensual; ExportacionServicio
+// Schema: sp_reporte_mensual_* (fdFechaIngreso/fdCerrado yyyy-MM-dd); no file I/O aquí
+// User: "cumplimiento por prioridad y categoria, tickets cerrados con tiempos min/prom/max, abiertos mas antiguos, vencidos"
+public class ReporteSlaCategoriaModelo
+{
+    public string FcCategoriaCodigo { get; set; } = "";
+    public string FcCategoriaNombre { get; set; } = "";
+    public int FiTickets { get; set; }
+    public int FiSlaRespuestaOk { get; set; }
+    public int FiSlaRespuestaNo { get; set; }
+    public decimal? FnPctSlaRespuesta { get; set; }
+    public int FiSlaSolucionOk { get; set; }
+    public int FiSlaSolucionNo { get; set; }
+    public decimal? FnPctSlaSolucion { get; set; }
+}
+
+public class ReporteTiempoCerradoModelo
+{
+    public string FcPrioridadCodigo { get; set; } = "";
+    public string FcPrioridadNombre { get; set; } = "";
+    public int FiTickets { get; set; }
+    public decimal? FnHorasMin { get; set; }
+    public decimal? FnHorasPromedio { get; set; }
+    public decimal? FnHorasMax { get; set; }
+}
+
+public class ReporteAbiertoAntiguoModelo
+{
+    public int FiTicketId { get; set; }
+    public string FcNumero { get; set; } = "";
+    public DateTime FdFechaIngreso { get; set; }
+    public string? FcSucursalNombre { get; set; }
+    public string? FcPrioridadNombre { get; set; }
+    public string? FcEstadoNombre { get; set; }
+    public int FiDiasAbierto { get; set; }
+    public string? FcSolicitanteNombre { get; set; }
+}
+
+public class ReporteVencidoModelo
+{
+    public int FiTicketId { get; set; }
+    public string FcNumero { get; set; } = "";
+    public DateTime FdFechaIngreso { get; set; }
+    public string? FcSucursalNombre { get; set; }
+    public string? FcPrioridadNombre { get; set; }
+    public string? FcEstadoNombre { get; set; }
+    public DateTime? FdLimiteRespuesta { get; set; }
+    public DateTime? FdLimiteSolucion { get; set; }
+    public string FcTipoVencimiento { get; set; } = "";
+    public string? FcSolicitanteNombre { get; set; }
+}
+
+public class ReporteMensualTicketModelo
+{
+    public int FiTicketId { get; set; }
+    public string FcNumero { get; set; } = "";
+    public DateTime FdFechaIngreso { get; set; }
+    public string? FcSucursalNombre { get; set; }
+    public string? FcCategoriaNombre { get; set; }
+    public string? FcPrioridadNombre { get; set; }
+    public string? FcEstadoCodigo { get; set; }
+    public string? FcEstadoNombre { get; set; }
+    public string? FcSolicitanteNombre { get; set; }
+    public string? FcResponsableNombre { get; set; }
+    public DateTime? FdFechaSugerida { get; set; }
+    public DateTime? FdFechaProgramada { get; set; }
+    public DateTime? FdPrimeraRespuesta { get; set; }
+    public DateTime? FdFechaInicio { get; set; }
+    public DateTime? FdFechaFin { get; set; }
+    public DateTime? FdResuelto { get; set; }
+    public DateTime? FdValidado { get; set; }
+    public DateTime? FdCerrado { get; set; }
+    public DateTime? FdLimiteRespuesta { get; set; }
+    public DateTime? FdLimiteSolucion { get; set; }
+    public bool? FbSlaRespuestaCumplido { get; set; }
+    public bool? FbSlaSolucionCumplido { get; set; }
+}
+

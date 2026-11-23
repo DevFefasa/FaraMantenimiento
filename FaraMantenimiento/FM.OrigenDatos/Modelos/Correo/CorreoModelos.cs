@@ -30,6 +30,7 @@ public class CorreoTicketModelo
     public bool FbRequiereAprobacion { get; set; } = true;
     public string? FcCategoriaNombre { get; set; }
     public string? FcMotivoEsperaNombre { get; set; }
+    public string? FcMotivoRechazoNombre { get; set; } // mig 133
     public string? FcTipoResponsable { get; set; }
     public string? FcResponsableNombre { get; set; }
     public DateTime? FdFechaProgramada { get; set; }

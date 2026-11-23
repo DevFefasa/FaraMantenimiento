@@ -150,6 +150,27 @@ public class CatalogoRepositorio
     public Task<RespuestaSp> MotivoActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_catalogo_motivoespera_activar", new { p_fiId = id, p_fbActivo = activo ? 1 : 0, p_fiUsuarioId = usuarioId }, ct);
 
+    // Mig 133: motivos de rechazo y categorías contables (código, nombre, descripción, orden).
+    public Task<RespuestaSp<CatalogoDescripcionModelo>> DescripcionListarAsync(string tabla, bool soloActivos, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<CatalogoDescripcionModelo>($"sp_catalogo_{TablaDescripcion(tabla)}_listar", new { p_fbSoloActivos = soloActivos ? 1 : 0 }, ct);
+    public Task<RespuestaSp<CatalogoDescripcionModelo>> DescripcionObtenerAsync(string tabla, int id, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<CatalogoDescripcionModelo>($"sp_catalogo_{TablaDescripcion(tabla)}_obtener", new { p_fiId = id }, ct);
+    public Task<RespuestaSp> DescripcionGuardarAsync(string tabla, int? id, string codigo, string nombre, string? descripcion, int orden, int usuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync($"sp_catalogo_{TablaDescripcion(tabla)}_guardar", new { p_fiId = id ?? 0, p_fcCodigo = codigo, p_fcNombre = nombre, p_fcDescripcion = descripcion, p_fiOrden = orden, p_fiUsuarioId = usuarioId }, ct);
+    public Task<RespuestaSp> DescripcionActivarAsync(string tabla, int id, bool activo, int usuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync($"sp_catalogo_{TablaDescripcion(tabla)}_activar", new { p_fiId = id, p_fbActivo = activo ? 1 : 0, p_fiUsuarioId = usuarioId }, ct);
+
+    public const string TablaMotivoRechazo = "motivorechazo";
+    public const string TablaCategoriaContable = "categoriacontable";
+
+    /// <summary>Solo las tablas conocidas: el nombre del SP nunca sale de un texto del usuario.</summary>
+    private static string TablaDescripcion(string tabla) => tabla switch
+    {
+        TablaMotivoRechazo => TablaMotivoRechazo,
+        TablaCategoriaContable => TablaCategoriaContable,
+        _ => throw new ArgumentOutOfRangeException(nameof(tabla), "Catálogo no válido")
+    };
+
     // Mig 114: medidas (unidadmedida), misma forma que motivos de espera.
     public Task<RespuestaSp<MotivoEsperaModelo>> MedidaListarAsync(bool soloActivos, CancellationToken ct = default) =>
         _sp.EjecutarAsync<MotivoEsperaModelo>("sp_catalogo_unidadmedida_listar", new { p_fbSoloActivos = soloActivos ? 1 : 0 }, ct);

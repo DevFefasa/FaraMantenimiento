@@ -38,6 +38,7 @@ public class TicketRepositorio
             p_fdFechaSugerida = fdFechaSugerida
         }, ct);
 
+    /// <summary>fiMotivoEsperaId: motivo de espera (EN_ESPERA) o motivo de rechazo (RECHAZADO, mig 133).</summary>
     public Task<RespuestaSp> CambiarEstadoAsync(int fiTicketId, string fcEstadoCodigo, int? fiMotivoEsperaId, string? fcComentario, int fiUsuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_ticket_cambiar_estado", new
         {
@@ -70,6 +71,21 @@ public class TicketRepositorio
     /// <summary>Categoría del ticket (mig 128); NULL = sin asignar.</summary>
     public Task<RespuestaSp> CambiarCategoriaAsync(int fiTicketId, int? fiCategoriaId, int fiUsuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_ticket_cambiar_categoria", new { p_fiTicketId = fiTicketId, p_fiCategoriaId = fiCategoriaId, p_fiUsuarioId = fiUsuarioId }, ct);
+
+    /// <summary>Categoría contable del ticket (mig 133); NULL = sin asignar.</summary>
+    public Task<RespuestaSp> CambiarCategoriaContableAsync(int fiTicketId, int? fiCategoriaContableId, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_ticket_cambiar_categoria_contable", new { p_fiTicketId = fiTicketId, p_fiCategoriaContableId = fiCategoriaContableId, p_fiUsuarioId = fiUsuarioId }, ct);
+
+    /// <summary>Próximos trabajos programados (mig 133). fbTodos = 0: los del solicitante y de su sucursal.</summary>
+    public Task<RespuestaSp<TicketProgramadoModelo>> ProgramadosListarAsync(int fiUsuarioId, bool fbTodos, int? fiSucursalId, int fiDias, int fiLimite, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<TicketProgramadoModelo>("sp_ticket_programados_listar", new
+        {
+            p_fiUsuarioId = fiUsuarioId,
+            p_fbTodos = fbTodos ? 1 : 0,
+            p_fiSucursalId = fiSucursalId,
+            p_fiDias = fiDias,
+            p_fiLimite = fiLimite
+        }, ct);
 
     public Task<RespuestaSp> GuardarEjecucionAsync(
         int fiTicketId, DateTime? fdInicio, DateTime? fdFin, decimal? fnHoras,

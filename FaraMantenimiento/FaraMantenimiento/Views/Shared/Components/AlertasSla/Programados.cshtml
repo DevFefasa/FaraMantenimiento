@@ -1,0 +1,65 @@
+@* Mig 133: campana del solicitante (sin bandeja): próximos trabajos programados, suyos y de su sucursal. *@
+@model FaraMantenimiento.ViewComponents.ProximosProgramadosVista
+@{
+    var total = Model.Trabajos.Count;
+    var etiqueta = total == 0 ? "Sin trabajos programados" : total == 1 ? "1 trabajo programado" : $"{total} trabajos programados";
+    // El punto se enciende si hay un trabajo hoy o mañana.
+    var pronto = Model.Trabajos.Any(p => (p.FdFechaProgramada.Date - DateTime.Today).Days <= 1);
+    static string Cuando(DateTime f)
+    {
+        var dias = (f.Date - DateTime.Today).Days;
+        return dias switch
+        {
+            0 => "Hoy " + f.ToString("HH:mm"),
+            1 => "Mañana " + f.ToString("HH:mm"),
+            _ => f.ToString("ddd dd/MM HH:mm", System.Globalization.CultureInfo.GetCultureInfo("es-HN"))
+        };
+    }
+}
+<li class="nav-item dropdown">
+    <button type="button" class="nav-link btn btn-link fara-alerta-sla position-relative d-inline-flex align-items-center justify-content-center"
+            id="faraNotifDrop" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false"
+            title="@etiqueta" aria-label="@etiqueta">
+        <i class="ti ti-bell fs-7" aria-hidden="true"></i>
+        @if (pronto)
+        {
+            <span class="fara-alerta-punto" aria-hidden="true"></span>
+        }
+    </button>
+    <div class="dropdown-menu dropdown-menu-end fara-dropdown" aria-labelledby="faraNotifDrop">
+        <div class="fara-dropdown-cab">
+            <h6>Trabajos programados</h6>
+            @if (total > 0)
+            {
+                <span class="fara-badge" style="--fara-badge-color:#2563eb">@total</span>
+            }
+        </div>
+        <div class="fara-dropdown-cuerpo">
+            @if (total == 0)
+            {
+                <div class="fara-notif-vacio">
+                    <i class="ti ti-calendar-off fs-6 d-block mb-1"></i>
+                    Sin trabajos programados en los próximos @Model.Dias días
+                </div>
+            }
+            else
+            {
+                foreach (var p in Model.Trabajos)
+                {
+                    <a class="fara-notif-item" href="/Tickets/Detalle/@p.FiId">
+                        <span class="fara-notif-icono" style="--fara-badge-color:#2563eb"><i class="ti ti-calendar-event"></i></span>
+                        <span class="min-w-0">
+                            <span class="fara-notif-titulo d-block">@p.FcNumero · @Cuando(p.FdFechaProgramada)</span>
+                            <span class="fara-notif-sub d-block text-truncate">
+                                @(p.FcSucursalNombre)@(string.IsNullOrWhiteSpace(p.FcResponsableNombre) ? "" : " · " + p.FcResponsableNombre)@(p.FbEsMio ? " · suyo" : "")
+                            </span>
+                        </span>
+                    </a>
+                }
+            }
+        </div>
+        <div class="fara-dropdown-pie">
+            <a href="/Tickets?vista=creados" class="btn btn-primary w-100">Ver mis tickets</a>
+        </div>
+    </div>
+</li>

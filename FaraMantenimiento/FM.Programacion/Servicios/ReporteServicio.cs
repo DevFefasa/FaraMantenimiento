@@ -39,6 +39,9 @@ public class ReporteServicio
     public Task<(RespuestaSp Cabecera, List<ReporteCostoModelo> PorSucursal, List<ReporteCostoModelo> PorCategoria, List<ReporteCostoModelo> PorActivo)> CostosAsync(ReporteFiltroModelo f, CancellationToken ct = default) =>
         _repo.CostosAsync(NormalizarFiltro(f), ct);
 
+    public Task<RespuestaSp<ReporteCostoModelo>> CostosContableAsync(ReporteFiltroModelo f, CancellationToken ct = default) =>
+        _repo.CostosContableAsync(NormalizarFiltro(f), ct);
+
     public Task<(RespuestaSp Cabecera, List<ReporteProductividadModelo> Tecnicos, List<ReporteProductividadModelo> Proveedores)> ProductividadAsync(ReporteFiltroModelo f, CancellationToken ct = default) =>
         _repo.ProductividadAsync(NormalizarFiltro(f), ct);
 

@@ -144,6 +144,19 @@ public class MotivoEsperaModelo
     public DateTime? FdModificado { get; set; }
 }
 
+/// <summary>Catálogo con código, nombre, descripción y orden (mig 133): motivos de rechazo y categorías contables.</summary>
+public class CatalogoDescripcionModelo
+{
+    public int FiId { get; set; }
+    public string FcCodigo { get; set; } = "";
+    public string FcNombre { get; set; } = "";
+    public string? FcDescripcion { get; set; }
+    public int FiOrden { get; set; }
+    public bool FbActivo { get; set; }
+    public DateTime FdCreado { get; set; }
+    public DateTime? FdModificado { get; set; }
+}
+
 public class ProveedorModelo
 {
     public int FiId { get; set; }

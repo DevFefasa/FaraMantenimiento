@@ -75,6 +75,10 @@ public class TicketDetalleModelo : TicketListaModelo
     public DateTime? FdFechaSugerida { get; set; }
     public int? FiMotivoEsperaId { get; set; }
     public string? FcMotivoEsperaNombre { get; set; }
+    public int? FiMotivoRechazoId { get; set; } // mig 133
+    public string? FcMotivoRechazoNombre { get; set; }
+    public int? FiCategoriaContableId { get; set; } // mig 133: OPEX / CAPEX
+    public string? FcCategoriaContableNombre { get; set; }
     public DateTime? FdFechaProgramada { get; set; }
     public DateTime? FdFechaInicio { get; set; }
     public DateTime? FdFechaFin { get; set; }
@@ -108,10 +112,29 @@ public class TicketEstadoHistorialModelo
     public string? FcEstadoColor { get; set; }
     public int? FiMotivoEsperaId { get; set; }
     public string? FcMotivoEsperaNombre { get; set; }
+    public int? FiMotivoRechazoId { get; set; } // mig 133
+    public string? FcMotivoRechazoNombre { get; set; }
     public string? FcComentario { get; set; }
     public int? FiUsuarioId { get; set; }
     public string? FcUsuarioNombre { get; set; }
     public DateTime FdFecha { get; set; }
+}
+
+/// <summary>Próximo trabajo programado (sp_ticket_programados_listar, mig 133).</summary>
+public class TicketProgramadoModelo
+{
+    public int FiId { get; set; }
+    public string FcNumero { get; set; } = "";
+    public DateTime FdFechaProgramada { get; set; }
+    public int FiSucursalId { get; set; }
+    public string? FcSucursalNombre { get; set; }
+    public string? FcUbicacionNombre { get; set; }
+    public string? FcDescripcion { get; set; }
+    public string? FcEstadoCodigo { get; set; }
+    public string? FcEstadoNombre { get; set; }
+    public string? FcEstadoColor { get; set; }
+    public string? FcResponsableNombre { get; set; }
+    public bool FbEsMio { get; set; }
 }
 
 public class TicketMaterialModelo

@@ -10,10 +10,16 @@ using Microsoft.Extensions.Options;
 
 namespace FM.Programacion.Servicios.Correo;
 
+// Callers: CorreoServicio.ProcesarPendientesAsync. API: EnviarAsync(+adjuntos opcionales). Schema: N/A.
+// User: "un Excel adjunto con todos los tickets del mes y sus fechas por etapa"
 public interface ISmtpCorreoSender
 {
-    Task EnviarAsync(string destinatario, string asunto, string cuerpoHtml, string? cuerpoTexto = null, CancellationToken ct = default);
+    Task EnviarAsync(string destinatario, string asunto, string cuerpoHtml, string? cuerpoTexto = null,
+        IReadOnlyList<CorreoAdjunto>? adjuntos = null, CancellationToken ct = default);
 }
+
+/// <summary>Adjunto en memoria (Excel del reporte mensual).</summary>
+public sealed record CorreoAdjunto(string NombreArchivo, string Mime, byte[] Contenido);
 
 /// <summary>
 /// Envío SMTP (System.Net.Mail) con alternativa texto + HTML y logo incrustado (cid).
@@ -33,7 +39,8 @@ public sealed class SmtpCorreoSender : ISmtpCorreoSender
         _log = log;
     }
 
-    public async Task EnviarAsync(string destinatario, string asunto, string cuerpoHtml, string? cuerpoTexto = null, CancellationToken ct = default)
+    public async Task EnviarAsync(string destinatario, string asunto, string cuerpoHtml, string? cuerpoTexto = null,
+        IReadOnlyList<CorreoAdjunto>? adjuntos = null, CancellationToken ct = default)
     {
         var cfg = _opciones.Value;
         ValidarConfiguracion(cfg);
@@ -80,15 +87,35 @@ public sealed class SmtpCorreoSender : ISmtpCorreoSender
         mensaje.AlternateViews.Add(vistaTexto);
         mensaje.AlternateViews.Add(vistaHtml);
 
-        using var cliente = new SmtpClient(cfg.Host.Trim(), cfg.Puerto)
+        var streams = new List<MemoryStream>();
+        try
         {
-            EnableSsl = cfg.UsarSsl,
-            DeliveryMethod = SmtpDeliveryMethod.Network,
-            UseDefaultCredentials = false,
-            Credentials = new NetworkCredential(cfg.Usuario.Trim(), cfg.Password),
-            Timeout = 60_000
-        };
-        await cliente.SendMailAsync(mensaje, ct);
+            if (adjuntos != null)
+            {
+                foreach (var a in adjuntos)
+                {
+                    if (a.Contenido == null || a.Contenido.Length == 0 || string.IsNullOrWhiteSpace(a.NombreArchivo)) continue;
+                    var ms = new MemoryStream(a.Contenido);
+                    streams.Add(ms);
+                    var mime = string.IsNullOrWhiteSpace(a.Mime) ? MediaTypeNames.Application.Octet : a.Mime;
+                    mensaje.Attachments.Add(new Attachment(ms, a.NombreArchivo.Trim(), mime));
+                }
+            }
+
+            using var cliente = new SmtpClient(cfg.Host.Trim(), cfg.Puerto)
+            {
+                EnableSsl = cfg.UsarSsl,
+                DeliveryMethod = SmtpDeliveryMethod.Network,
+                UseDefaultCredentials = false,
+                Credentials = new NetworkCredential(cfg.Usuario.Trim(), cfg.Password),
+                Timeout = 60_000
+            };
+            await cliente.SendMailAsync(mensaje, ct);
+        }
+        finally
+        {
+            foreach (var s in streams) s.Dispose();
+        }
     }
 
     /// <summary>Incrusta el logo (cid:fefasaLogo) para que se vea sin descargar imágenes externas.</summary>

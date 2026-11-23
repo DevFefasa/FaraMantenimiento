@@ -108,6 +108,18 @@ public class CatalogoServicio
     public Task<RespuestaSp<MotivoEsperaModelo>> MotivoObtenerAsync(int id, CancellationToken ct = default) => _repo.MotivoObtenerAsync(id, ct);
     public Task<RespuestaSp> MotivoGuardarAsync(int? id, string codigo, string nombre, int orden, int usuarioId, CancellationToken ct = default) => _repo.MotivoGuardarAsync(id, codigo, nombre, orden, usuarioId, ct);
     public Task<RespuestaSp> MotivoActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) => _repo.MotivoActivarAsync(id, activo, usuarioId, ct);
+    // Mig 133: motivos de rechazo y categorías contables.
+    public Task<RespuestaSp<CatalogoDescripcionModelo>> MotivoRechazoListarAsync(bool soloActivos = false, CancellationToken ct = default) => _repo.DescripcionListarAsync(CatalogoRepositorio.TablaMotivoRechazo, soloActivos, ct);
+    public Task<RespuestaSp<CatalogoDescripcionModelo>> MotivoRechazoObtenerAsync(int id, CancellationToken ct = default) => _repo.DescripcionObtenerAsync(CatalogoRepositorio.TablaMotivoRechazo, id, ct);
+    public Task<RespuestaSp> MotivoRechazoGuardarAsync(int? id, string codigo, string nombre, string? descripcion, int orden, int usuarioId, CancellationToken ct = default) =>
+        _repo.DescripcionGuardarAsync(CatalogoRepositorio.TablaMotivoRechazo, id, codigo, nombre, descripcion, orden, usuarioId, ct);
+    public Task<RespuestaSp> MotivoRechazoActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) => _repo.DescripcionActivarAsync(CatalogoRepositorio.TablaMotivoRechazo, id, activo, usuarioId, ct);
+    public Task<RespuestaSp<CatalogoDescripcionModelo>> CategoriaContableListarAsync(bool soloActivos = false, CancellationToken ct = default) => _repo.DescripcionListarAsync(CatalogoRepositorio.TablaCategoriaContable, soloActivos, ct);
+    public Task<RespuestaSp<CatalogoDescripcionModelo>> CategoriaContableObtenerAsync(int id, CancellationToken ct = default) => _repo.DescripcionObtenerAsync(CatalogoRepositorio.TablaCategoriaContable, id, ct);
+    public Task<RespuestaSp> CategoriaContableGuardarAsync(int? id, string codigo, string nombre, string? descripcion, int orden, int usuarioId, CancellationToken ct = default) =>
+        _repo.DescripcionGuardarAsync(CatalogoRepositorio.TablaCategoriaContable, id, codigo, nombre, descripcion, orden, usuarioId, ct);
+    public Task<RespuestaSp> CategoriaContableActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) => _repo.DescripcionActivarAsync(CatalogoRepositorio.TablaCategoriaContable, id, activo, usuarioId, ct);
+
     public Task<RespuestaSp<MotivoEsperaModelo>> MedidaListarAsync(bool soloActivos = false, CancellationToken ct = default) => _repo.MedidaListarAsync(soloActivos, ct);
     public Task<RespuestaSp<MotivoEsperaModelo>> MedidaObtenerAsync(int id, CancellationToken ct = default) => _repo.MedidaObtenerAsync(id, ct);
     public Task<RespuestaSp> MedidaGuardarAsync(int? id, string codigo, string nombre, int orden, int usuarioId, CancellationToken ct = default) => _repo.MedidaGuardarAsync(id, codigo, nombre, orden, usuarioId, ct);

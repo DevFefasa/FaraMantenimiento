@@ -47,6 +47,10 @@ public class ReporteRepositorio
     public Task<(RespuestaSp Cabecera, List<ReporteCostoModelo> PorSucursal, List<ReporteCostoModelo> PorCategoria, List<ReporteCostoModelo> PorActivo)> CostosAsync(ReporteFiltroModelo f, CancellationToken ct = default) =>
         _sp.EjecutarTresAsync<ReporteCostoModelo, ReporteCostoModelo, ReporteCostoModelo>("sp_reporte_costos", Param(f), ct);
 
+    // Mig 134: costos por categoría contable (OPEX / CAPEX).
+    public Task<RespuestaSp<ReporteCostoModelo>> CostosContableAsync(ReporteFiltroModelo f, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<ReporteCostoModelo>("sp_reporte_costos_contable", Param(f), ct);
+
     public Task<(RespuestaSp Cabecera, List<ReporteProductividadModelo> Tecnicos, List<ReporteProductividadModelo> Proveedores)> ProductividadAsync(ReporteFiltroModelo f, CancellationToken ct = default) =>
         _sp.EjecutarDosAsync<ReporteProductividadModelo, ReporteProductividadModelo>("sp_reporte_productividad", Param(f), ct);
 
@@ -67,5 +71,19 @@ public class ReporteRepositorio
     public Task<(RespuestaSp Cabecera, List<ActivoHojaVidaModelo> Activo, List<ActivoHojaVidaTicketModelo> Tickets, List<ActivoHojaVidaTotalesModelo> Totales)> HojaVidaAsync(int fiActivoId, CancellationToken ct = default) =>
         _sp.EjecutarTresAsync<ActivoHojaVidaModelo, ActivoHojaVidaTicketModelo, ActivoHojaVidaTotalesModelo>(
             "sp_reporte_activo_hojavida", new { p_fiActivoId = fiActivoId }, ct);
+
+    // Callers: ReporteMensualServicio. Schema: sp_reporte_mensual_* p_fdDesde/p_fdHasta. User: "reporte SLA del mes anterior"
+    public Task<(RespuestaSp Cabecera, List<ReporteSlaModelo> SlaPrioridad, List<ReporteSlaCategoriaModelo> SlaCategoria, List<ReporteTiempoCerradoModelo> TiemposCerrados)> MensualIndicadoresAsync(
+        DateTime desde, DateTime hasta, CancellationToken ct = default) =>
+        _sp.EjecutarTresAsync<ReporteSlaModelo, ReporteSlaCategoriaModelo, ReporteTiempoCerradoModelo>(
+            "sp_reporte_mensual_indicadores", new { p_fdDesde = desde, p_fdHasta = hasta }, ct);
+
+    public Task<(RespuestaSp Cabecera, List<ReporteAbiertoAntiguoModelo> Abiertos, List<ReporteVencidoModelo> Vencidos, List<ReporteMensualTicketModelo> Tickets)> MensualDetalleAsync(
+        DateTime desde, DateTime hasta, CancellationToken ct = default) =>
+        _sp.EjecutarTresAsync<ReporteAbiertoAntiguoModelo, ReporteVencidoModelo, ReporteMensualTicketModelo>(
+            "sp_reporte_mensual_detalle", new { p_fdDesde = desde, p_fdHasta = hasta }, ct);
+
+    public Task<RespuestaSp> MensualMarcarEnviadoAsync(string periodoYyyyMm, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_reporte_mensual_marcar_enviado", new { p_fcPeriodo = periodoYyyyMm }, ct);
 }
 

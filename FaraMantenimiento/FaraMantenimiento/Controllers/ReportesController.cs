@@ -13,14 +13,26 @@ namespace FaraMantenimiento.Controllers;
 public class ReportesController : Controller
 {
     private readonly ReporteServicio _reportes;
+    private readonly ReporteMensualServicio _mensual;
     private readonly CatalogoServicio _catalogos;
     private readonly ExportacionServicio _exportacion;
 
-    public ReportesController(ReporteServicio reportes, CatalogoServicio catalogos, ExportacionServicio exportacion)
+    // Callers: Views/Reportes/Index btn Enviar ahora. API: POST EnviarMensual → ReporteMensualServicio
+    // User: "agrega en Reportes un boton Enviar ahora para probarlo"
+    public ReportesController(ReporteServicio reportes, ReporteMensualServicio mensual, CatalogoServicio catalogos, ExportacionServicio exportacion)
     {
         _reportes = reportes;
+        _mensual = mensual;
         _catalogos = catalogos;
         _exportacion = exportacion;
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EnviarMensual(CancellationToken ct)
+    {
+        var resp = await _mensual.EnviarAhoraAsync(ct);
+        return Json(new { fbSucces = resp.FbSucces, fiCodigo = resp.FiCodigo, fcMensaje = resp.FcMensaje, fjData = resp.FjData });
     }
 
     [HttpGet]
@@ -65,6 +77,7 @@ public class ReportesController : Controller
                 ViewBag.CostosSucursal = co.PorSucursal;
                 ViewBag.CostosCategoria = co.PorCategoria;
                 ViewBag.CostosActivo = co.PorActivo;
+                ViewBag.CostosContable = (await _reportes.CostosContableAsync(f, ct)).Datos; // mig 134
                 break;
             case "productividad":
                 var pr = await _reportes.ProductividadAsync(f, ct);
@@ -197,7 +210,8 @@ public class ReportesController : Controller
             case "costos":
             {
                 var co = await _reportes.CostosAsync(f, ct);
-                var all = co.PorSucursal.Concat(co.PorCategoria).Concat(co.PorActivo).ToList();
+                var contable = (await _reportes.CostosContableAsync(f, ct)).Datos; // mig 134
+                var all = contable.Concat(co.PorSucursal).Concat(co.PorCategoria).Concat(co.PorActivo).ToList();
                 return ("Costos",
                     new[] { "Agrupación", "Código", "Nombre", "Tickets", "Mano obra", "Materiales", "Proveedor", "Total" },
                     all.Select(x => (IReadOnlyList<string>)new[]

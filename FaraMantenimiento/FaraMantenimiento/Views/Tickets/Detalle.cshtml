@@ -74,6 +74,13 @@
                 <div class="col-6 col-md-4"><strong>Activo</strong><div>@(t.FcActivoNombre ?? "—")</div></div>
                 <div class="col-6 col-md-4"><strong>Tipo</strong><div>@t.FcTipoNombre</div></div>
                 <div class="col-6 col-md-4"><strong>Categoría</strong><div>@(string.IsNullOrWhiteSpace(t.FcCategoriaNombre) ? "Sin asignar" : t.FcCategoriaNombre)</div></div>
+                @* Mig 133: categoría contable (Mantenimiento la asigna al evaluar) y fecha programada visible para el solicitante. *@
+                <div class="col-6 col-md-4"><strong>Categoría contable</strong><div>@(string.IsNullOrWhiteSpace(t.FcCategoriaContableNombre) ? "Sin asignar" : t.FcCategoriaContableNombre)</div></div>
+                <div class="col-6 col-md-4"><strong>Fecha programada</strong><div>@if (t.FdFechaProgramada.HasValue) { <span class="fw-semibold text-primary"><i class="ti ti-calendar-event me-1"></i>@t.FdFechaProgramada.Value.ToString("dd/MM/yyyy HH:mm")</span> } else { <span class="text-muted">Por programar</span> }</div></div>
+                @if (string.Equals(t.FcEstadoCodigo, "RECHAZADO", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(t.FcMotivoRechazoNombre))
+                {
+                    <div class="col-12 col-md-8"><strong>Motivo del rechazo</strong><div class="text-danger">@t.FcMotivoRechazoNombre</div></div>
+                }
                 @if (t.FdFechaSugerida.HasValue)
                 {
                     <div class="col-6 col-md-4"><strong>Fecha sugerida</strong><div>@t.FdFechaSugerida.Value.ToString("dd/MM/yyyy HH:mm")</div></div>
@@ -347,10 +354,11 @@
                 @if (a.PuedeCambiarPrioridad) { <button type="button" class="btn @(t.FiPrioridadId.HasValue ? "btn-outline-secondary" : "btn-outline-primary")" data-bs-toggle="modal" data-bs-target="#modalPrioridad" style="min-height:40px">Establecer prioridad</button> }
                 @if (a.PuedeCambiarPrioridad && !t.FiPrioridadId.HasValue)
                 {
-                    <p class="small text-warning-emphasis mb-0 w-100"><i class="ti ti-alert-circle me-1"></i>Sin prioridad: establézcala para calcular el SLA@(a.PuedeAprobar ? " y poder aprobar el ticket" : "").</p>
+                    <p class="small text-warning-emphasis mb-0 w-100"><i class="ti ti-alert-circle me-1"></i>Sin prioridad: establézcala para calcular el SLA@(a.PuedeAprobar ? " y poder aprobar el ticket" : a.PuedeAsignar || a.PuedeIniciar ? " y poder asignar o iniciar el trabajo" : "").</p>
                 }
-                @if (a.PuedeAsignar) { <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalAsignar" style="min-height:40px">Asignar</button> }
-                @if (a.PuedeIniciar) { <button type="button" class="btn btn-primary js-estado" data-estado="EN_PROCESO" style="min-height:40px">Iniciar trabajo</button> }
+                @* Mig 133: sin prioridad tampoco se asigna ni se inicia el trabajo. *@
+                @if (a.PuedeAsignar) { <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalAsignar" style="min-height:40px" @(t.FiPrioridadId.HasValue ? "" : "disabled") title="@(t.FiPrioridadId.HasValue ? "" : "Establezca la prioridad antes de asignar")">Asignar</button> }
+                @if (a.PuedeIniciar) { <button type="button" class="btn btn-primary js-estado" data-estado="EN_PROCESO" style="min-height:40px" @(t.FiPrioridadId.HasValue ? "" : "disabled") title="@(t.FiPrioridadId.HasValue ? "" : "Establezca la prioridad antes de iniciar el trabajo")">Iniciar trabajo</button> }
                 @if (a.PuedePresupuesto) { <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalPresupuesto" style="min-height:40px">Registrar presupuesto</button> }
                 @if (a.PuedeDecidirPresupuesto) { <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalDecidirPresupuesto" style="min-height:40px">Revisar presupuesto</button> }
                 @if (a.PresupuestoRequerido && a.FaltaPresupuestoAprobado && t.FcEstadoCodigo == "ASIGNADO")
@@ -401,6 +409,7 @@
                     }
                     @if (!sinCambio && !string.IsNullOrWhiteSpace(h.FcComentario)) { <div>@h.FcComentario</div> }
                     @if (!string.IsNullOrWhiteSpace(h.FcMotivoEsperaNombre)) { <div class="text-warning">Motivo: @h.FcMotivoEsperaNombre</div> }
+                    @if (!string.IsNullOrWhiteSpace(h.FcMotivoRechazoNombre)) { <div class="text-danger">Motivo del rechazo: @h.FcMotivoRechazoNombre</div> }
                 </li>
             }
             </ul>
@@ -435,8 +444,19 @@
 <div class="modal fade" id="modalRechazo" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
     <div class="modal-header"><h5 class="modal-title">Rechazar ticket</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
     <div class="modal-body">
-        <label class="form-label" for="txtRechazo">Motivo del rechazo</label>
+        @* Mig 133: motivo del catálogo (obligatorio) + comentario; ambos van en el correo al solicitante. *@
+        <label class="form-label" for="selMotivoRechazo">Motivo del rechazo</label>
+        <select id="selMotivoRechazo" class="form-select" required>
+            <option value="" selected>Seleccione...</option>
+            @foreach (var m in Model.MotivosRechazo)
+            {
+                <option value="@m.FiId" title="@m.FcDescripcion">@m.FcNombre</option>
+            }
+        </select>
+        <div class="form-text" id="txtMotivoRechazoDesc"></div>
+        <label class="form-label mt-3" for="txtRechazo">Comentario</label>
         <textarea id="txtRechazo" class="form-control" rows="3" placeholder="Explique al solicitante por qué no se aprueba"></textarea>
+        <div class="form-text">El solicitante recibe por correo el motivo y el comentario.</div>
     </div>
     <div class="modal-footer"><button class="btn btn-danger" id="btnRechazo" style="min-height:40px">Confirmar rechazo</button></div>
 </div></div></div>
@@ -503,6 +523,24 @@
                 }
             }
         </select>
+        @* Mig 133: categoría contable (OPEX / CAPEX), opcional y corregible; sale en Reportes → Costos. *@
+        @if (Model.CategoriasContables.Any() || t.FiCategoriaContableId.HasValue)
+        {
+            <label class="form-label mt-3" for="selCategoriaContable">Categoría contable <span class="text-muted small">(opcional)</span></label>
+            <select id="selCategoriaContable" class="form-select">
+                <option value="">Sin asignar</option>
+                @if (t.FiCategoriaContableId.HasValue && !Model.CategoriasContables.Any(x => x.FiId == t.FiCategoriaContableId))
+                {
+                    <option value="@t.FiCategoriaContableId" selected>@t.FcCategoriaContableNombre</option>
+                }
+                @foreach (var cc in Model.CategoriasContables)
+                {
+                    if (cc.FiId == t.FiCategoriaContableId) { <option value="@cc.FiId" title="@cc.FcDescripcion" selected>@cc.FcNombre</option> }
+                    else { <option value="@cc.FiId" title="@cc.FcDescripcion">@cc.FcNombre</option> }
+                }
+            </select>
+            <div class="form-text">OPEX: gasto de mantenimiento. CAPEX: inversión (sostenimiento o crecimiento).</div>
+        }
     </div>
     <div class="modal-footer"><button class="btn btn-primary" id="btnPrioridad" style="min-height:40px">Guardar</button></div>
 </div></div></div>
@@ -553,10 +591,11 @@
         <div>
             <label class="form-label" for="fdProgramada">Fecha programada de atención</label>
             <div class="input-group">
-                <input type="datetime-local" id="fdProgramada" class="form-control" lang="es" />
+                @* Mig 133: se precarga la fecha actual para que reasignar no la borre sin querer. *@
+                <input type="datetime-local" id="fdProgramada" class="form-control" lang="es" value="@(t.FdFechaProgramada?.ToString("yyyy-MM-ddTHH:mm"))" />
                 <button type="button" class="btn btn-outline-secondary fara-btn-ahora" data-fara-ahora="#fdProgramada" title="Poner la fecha y hora actual" aria-label="Ahora"><i class="ti ti-clock"></i><span class="d-none d-sm-inline ms-1">Ahora</span></button>
             </div>
-            <div class="form-text">Cuándo se planea atender el trabajo (opcional). Se incluye en el correo de asignación al responsable y al solicitante.</div>
+            <div class="form-text">Cuándo se planea atender el trabajo (opcional). Se incluye en el correo de asignación; si cambia, se avisa al solicitante y al responsable.</div>
         </div>
     </div>
     <div class="modal-footer"><button class="btn btn-primary" id="btnAsignar" style="min-height:40px">Asignar</button></div>
@@ -726,15 +765,23 @@
         var est = $(this).data('estado');
         ajaxPost('/Tickets/CambiarEstado', { id:id, estado:est }).then(reloadOk);
     });
+    // Mig 133: motivo de rechazo del catálogo (obligatorio) + comentario.
+    $('#selMotivoRechazo').on('change', function(){
+        $('#txtMotivoRechazoDesc').text($(this).find('option:selected').attr('title') || '');
+    });
     $('#btnRechazo').on('click', function(){
-        ajaxPost('/Tickets/CambiarEstado', { id:id, estado:'RECHAZADO', comentario:$('#txtRechazo').val() }).then(reloadOk);
+        if (!$('#selMotivoRechazo').val()) { FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'Seleccione el motivo del rechazo.' }); return; }
+        ajaxPost('/Tickets/CambiarEstado', { id:id, estado:'RECHAZADO', motivoRechazoId:$('#selMotivoRechazo').val(), comentario:$('#txtRechazo').val() }).then(reloadOk);
     });
     $('#btnEspera').on('click', function(){
         ajaxPost('/Tickets/CambiarEstado', { id:id, estado:'EN_ESPERA', motivoEsperaId:$('#selMotivo').val(), comentario:$('#txtEspera').val() }).then(reloadOk);
     });
     $('#btnPrioridad').on('click', function(){
         if (!$('#selPrioridad').val()) { FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'Seleccione la prioridad.' }); return; }
-        ajaxPost('/Tickets/CambiarPrioridad', { id:id, prioridadId:$('#selPrioridad').val(), categoriaId:$('#selCategoria').val() || null }).then(reloadOk);
+        var datosClasif = { id:id, prioridadId:$('#selPrioridad').val(), categoriaId:$('#selCategoria').val() || null };
+        // Mig 133: la categoría contable solo se envía si el combo existe (si no, el servidor no la toca).
+        if ($('#selCategoriaContable').length) datosClasif.categoriaContableId = $('#selCategoriaContable').val() || '';
+        ajaxPost('/Tickets/CambiarPrioridad', datosClasif).then(reloadOk);
     });
     // Callers: modalAsignar/modalMaterial. API: Buscar*Sap select2. User: "select2 con data-select2-ajax"
     var sapLang = {

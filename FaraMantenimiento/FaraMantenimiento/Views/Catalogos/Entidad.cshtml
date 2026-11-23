@@ -50,6 +50,7 @@
     case "tecnicos": <th>Código</th><th>Nombre</th><th>Categoría</th><th>Usuario</th><th>Estado</th> break;
     case "parametros": <th>Clave</th><th>Valor</th><th>Descripción</th><th>Estado</th> break;
     case "aprobaciones": <th>Nivel</th><th>Nombre</th><th>Aprueba</th><th>Monto límite</th><th>Estado</th> break;
+    case "motivosrechazo": case "contables": <th>Código</th><th>Nombre</th><th>Descripción</th><th>Orden</th><th>Estado</th> break;
 }
 </tr></thead>
 <tbody>
@@ -117,6 +118,11 @@
     case "tecnicos":
         <td data-label="Código">@row.FcCodigo</td><td data-label="Nombre">@row.FcNombre</td><td data-label="Categoría">@row.FcCategoriaNombre</td>
         <td data-label="Usuario">@row.FcUsuarioNombre</td>
+        <td data-label="Estado">@if (activo) { <span class="fara-badge fara-badge-activo">Activo</span> } else { <span class="fara-badge fara-badge-inactivo">Inactivo</span> }</td>
+        break;
+    case "motivosrechazo": case "contables":
+        <td data-label="Código">@row.FcCodigo</td><td data-label="Nombre">@row.FcNombre</td>
+        <td data-label="Descripción">@row.FcDescripcion</td><td data-label="Orden">@row.FiOrden</td>
         <td data-label="Estado">@if (activo) { <span class="fara-badge fara-badge-activo">Activo</span> } else { <span class="fara-badge fara-badge-inactivo">Inactivo</span> }</td>
         break;
     case "parametros":

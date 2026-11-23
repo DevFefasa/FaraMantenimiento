@@ -39,12 +39,20 @@ public class CorreoServicio
         _log = log;
     }
 
-    private sealed record Cuerpo(string Html, string Texto);
+    // Callers: ReporteMensualServicio (Excel adjunto). Schema: JSON {Html,Texto,Adjuntos[{Nombre,Mime,Base64}]}
+    // User: "un Excel adjunto con todos los tickets del mes"
+    private sealed record CuerpoAdjuntoDto(string Nombre, string Mime, string Base64);
+    private sealed record Cuerpo(string Html, string Texto, List<CuerpoAdjuntoDto>? Adjuntos = null);
 
     // ================= Encolar =================
 
     /// <summary>Encola un correo ya armado. Devuelve false si no se pudo (sin lanzar excepción).</summary>
-    public async Task<bool> EncolarAsync(string para, CorreoRender correo, string tipo, int? fiTicketId, int? fiUsuarioId, CancellationToken ct = default)
+    public Task<bool> EncolarAsync(string para, CorreoRender correo, string tipo, int? fiTicketId, int? fiUsuarioId, CancellationToken ct = default) =>
+        EncolarAsync(para, correo, tipo, fiTicketId, fiUsuarioId, null, ct);
+
+    /// <summary>Encola con adjuntos en memoria (Base64 dentro del cuerpo cifrado).</summary>
+    public async Task<bool> EncolarAsync(string para, CorreoRender correo, string tipo, int? fiTicketId, int? fiUsuarioId,
+        IReadOnlyList<CorreoAdjunto>? adjuntos, CancellationToken ct = default)
     {
         try
         {
@@ -53,7 +61,17 @@ public class CorreoServicio
                 _log.LogInformation("Correo {Tipo} omitido: destinatario no válido.", tipo);
                 return false;
             }
-            var cifrado = _protector.Protect(JsonSerializer.Serialize(new Cuerpo(correo.Html, correo.Texto)));
+            List<CuerpoAdjuntoDto>? adjDto = null;
+            if (adjuntos is { Count: > 0 })
+            {
+                adjDto = adjuntos
+                    .Where(a => a.Contenido is { Length: > 0 } && !string.IsNullOrWhiteSpace(a.NombreArchivo))
+                    .Select(a => new CuerpoAdjuntoDto(a.NombreArchivo.Trim(),
+                        string.IsNullOrWhiteSpace(a.Mime) ? "application/octet-stream" : a.Mime,
+                        Convert.ToBase64String(a.Contenido)))
+                    .ToList();
+            }
+            var cifrado = _protector.Protect(JsonSerializer.Serialize(new Cuerpo(correo.Html, correo.Texto, adjDto)));
             var resp = await _repo.EncolarAsync(para, correo.Asunto, cifrado, tipo, FormatoJson, fiTicketId, fiUsuarioId, ct);
             if (!resp.FbSucces)
                 _log.LogWarning("No se encoló el correo {Tipo} del ticket {Ticket}: {Mensaje}", tipo, fiTicketId, resp.FcMensaje);
@@ -94,6 +112,14 @@ public class CorreoServicio
         if (evento == null) return Task.FromResult(0);
         return EncolarTicketAsync(fiTicketId, evento, _ => new[] { GruposCorreo.Solicitante }, comentario, null, cierreAutomatico, fiUsuarioId, ct);
     }
+
+    /// <summary>
+    /// Programación (mig 133): fecha nueva o cambiada con el mismo responsable → solicitante y responsable.
+    /// fechaAnterior: texto de la fecha anterior (solo al reprogramar).
+    /// </summary>
+    public Task<int> EncolarProgramacionAsync(int fiTicketId, bool reprogramado, string? fechaAnterior, int? fiUsuarioId, CancellationToken ct = default) =>
+        EncolarTicketAsync(fiTicketId, reprogramado ? EventosCorreo.TicketReprogramado : EventosCorreo.TicketProgramado,
+            _ => new[] { GruposCorreo.Solicitante, GruposCorreo.Responsable }, fechaAnterior, null, false, fiUsuarioId, ct);
 
     /// <summary>Encuesta no conforme: avisa al responsable y a mantenimiento que el ticket volvió a proceso.</summary>
     public Task<int> EncolarNoConformeAsync(int fiTicketId, string? comentario, int? fiUsuarioId, CancellationToken ct = default) =>
@@ -329,7 +355,15 @@ public class CorreoServicio
 
             try
             {
-                await _sender.EnviarAsync(c.FcPara, c.FcAsunto, cuerpo.Html, cuerpo.Texto, ct);
+                IReadOnlyList<CorreoAdjunto>? adjuntos = null;
+                if (cuerpo.Adjuntos is { Count: > 0 })
+                {
+                    adjuntos = cuerpo.Adjuntos
+                        .Where(a => !string.IsNullOrWhiteSpace(a.Base64) && !string.IsNullOrWhiteSpace(a.Nombre))
+                        .Select(a => new CorreoAdjunto(a.Nombre, a.Mime, Convert.FromBase64String(a.Base64)))
+                        .ToList();
+                }
+                await _sender.EnviarAsync(c.FcPara, c.FcAsunto, cuerpo.Html, cuerpo.Texto, adjuntos, ct);
                 var ok = await _repo.MarcarEnviadoAsync(c.FiId, ct);
                 if (!ok.FbSucces) _log.LogWarning("Correo {Id} enviado pero no se marcó: {Mensaje}", c.FiId, ok.FcMensaje);
                 enviados++;

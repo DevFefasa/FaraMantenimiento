@@ -289,6 +289,12 @@ public class TicketServicio
         // Reunión 2026-11-20: Mantenimiento clasifica al evaluar; sin prioridad no hay SLA, así que no se aprueba.
         if (est == EstadosTicket.Aprobado && !det.Ticket.FiPrioridadId.HasValue)
             return new RespuestaSp { FiCodigo = 400, FcMensaje = "Establezca la prioridad del ticket antes de aprobarlo (botón \"Establecer prioridad\")", FbSucces = false };
+        // Mig 133: tampoco se inicia el trabajo sin prioridad (emergencias y tipos sin aprobación incluidos).
+        if (est == EstadosTicket.EnProceso && det.Ticket.FcEstadoCodigo == EstadosTicket.Asignado && !det.Ticket.FiPrioridadId.HasValue)
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = "Establezca la prioridad del ticket antes de iniciar el trabajo (botón \"Establecer prioridad\")", FbSucces = false };
+        // Mig 133: al rechazar, el motivo del catálogo es obligatorio (el comentario es opcional).
+        if (est == EstadosTicket.Rechazado && fiMotivo is not > 0)
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = "Seleccione el motivo del rechazo", FbSucces = false };
         // Reunión 2026-11-16: si lo atendió un proveedor externo, debe quedar su documento (informe/factura) antes de resolver.
         if (est == EstadosTicket.Resuelto && det.Ticket.FcTipoResponsable == "PROVEEDOR")
         {
@@ -310,15 +316,75 @@ public class TicketServicio
         var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
         if (!det.Cabecera.FbSucces) return det.Cabecera;
         if (!acciones.PuedeAsignar) return new RespuestaSp { FiCodigo = 403, FcMensaje = "No tiene permiso para asignar", FbSucces = false };
+        // Mig 133: sin prioridad no hay SLA; no se asigna.
+        if (det.Ticket != null && !det.Ticket.FiPrioridadId.HasValue)
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = "Establezca la prioridad del ticket antes de asignarlo (botón \"Establecer prioridad\")", FbSucces = false };
         // Responsable anterior (antes de reasignar) para avisarle que ya no atiende el ticket.
         var anteriores = await _correos.ResponsablesActualesAsync(fiTicketId);
         var resp = await _tickets.AsignarAsync(fiTicketId, tipo, tecnicoId, proveedorId, proveedorSapCodigo, proveedorSapNombre, programada, fiUsuarioId, ct);
         if (resp.FbSucces)
         {
-            await _correos.EncolarTicketAsignadoAsync(fiTicketId, fiUsuarioId);
-            await _correos.EncolarResponsableRetiradoAsync(fiTicketId, anteriores, fiUsuarioId);
+            // Mig 133: si cambió el responsable (o es la primera asignación) va el correo de asignación, que ya trae la
+            // fecha programada. Si el responsable es el mismo y solo cambió la fecha, se avisa la (re)programación.
+            var cambioResponsable = BoolDe(resp.FjData, "cambioResponsable") ?? true;
+            var primera = BoolDe(resp.FjData, "primeraAsignacion") ?? false;
+            var programacion = TextoDe(resp.FjData, "programacion");
+            if (cambioResponsable || primera)
+            {
+                await _correos.EncolarTicketAsignadoAsync(fiTicketId, fiUsuarioId);
+                await _correos.EncolarResponsableRetiradoAsync(fiTicketId, anteriores, fiUsuarioId);
+            }
+            else if (programacion is "PROGRAMADA" or "REPROGRAMADA" or "QUITADA")
+            {
+                var anterior = DateTime.TryParse(TextoDe(resp.FjData, "fechaProgramadaAnterior"), out var fa)
+                    ? fa.ToString("dd/MM/yyyy HH:mm") : null;
+                await _correos.EncolarProgramacionAsync(fiTicketId, programacion != "PROGRAMADA", anterior, fiUsuarioId);
+            }
         }
         return resp;
+    }
+
+    /// <summary>Mantenimiento, Jefatura y ADMIN ven todos los trabajos programados (mig 133).</summary>
+    public static bool VeTodosLosProgramados(string? rol) => EsMant(rol) || EsJefatura(rol);
+
+    private static string? TextoDe(string? fjData, string clave)
+    {
+        if (string.IsNullOrWhiteSpace(fjData)) return null;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(fjData);
+            return doc.RootElement.TryGetProperty(clave, out var el) && el.ValueKind == System.Text.Json.JsonValueKind.String ? el.GetString() : null;
+        }
+        catch (System.Text.Json.JsonException) { return null; }
+    }
+
+    private static bool? BoolDe(string? fjData, string clave)
+    {
+        if (string.IsNullOrWhiteSpace(fjData)) return null;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(fjData);
+            if (!doc.RootElement.TryGetProperty(clave, out var el)) return null;
+            return el.ValueKind switch
+            {
+                System.Text.Json.JsonValueKind.True => true,
+                System.Text.Json.JsonValueKind.False => false,
+                _ => null
+            };
+        }
+        catch (System.Text.Json.JsonException) { return null; }
+    }
+
+    /// <summary>
+    /// Próximos trabajos programados (mig 133) para Inicio, Dashboard y la campana. Mantenimiento, Jefatura y ADMIN
+    /// (o quien ve todos/bandeja) ven todos; el solicitante, los suyos y los de su sucursal.
+    /// </summary>
+    public async Task<List<TicketProgramadoModelo>> ProgramadosAsync(int fiUsuarioId, string? rol, bool verTodos, int? fiSucursalId,
+        int dias = 30, int limite = 10, CancellationToken ct = default)
+    {
+        var todos = verTodos || VeTodosLosProgramados(rol);
+        var r = await _tickets.ProgramadosListarAsync(fiUsuarioId, todos, fiSucursalId, dias, limite, ct);
+        return r.FbSucces ? r.Datos.ToList() : new List<TicketProgramadoModelo>();
     }
 
     public async Task<RespuestaSp> CambiarPrioridadAsync(int fiTicketId, int fiPrioridadId, int fiUsuarioId, string? rol, CancellationToken ct = default)
@@ -333,7 +399,8 @@ public class TicketServicio
     /// Clasificación al evaluar (reunión 2026-11-20): prioridad (obligatoria si el ticket no tiene) y categoría
     /// (opcional, corregible). Solo se llama a cada SP si el valor cambió.
     /// </summary>
-    public async Task<RespuestaSp> ClasificarAsync(int fiTicketId, int? fiPrioridadId, int? fiCategoriaId, int fiUsuarioId, string? rol, CancellationToken ct = default)
+    public async Task<RespuestaSp> ClasificarAsync(int fiTicketId, int? fiPrioridadId, int? fiCategoriaId, int fiUsuarioId, string? rol, CancellationToken ct = default,
+        int? fiCategoriaContableId = null, bool cambiarCategoriaContable = false)
     {
         var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
         if (!det.Cabecera.FbSucces || det.Ticket == null) return det.Cabecera;
@@ -363,6 +430,20 @@ public class TicketServicio
             }
             ultima = rc;
             mensajes.Add(rc.FcMensaje);
+        }
+        // Mig 133: categoría contable (OPEX / CAPEX), opcional y corregible.
+        fiCategoriaContableId = fiCategoriaContableId is > 0 ? fiCategoriaContableId : null;
+        if (cambiarCategoriaContable && fiCategoriaContableId != t.FiCategoriaContableId)
+        {
+            var rcc = await _tickets.CambiarCategoriaContableAsync(fiTicketId, fiCategoriaContableId, fiUsuarioId, ct);
+            if (!rcc.FbSucces)
+            {
+                if (ultima == null) return rcc;
+                rcc.FcMensaje = $"{string.Join(". ", mensajes)}, pero no se pudo guardar la categoría contable: {rcc.FcMensaje}";
+                return rcc;
+            }
+            ultima = rcc;
+            mensajes.Add(rcc.FcMensaje);
         }
         if (ultima == null) return new RespuestaSp { FiCodigo = 200, FcMensaje = "No hubo cambios", FbSucces = true };
         ultima.FcMensaje = string.Join(". ", mensajes);
