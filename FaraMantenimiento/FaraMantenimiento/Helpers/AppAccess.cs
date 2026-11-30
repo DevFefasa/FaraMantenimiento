@@ -18,6 +18,9 @@ public static class AppAccess
     /// <summary>Política de rate limiting para login y cambio de clave.</summary>
     public const string PoliticaLogin = "login";
 
+    /// <summary>Pedir el reto del biométrico: límite aparte, para que cada entrada cuente como un solo intento de login.</summary>
+    public const string PoliticaReto = "login-reto";
+
     // El rol y los permisos los refresca PermisosClaimsTransformation en cada petición.
     public static bool TienePermiso(ClaimsPrincipal user, string pantalla) =>
         user.Identity?.IsAuthenticated == true &&

@@ -80,7 +80,7 @@ public class WebAuthnController : Controller
     public async Task<IActionResult> Eliminar(int id, CancellationToken ct) =>
         Responder(await _webAuthn.DesactivarAsync(id, FiUsuarioId, Ip, ct));
 
-    [HttpPost, AllowAnonymous, ValidateAntiForgeryToken, EnableRateLimiting(AppAccess.PoliticaLogin)]
+    [HttpPost, AllowAnonymous, ValidateAntiForgeryToken, EnableRateLimiting(AppAccess.PoliticaReto)]
     public IActionResult EntrarOpciones()
     {
         var (cab, retoId, opciones) = _webAuthn.IniciarEntrada();
