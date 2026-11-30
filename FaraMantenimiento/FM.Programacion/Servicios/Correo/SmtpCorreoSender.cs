@@ -3,6 +3,7 @@ using System.Net.Mail;
 using System.Net.Mime;
 using System.Text;
 using System.Text.RegularExpressions;
+using FM.OrigenDatos.Repositorios;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -23,7 +24,8 @@ public sealed record CorreoAdjunto(string NombreArchivo, string Mime, byte[] Con
 
 /// <summary>
 /// Envío SMTP (System.Net.Mail) con alternativa texto + HTML y logo incrustado (cid).
-/// Con Smtp:CorreoPruebas todo correo se desvía a ese buzón; en Development es obligatorio.
+/// El administrador elige en Seguridad > Correos si todo va al buzón de pruebas o a cada persona.
+/// En Development siempre se desvía a Smtp:CorreoPruebas.
 /// La contraseña nunca se registra.
 /// </summary>
 public sealed class SmtpCorreoSender : ISmtpCorreoSender
@@ -31,9 +33,11 @@ public sealed class SmtpCorreoSender : ISmtpCorreoSender
     private readonly IOptions<SmtpOptions> _opciones;
     private readonly IWebHostEnvironment _entorno;
     private readonly ILogger<SmtpCorreoSender> _log;
+    private readonly CorreoRepositorio _repo;
 
-    public SmtpCorreoSender(IOptions<SmtpOptions> opciones, IWebHostEnvironment entorno, ILogger<SmtpCorreoSender> log)
+    public SmtpCorreoSender(IOptions<SmtpOptions> opciones, IWebHostEnvironment entorno, ILogger<SmtpCorreoSender> log, CorreoRepositorio repo)
     {
+        _repo = repo;
         _opciones = opciones;
         _entorno = entorno;
         _log = log;
@@ -50,10 +54,17 @@ public sealed class SmtpCorreoSender : ISmtpCorreoSender
             throw new InvalidOperationException("No hay correos válidos en el destinatario.");
 
         var pruebas = (cfg.CorreoPruebas ?? "").Trim();
-        if (_entorno.IsDevelopment() && string.IsNullOrWhiteSpace(pruebas))
-            throw new InvalidOperationException("En Development falta Smtp:CorreoPruebas; no se envía a destinatarios reales.");
+        var desviar = true;
+        if (!_entorno.IsDevelopment())
+        {
+            // Se lee en cada envío para que el cambio aplique de inmediato. Solo REAL explícito llega a las personas.
+            var conf = (await _repo.ConfiguracionObtenerAsync(ct)).Datos.FirstOrDefault()
+                ?? throw new InvalidOperationException("No se pudo leer el modo de envío de correos.");
+            pruebas = conf.FcCorreoPruebas.Trim();
+            desviar = conf.FcModo != "REAL";
+        }
 
-        if (!string.IsNullOrWhiteSpace(pruebas))
+        if (desviar)
         {
             // Modo pruebas: el destinatario real solo se informa.
             var original = string.Join(", ", destinatarios);
@@ -66,7 +77,7 @@ public sealed class SmtpCorreoSender : ISmtpCorreoSender
             cuerpoTexto = $"[Correo de prueba. Destinatario real: {original}]\n\n{cuerpoTexto}";
             destinatarios = CorreoLista.ExtraerValidos(pruebas);
             if (destinatarios.Count == 0)
-                throw new InvalidOperationException("Smtp:CorreoPruebas no es un correo válido.");
+                throw new InvalidOperationException("El buzón de pruebas no es un correo válido.");
         }
 
         using var mensaje = new MailMessage

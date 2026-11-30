@@ -10,6 +10,18 @@ public class CorreoRepositorio
 
     public CorreoRepositorio(IEjecutorSp sp) => _sp = sp;
 
+    public Task<RespuestaSp<CorreoConfiguracionModelo>> ConfiguracionObtenerAsync(CancellationToken ct = default) =>
+        _sp.EjecutarAsync<CorreoConfiguracionModelo>("sp_correo_configuracion_obtener", null, ct);
+
+    public Task<RespuestaSp> ConfiguracionGuardarAsync(string modo, string correoPruebas, int fiUsuarioId, string? ip, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_correo_configuracion_guardar", new
+        {
+            p_fcModo = modo,
+            p_fcCorreoPruebas = correoPruebas,
+            p_fiUsuarioId = fiUsuarioId,
+            p_fcIp = ip
+        }, ct);
+
     public Task<RespuestaSp> EncolarAsync(string para, string asunto, string cuerpoCifrado, string tipo, string formato,
         int? fiTicketId, int? fiUsuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_correo_encolar", new

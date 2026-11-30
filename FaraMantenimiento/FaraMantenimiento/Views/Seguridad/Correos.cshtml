@@ -1,0 +1,46 @@
+@model FM.OrigenDatos.Modelos.Correo.CorreoConfiguracionModelo
+@{
+    ViewData["Title"] = "Envío de correos";
+    ViewData["SeguridadTab"] = "correos";
+    ViewData["SinTarjeta"] = true;
+    var real = Model.FcModo == "REAL";
+}
+<div class="admin-page" data-page="seguridad-correos">
+    <div class="admin-page-toolbar">
+        <div class="admin-page-toolbar__title">
+            <h1 class="fs-5 mb-1">Envío de correos</h1>
+            <p class="text-muted mb-0">Elige a dónde llegan los correos del sistema. El cambio aplica de inmediato.</p>
+        </div>
+    </div>
+    <partial name="_SeguridadNav" />
+
+    <div class="card admin-surface">
+        <div class="card-body">
+            <form method="post" asp-action="Correos" class="row g-3"
+                  data-fara-confirmar="Se cambiará a dónde llegan los correos, incluidos los que están pendientes de enviar.">
+                @Html.AntiForgeryToken()
+                <div class="col-12">
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="radio" name="modo" id="modoPrueba" value="PRUEBA" checked="@(!real)" required />
+                        <label class="form-check-label" for="modoPrueba">Al buzón de pruebas (nadie más los recibe)</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="modo" id="modoReal" value="REAL" checked="@real" />
+                        <label class="form-check-label" for="modoReal">A cada persona (correos reales)</label>
+                    </div>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="correoPruebas">Buzón de pruebas</label>
+                    <input type="email" class="form-control" name="correoPruebas" id="correoPruebas" value="@Model.FcCorreoPruebas" maxlength="250" required />
+                </div>
+                @if (Model.FdModificado != null)
+                {
+                    <div class="col-12 text-muted">Último cambio: @Model.FdModificado.Value.ToString("dd/MM/yyyy HH:mm") · @Model.FcModificadoPor</div>
+                }
+                <div class="col-12 admin-form-actions">
+                    <button type="submit" class="btn btn-primary btn-sm admin-cta"><i class="ti ti-device-floppy" aria-hidden="true"></i> Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

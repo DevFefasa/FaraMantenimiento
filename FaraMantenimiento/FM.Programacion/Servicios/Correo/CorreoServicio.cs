@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using FM.OrigenDatos.Conexion;
 using FM.OrigenDatos.Modelos.Correo;
 using FM.OrigenDatos.Repositorios;
 using FM.Programacion.Constantes;
@@ -345,6 +346,15 @@ public class CorreoServicio
         return res;
     }
 
+    // ================= Configuración =================
+
+    public Task<RespuestaSp<CorreoConfiguracionModelo>> ConfiguracionObtenerAsync(CancellationToken ct = default) =>
+        _repo.ConfiguracionObtenerAsync(ct);
+
+    /// <summary>Solo ADMIN: lo valida también el SP.</summary>
+    public Task<RespuestaSp> ConfiguracionGuardarAsync(string modo, string correoPruebas, int fiUsuarioId, string? ip, CancellationToken ct = default) =>
+        _repo.ConfiguracionGuardarAsync(modo, correoPruebas, fiUsuarioId, ip, ct);
+
     // ================= Enviar =================
 
     /// <summary>Envía los pendientes y los marca enviados o con error (reintento con espera creciente).</summary>
@@ -360,6 +370,13 @@ public class CorreoServicio
             || string.IsNullOrWhiteSpace(_cfg.Usuario) || string.IsNullOrWhiteSpace(_cfg.Password))
         {
             _log.LogWarning("SMTP incompleto (Host/Remitente/Usuario/Password); se omite esta corrida.");
+            return 0;
+        }
+
+        // Sin modo de envío no se toca la bandeja (no gasta reintentos).
+        if (!_entorno.IsDevelopment() && (await _repo.ConfiguracionObtenerAsync(ct)).Datos.Count == 0)
+        {
+            _log.LogWarning("No se pudo leer el modo de envío de correos; se omite esta corrida.");
             return 0;
         }
 

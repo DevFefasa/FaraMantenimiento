@@ -19,8 +19,8 @@ public sealed class SmtpOptions
     public string NombreRemitente { get; set; } = "FaraFix · FEFASA";
 
     /// <summary>
-    /// Buzón de pruebas: si tiene valor, TODO correo va solo ahí (el destinatario real se indica en asunto y cuerpo).
-    /// En Development es obligatorio: sin él no se envía nada.
+    /// Solo Development: TODO correo va a este buzón; sin él no se envía nada.
+    /// En el servidor manda la pantalla Seguridad > Correos (tabla correoconfiguracion).
     /// </summary>
     public string CorreoPruebas { get; set; } = "";
 

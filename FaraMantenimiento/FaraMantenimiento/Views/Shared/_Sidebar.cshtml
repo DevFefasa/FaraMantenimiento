@@ -214,6 +214,15 @@
                                     <span class="hide-menu">Permisos</span>
                                 </a>
                             </li>
+                            @if (User.IsInRole(FM.Programacion.Constantes.Roles.Admin))
+                            {
+                                <li class="sidebar-item">
+                                    <a href="/Seguridad/Correos" class="sidebar-link">
+                                        <span class="sidebar-icon"></span>
+                                        <span class="hide-menu">Correos</span>
+                                    </a>
+                                </li>
+                            }
                         </ul>
                     </li>
                 }

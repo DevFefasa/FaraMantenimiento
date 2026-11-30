@@ -6,6 +6,7 @@ using FM.OrigenDatos.Conexion;
 using FM.OrigenDatos.Modelos.Seguridad;
 using FM.Programacion.Constantes;
 using FM.Programacion.Servicios;
+using FM.Programacion.Servicios.Correo;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -37,6 +38,27 @@ public class SeguridadController : Controller
             return Json(resp);
         TempData[resp.FbSucces ? "Exito" : "Error"] = resp.FcMensaje;
         return RedirectToAction(redirectAction, routeValues);
+    }
+
+    /// <summary>Envío de correos: buzón de pruebas o reales. Solo ADMIN.</summary>
+    [HttpGet]
+    public async Task<IActionResult> Correos([FromServices] CorreoServicio correos, CancellationToken ct)
+    {
+        if (!User.IsInRole(FM.Programacion.Constantes.Roles.Admin)) return Forbid();
+        var r = await correos.ConfiguracionObtenerAsync(ct);
+        if (r.Datos.FirstOrDefault() is { } conf) return View(conf);
+        TempData["Error"] = r.FcMensaje;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Correos([FromServices] CorreoServicio correos, string? modo, string? correoPruebas, CancellationToken ct)
+    {
+        if (!User.IsInRole(FM.Programacion.Constantes.Roles.Admin)) return Forbid();
+        var r = await correos.ConfiguracionGuardarAsync(modo ?? "", correoPruebas ?? "", ActorId,
+            HttpContext.Connection.RemoteIpAddress?.ToString(), ct);
+        TempData[r.FbSucces ? "Exito" : "Error"] = r.FcMensaje;
+        return RedirectToAction(nameof(Correos));
     }
 
     [HttpGet]
