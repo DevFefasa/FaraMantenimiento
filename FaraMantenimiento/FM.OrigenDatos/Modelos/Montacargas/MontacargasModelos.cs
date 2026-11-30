@@ -17,6 +17,8 @@ public class MontacargasModelo
     public string? FcActivoCodigo { get; set; }
     public string? FcMarca { get; set; }
     public string? FcModelo { get; set; }
+    public string? FcBodega { get; set; }
+    public string? FcCombustible { get; set; }
     public decimal FnHorometro { get; set; }
     public bool FbActivo { get; set; }
     public DateTime? FdUltimaInspeccion { get; set; }

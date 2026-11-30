@@ -148,14 +148,14 @@ public class MontacargasServicio
     }
 
     public Task<RespuestaSp> GuardarAsync(int? fiId, string? fcCodigo, string? fcNombre, int fiSucursalId, int? fiUbicacionId,
-        int? fiActivoId, string? fcMarca, string? fcModelo, decimal? fnHorometro, int fiUsuarioId, CancellationToken ct = default)
+        int? fiActivoId, string? fcMarca, string? fcModelo, decimal? fnHorometro, string? fcBodega, string? fcCombustible, int fiUsuarioId, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(fcCodigo) || string.IsNullOrWhiteSpace(fcNombre))
             return Task.FromResult(Error(400, "El código y el nombre son obligatorios"));
         if (fiSucursalId <= 0)
             return Task.FromResult(Error(400, "La sucursal es obligatoria"));
         return _repo.GuardarAsync(fiId, fcCodigo.Trim(), fcNombre.Trim(), fiSucursalId, fiUbicacionId, fiActivoId,
-            fcMarca, fcModelo, fnHorometro ?? 0, fiUsuarioId, ct);
+            fcMarca, fcModelo, fnHorometro ?? 0, fcBodega, fcCombustible, fiUsuarioId, ct);
     }
 
     public Task<RespuestaSp> ActivarAsync(int fiId, bool activo, int fiUsuarioId, CancellationToken ct = default) =>

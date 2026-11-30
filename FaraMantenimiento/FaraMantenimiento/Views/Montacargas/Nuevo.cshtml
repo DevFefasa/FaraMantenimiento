@@ -57,8 +57,8 @@
                                 {
                                     <option value="@e.FiId" selected="@(e.FiId == m.FiMontacargasId)"
                                             data-sucursal-id="@e.FiSucursalId" data-sucursal="@e.FcSucursalNombre"
-                                            data-ubicacion="@e.FcUbicacionNombre" data-horometro="@e.FnHorometro.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)"
-                                            data-inspeccion-hoy="@(e.FbInspeccionHoy ? "1" : "0")">@e.FcNombre (@e.FcCodigo)</option>
+                                            data-ubicacion="@(e.FcBodega ?? e.FcUbicacionNombre)" data-horometro="@e.FnHorometro.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)"
+                                            data-inspeccion-hoy="@(e.FbInspeccionHoy ? "1" : "0")">@(e.FcNombre.Contains(e.FcCodigo) ? e.FcNombre : $"{e.FcNombre} ({e.FcCodigo})")@(e.FcMarca is { Length: > 0 } ? " · " + e.FcMarca : "")</option>
                                 }
                             </optgroup>
                         }

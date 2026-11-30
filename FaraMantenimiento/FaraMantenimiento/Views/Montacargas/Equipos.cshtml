@@ -31,12 +31,12 @@
 <table class="table table-hover align-middle fara-tabla-movil mb-0" data-fara-tabla>
     <thead><tr>
         <th class="fara-col-accion">Acciones</th>
-        <th>Código</th><th>Nombre</th><th>Sucursal</th><th>Bodega / área</th><th>Horómetro</th><th>Última inspección</th><th>Estado</th>
+        <th>Código</th><th>Nombre</th><th>Sucursal</th><th>Bodega</th><th>Marca</th><th>Combustible</th><th>Horómetro</th><th>Última inspección</th><th>Estado</th>
     </tr></thead>
     <tbody>
     @if (Model.Count == 0)
     {
-        <tr><td colspan="8" class="text-muted">No hay montacargas registrados.</td></tr>
+        <tr><td colspan="10" class="text-muted">No hay montacargas registrados.</td></tr>
     }
     @foreach (var e in Model)
     {
@@ -55,7 +55,9 @@
             <td data-label="Código">@e.FcCodigo</td>
             <td data-label="Nombre">@e.FcNombre</td>
             <td data-label="Sucursal">@e.FcSucursalNombre</td>
-            <td data-label="Bodega / área">@(e.FcUbicacionNombre ?? "—")</td>
+            <td data-label="Bodega">@(e.FcBodega ?? e.FcUbicacionNombre ?? "—")</td>
+            <td data-label="Marca">@(e.FcMarca ?? "—")</td>
+            <td data-label="Combustible">@(e.FcCombustible ?? "—")</td>
             <td data-label="Horómetro" data-orden="@e.FnHorometro">@e.FnHorometro.ToString("0.0") h</td>
             <td data-label="Última inspección" data-orden="@(e.FdUltimaInspeccion?.ToString("yyyyMMddHHmm") ?? "0")">
                 @if (e.FdUltimaInspeccion.HasValue)

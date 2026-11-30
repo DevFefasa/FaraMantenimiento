@@ -10,11 +10,11 @@
     <input type="hidden" name="FiId" value="@Model.FiId" />
     <div class="col-12 col-md-5">
         <label class="form-label" for="EqCodigo">Código</label>
-        <input class="form-control" id="EqCodigo" name="FcCodigo" value="@Model.FcCodigo" required maxlength="30" placeholder="Ej.: CA5-MC-03" />
+        <input class="form-control" id="EqCodigo" name="FcCodigo" value="@Model.FcCodigo" required maxlength="30" placeholder="Ej.: M62" />
     </div>
     <div class="col-12 col-md-7">
         <label class="form-label" for="EqNombre">Nombre</label>
-        <input class="form-control" id="EqNombre" name="FcNombre" value="@Model.FcNombre" required maxlength="150" placeholder="Ej.: Montacargas 3 · Planta CA5" />
+        <input class="form-control" id="EqNombre" name="FcNombre" value="@Model.FcNombre" required maxlength="150" placeholder="Ej.: Montacargas M62" />
     </div>
     <div class="col-12 col-md-6">
         <label class="form-label" for="EqSucursalId">Sucursal</label>
@@ -27,7 +27,7 @@
         </select>
     </div>
     <div class="col-12 col-md-6">
-        <label class="form-label" for="EqUbicacionId">Bodega / área</label>
+        <label class="form-label" for="EqUbicacionId">Área de la sucursal</label>
         <select class="form-select" id="EqUbicacionId" name="FiUbicacionId" data-actual="@Model.FiUbicacionId">
             <option value="">(Opcional)</option>
         </select>
@@ -42,6 +42,15 @@
     <div class="col-12 col-md-6">
         <label class="form-label" for="EqHorometro">Horómetro actual</label>
         <input type="number" class="form-control" id="EqHorometro" name="FnHorometro" step="0.1" min="0" value="@Model.FnHorometro?.ToString(inv)" />
+    </div>
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="EqBodega">Bodega</label>
+        <input class="form-control" id="EqBodega" name="FcBodega" value="@Model.FcBodega" maxlength="150" placeholder="Ej.: 3004" />
+    </div>
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="EqCombustible">Combustible</label>
+        <input class="form-control" id="EqCombustible" name="FcCombustible" value="@Model.FcCombustible" maxlength="40" list="mc-combustibles" autocomplete="off" />
+        <datalist id="mc-combustibles"><option value="Gas LP"></option><option value="Diésel"></option><option value="Eléctrico"></option></datalist>
     </div>
     <div class="col-12 col-md-6">
         <label class="form-label" for="EqMarca">Marca</label>

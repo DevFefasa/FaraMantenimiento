@@ -36,7 +36,7 @@ public class MontacargasRepositorio
         _sp.EjecutarAsync<MontacargasModelo>("sp_montacargas_obtener", new { p_fiId = fiId }, ct);
 
     public Task<RespuestaSp> GuardarAsync(int? fiId, string fcCodigo, string fcNombre, int fiSucursalId, int? fiUbicacionId,
-        int? fiActivoId, string? fcMarca, string? fcModelo, decimal fnHorometro, int fiUsuarioId, CancellationToken ct = default) =>
+        int? fiActivoId, string? fcMarca, string? fcModelo, decimal fnHorometro, string? fcBodega, string? fcCombustible, int fiUsuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_montacargas_guardar", new
         {
             p_fiId = fiId ?? 0,
@@ -47,6 +47,8 @@ public class MontacargasRepositorio
             p_fiActivoId = fiActivoId,
             p_fcMarca = fcMarca,
             p_fcModelo = fcModelo,
+            p_fcBodega = fcBodega,
+            p_fcCombustible = fcCombustible,
             p_fnHorometro = fnHorometro,
             p_fiUsuarioId = fiUsuarioId
         }, ct);

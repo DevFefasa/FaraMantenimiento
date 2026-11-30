@@ -108,5 +108,7 @@ public class MontacargasEquipoViewModel
     public int? FiActivoId { get; set; }
     public string? FcMarca { get; set; }
     public string? FcModelo { get; set; }
+    public string? FcBodega { get; set; }
+    public string? FcCombustible { get; set; }
     public decimal? FnHorometro { get; set; }
 }

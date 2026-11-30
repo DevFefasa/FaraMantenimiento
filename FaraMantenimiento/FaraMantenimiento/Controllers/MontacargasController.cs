@@ -419,7 +419,7 @@ public class MontacargasController : Controller
         {
             FiId = m.FiId, FcCodigo = m.FcCodigo, FcNombre = m.FcNombre, FiSucursalId = m.FiSucursalId,
             FiUbicacionId = m.FiUbicacionId, FiActivoId = m.FiActivoId, FcMarca = m.FcMarca, FcModelo = m.FcModelo,
-            FnHorometro = m.FnHorometro
+            FnHorometro = m.FnHorometro, FcBodega = m.FcBodega, FcCombustible = m.FcCombustible
         };
         return Request.EsModal() ? PartialView("_FormularioEquipo", vm) : View("FormularioEquipo", vm);
     }
@@ -429,7 +429,7 @@ public class MontacargasController : Controller
     public async Task<IActionResult> GuardarEquipo(MontacargasEquipoViewModel vm, CancellationToken ct)
     {
         var resp = await _montacargas.GuardarAsync(vm.FiId, vm.FcCodigo, vm.FcNombre, vm.FiSucursalId, vm.FiUbicacionId,
-            vm.FiActivoId, vm.FcMarca, vm.FcModelo, vm.FnHorometro, UsuarioId, ct);
+            vm.FiActivoId, vm.FcMarca, vm.FcModelo, vm.FnHorometro, vm.FcBodega, vm.FcCombustible, UsuarioId, ct);
         if (Request.EsModal()) return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
         TempData[resp.FbSucces ? "Exito" : "Error"] = resp.FcMensaje;
         return RedirectToAction(nameof(Equipos));
