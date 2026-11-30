@@ -29,6 +29,7 @@ public class MontacargasOpcionModelo
     public string FcGrupo { get; set; } = "";
     public string FcCodigo { get; set; } = "";
     public string FcNombre { get; set; } = "";
+    public string FcRespuesta { get; set; } = "BUENO_MALO";
     public int FiOrden { get; set; }
     public bool FbObligatorio { get; set; }
 }
@@ -85,6 +86,7 @@ public class MontacargasRegistroDetalleModelo
     public string FcGrupo { get; set; } = "";
     public string FcCodigo { get; set; } = "";
     public string FcNombre { get; set; } = "";
+    public string FcRespuesta { get; set; } = "BUENO_MALO";
     public int FiOrden { get; set; }
     public string FcValor { get; set; } = "";
 }

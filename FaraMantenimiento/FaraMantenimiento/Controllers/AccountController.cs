@@ -34,9 +34,9 @@ public class AccountController : Controller
         var (cab, usuario, debeCrearClave, entroPorLocal) = await _seguridad.AutenticarAsync(model.Usuario, model.Contrasena, Ip);
         if (!cab.FbSucces || usuario == null)
         {
-            ModelState.AddModelError(string.Empty, string.IsNullOrWhiteSpace(cab.FcMensaje)
+            TempData["Error"] = string.IsNullOrWhiteSpace(cab.FcMensaje)
                 ? "Usuario o contraseña incorrectos."
-                : cab.FcMensaje);
+                : cab.FcMensaje;
             return View(model);
         }
 

@@ -248,6 +248,23 @@ document.addEventListener('click', function (e) {
         }
     });
 
+    // Formularios que piden confirmación con SweetAlert antes de enviarse.
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        var msg = form.getAttribute && form.getAttribute('data-fara-confirmar');
+        if (!msg || form.dataset.confirmado) return;
+        e.preventDefault();
+        e.stopPropagation();
+        Swal.fire({
+            icon: 'warning', title: 'Atención', text: msg,
+            showCancelButton: true, confirmButtonText: 'Continuar', cancelButtonText: 'Cancelar'
+        }).then(function (r) {
+            if (!r.isConfirmed) return;
+            form.dataset.confirmado = '1';
+            form.requestSubmit();
+        });
+    }, true);
+
     // Con error de validación, jquery.validate corta el evento y aquí no llega (o llega con defaultPrevented).
     document.addEventListener('submit', function (e) {
         var form = e.target;

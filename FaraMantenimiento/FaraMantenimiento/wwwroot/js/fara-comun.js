@@ -28,10 +28,7 @@
     function mostrarMensaje(resp, fallbackOk, fallbackError) {
         var ok = !!(resp && (resp.fbSucces === true || resp.fbSucces === 1 || resp.fbSucces === '1' || resp.FbSucces === true));
         var msg = (resp && (resp.fcMensaje || resp.FcMensaje)) || (ok ? (fallbackOk || 'Operación correcta') : (fallbackError || 'Ocurrió un error'));
-        if (!window.Swal) {
-            window.alert(msg);
-            return Promise.resolve({ isConfirmed: true });
-        }
+        if (!window.Swal) return Promise.resolve({ isConfirmed: true });
         if (ok) return toast(true, msg);
         return Swal.fire({
             icon: ok ? 'success' : 'error',

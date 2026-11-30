@@ -43,7 +43,7 @@
                                 <a class="btn btn-sm btn-outline-primary admin-cta" asp-action="Pantalla" asp-route-id="@p.FiId"
                                    data-fara-modal data-fara-titulo="Editar pantalla">Editar</a>
                                 <form asp-action="ActivarPantalla" method="post" class="d-inline"
-                                      onsubmit="@(sistema && p.FbActivo ? "return confirm('Esta pantalla es del sistema. Desactivarla puede afectar el menú. ¿Continuar?');" : null)">
+                                      data-fara-confirmar="@(sistema && p.FbActivo ? "Esta pantalla es del sistema. Desactivarla puede afectar el menú. ¿Continuar?" : null)">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="id" value="@p.FiId" />
                                     <input type="hidden" name="activo" value="@(!p.FbActivo)" />

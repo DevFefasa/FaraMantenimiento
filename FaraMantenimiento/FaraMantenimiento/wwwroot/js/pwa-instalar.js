@@ -71,7 +71,6 @@
             '<li class="mb-2">Elija <strong>"Agregar a inicio"</strong>.</li>' +
             '<li>Toque <strong>Agregar</strong>. FaraFix aparecerá en su pantalla de inicio.</li></ol>';
         if (window.Swal) Swal.fire({ title: 'Instalar FaraFix', html: html, confirmButtonText: 'Entendido' });
-        else window.alert('En Safari: Compartir → "Agregar a inicio" → Agregar.');
     }
 
     function instalar() {

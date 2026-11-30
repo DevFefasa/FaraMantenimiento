@@ -116,13 +116,14 @@
                     @foreach (var it in items)
                     {
                         var val = Chk(it.FiId);
+                        var siNo = it.FcRespuesta == "SI_NO";
                         <div class="fara-chk-item" data-obligatorio="@(it.FbObligatorio ? "1" : "0")">
                             <div class="fara-chk-nombre">@it.FcNombre</div>
                             <div class="fara-chk-botones" role="radiogroup" aria-label="@it.FcNombre">
                                 <input type="radio" class="btn-check" name="Chk[@it.FiId]" id="chk_@(it.FiId)_b" value="BUENO" checked="@(val == "BUENO")" required="@it.FbObligatorio" autocomplete="off" />
-                                <label class="btn btn-outline-success" for="chk_@(it.FiId)_b">Bueno</label>
+                                <label class="btn btn-outline-success" for="chk_@(it.FiId)_b">@(siNo ? "No" : "Bueno")</label>
                                 <input type="radio" class="btn-check" name="Chk[@it.FiId]" id="chk_@(it.FiId)_m" value="MALO" checked="@(val == "MALO")" autocomplete="off" />
-                                <label class="btn btn-outline-danger" for="chk_@(it.FiId)_m">Malo</label>
+                                <label class="btn btn-outline-danger" for="chk_@(it.FiId)_m">@(siNo ? "Sí" : "Malo")</label>
                                 <input type="radio" class="btn-check" name="Chk[@it.FiId]" id="chk_@(it.FiId)_n" value="NA" checked="@(val == "NA")" autocomplete="off" />
                                 <label class="btn btn-outline-secondary" for="chk_@(it.FiId)_n">No aplica</label>
                             </div>
@@ -295,6 +296,8 @@
                     <label class="form-label" for="FcObservaciones">Observaciones</label>
                     <textarea class="form-control" id="FcObservaciones" name="FcObservaciones" rows="2" maxlength="2000">@m.FcObservaciones</textarea>
                 </div>
+                @if (MontacargasTipos.CrearTickets)
+                {
                 <div class="col-12 d-none" id="wrapFotos">
                     @{
                         ViewData["InputName"] = "fotos";
@@ -303,13 +306,17 @@
                     }
                     <partial name="_AdjuntosInput" />
                 </div>
+                }
             </div>
         </div>
 
+        @if (MontacargasTipos.CrearTickets)
+        {
         <div class="alert alert-warning d-none align-items-center gap-2" id="avisoTicket" role="status">
             <i class="ti ti-ticket fs-6" aria-hidden="true"></i>
             <span>Al guardar se creará <strong>automáticamente un ticket de mantenimiento</strong> por la falla reportada.</span>
         </div>
+        }
 
         <div class="fara-mc-acciones">
             <a asp-action="Index" class="btn btn-outline-secondary admin-cta">Cancelar</a>

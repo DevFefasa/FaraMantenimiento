@@ -185,7 +185,24 @@
         if ($) $(selMc).on('change', aplicarMontacargas); else selMc.addEventListener('change', aplicarMontacargas);
 
         form.addEventListener('submit', function (e) {
-            if (!validar()) { e.preventDefault(); return; }
+            if (!form.dataset.confirmado) {
+                e.preventDefault();
+                if (!validar()) return;
+                var malos = form.querySelectorAll('.fara-chk-item input[value="MALO"]:checked:not(:disabled)').length;
+                Swal.fire({
+                    icon: 'question',
+                    title: '¿Está seguro de guardar?',
+                    text: (malos ? 'Puntos con falla: ' + malos + '. ' : '') + 'Revise lo que marcó: después de guardar ya no se puede cambiar.',
+                    showCancelButton: true,
+                    confirmButtonText: 'Sí, guardar',
+                    cancelButtonText: 'Regresar a revisar'
+                }).then(function (r) {
+                    if (!r.isConfirmed) return;
+                    form.dataset.confirmado = '1';
+                    form.requestSubmit();
+                });
+                return;
+            }
             var btn = document.getElementById('btnGuardarMc');
             if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Guardando...'; }
         });

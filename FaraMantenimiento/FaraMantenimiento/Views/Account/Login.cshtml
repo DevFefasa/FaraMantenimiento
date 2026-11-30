@@ -21,8 +21,6 @@
                 <h1 class="auth-login-title mb-0" id="login-title">Iniciar sesión</h1>
             </div>
 
-            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
-
             <form asp-controller="Account" asp-action="Login" method="post" class="auth-login-form" novalidate
                   data-fara-ocupado aria-labelledby="login-title">
                 @Html.AntiForgeryToken()

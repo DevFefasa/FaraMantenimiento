@@ -54,6 +54,10 @@ public static class MontacargasTipos
         ("CHK_SEGURIDAD", "Condición general y seguridad")
     };
 
+    /// <summary>Montacargas es un módulo aparte: por ahora NO crea tickets en Mantenimiento
+    /// (no atiende maquinaria y los rechazaría). Poner en true cuando se defina a quién van.</summary>
+    public static readonly bool CrearTickets = false;
+
     public const string GrupoZona = "ZONA_FALLA";
     public const string GrupoMotivo = "MOTIVO_TRASLADO";
     public const string GrupoCondicion = "CONDICION";
@@ -152,10 +156,7 @@ public class MontacargasServicio
         if (!res.Respuesta.FbSucces) return res;
         res.RegistroId = IdDe(res.Respuesta.FjData, "montacargasregistro") ?? 0;
 
-        // Montacargas es un módulo aparte: por ahora NO crea tickets en Mantenimiento
-        // (Mantenimiento no atiende maquinaria y los rechazaría). Poner en true cuando se defina a quién van.
-        const bool crearTickets = false;
-        var decision = crearTickets ? DecidirTicket(e, opciones) : null;
+        var decision = MontacargasTipos.CrearTickets ? DecidirTicket(e, opciones) : null;
         if (decision == null || res.RegistroId <= 0) return res;
 
         var equipo = await ObtenerAsync(e.FiMontacargasId, ct);

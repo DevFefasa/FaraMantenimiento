@@ -57,6 +57,7 @@
                 @foreach (var d in items)
                 {
                     var v = Valor(d.FcValor);
+                    if (d.FcRespuesta == "SI_NO" && d.FcValor is ("BUENO" or "MALO")) { v.Texto = d.FcValor == "MALO" ? "Sí" : "No"; }
                     <div class="fara-chk-item @(d.FcValor == "MALO" ? "fara-chk-malo" : "")">
                         <div class="fara-chk-nombre">@d.FcNombre</div>
                         <span class="fara-badge" style="--fara-badge-color:@v.Color">@v.Texto</span>
