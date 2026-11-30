@@ -18,7 +18,7 @@ if [ ${#files[@]} -eq 0 ]; then
   exit 1
 fi
 
-IFS=$'\n' sorted=($(printf '%s\n' "${files[@]}" | sort))
+IFS=$'\n' sorted=($(printf '%s\n' "${files[@]}" | sort -V))
 for f in "${sorted[@]}"; do
   echo ">>> Aplicando $(basename "$f")"
   docker exec -i "$CONTAINER" sh -c "mariadb -uroot -p\"\$MARIADB_ROOT_PASSWORD\" --default-character-set=utf8mb4 $DB" < "$f"

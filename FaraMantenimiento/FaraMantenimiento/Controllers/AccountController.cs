@@ -64,7 +64,7 @@ public class AccountController : Controller
         var nombre = User.Identity?.Name ?? "";
         var debe = await _seguridad.UsuarioDebeCambiarClaveAsync(nombre, ct);
         var sinClave = await _seguridad.UsuarioLocalSinClaveAsync(nombre, ct);
-        if (!User.HasClaim(AppAccess.EsLocalClaim, "1") && !debe && !sinClave)
+        if (!User.HasClaim(AppAccess.EsLocalClaim, "1") && (sinClave || !debe))
         {
             TempData["Info"] = "Los usuarios de dominio cambian su clave en Active Directory.";
             return RedirectToAction("Index", "Home");
@@ -77,6 +77,14 @@ public class AccountController : Controller
     [Authorize, HttpPost, ValidateAntiForgeryToken, EnableRateLimiting(AppAccess.PoliticaLogin)]
     public async Task<IActionResult> CambiarClave(string? claveActual, string claveNueva, string claveConfirmacion, CancellationToken ct)
     {
+        // Quien entró por dominio y no tiene clave local no puede crear una: seguiría entrando aunque lo den de baja en AD.
+        if (!User.HasClaim(AppAccess.EsLocalClaim, "1")
+            && await _seguridad.UsuarioLocalSinClaveAsync(User.Identity?.Name ?? "", ct))
+        {
+            TempData["Info"] = "Los usuarios de dominio cambian su clave en Active Directory.";
+            return RedirectToAction("Index", "Home");
+        }
+
         var fiId = AppAccess.UsuarioId(User) ?? 0;
         var resp = await _seguridad.CambiarClavePropiaAsync(fiId, claveActual, claveNueva ?? "", claveConfirmacion ?? "", Ip, ct);
         if (!resp.FbSucces)
@@ -85,6 +93,12 @@ public class AccountController : Controller
             return RedirectToAction(nameof(CambiarClave));
         }
         TempData["Exito"] = resp.FcMensaje;
+        if (!User.HasClaim(AppAccess.ClavePropiaClaim, "1"))
+        {
+            // Entró con clave maestra o temporal: vuelve a entrar con la suya.
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return RedirectToAction(nameof(Login));
+        }
         return RedirectToAction("Index", "Home");
     }
 

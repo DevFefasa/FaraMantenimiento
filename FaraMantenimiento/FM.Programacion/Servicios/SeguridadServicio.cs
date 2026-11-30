@@ -22,6 +22,10 @@ public class SeguridadServicio
 {
     // Bloqueo por intentos fallidos (por usuario, en memoria del servidor).
     private const int MaxIntentos = 5;
+
+    /// <summary>Único usuario que puede estrenar el sistema con la clave maestra (lo crea la migración 03 sin clave).</summary>
+    private const string UsuarioInicial = "admin";
+
     private static readonly TimeSpan VentanaBloqueo = TimeSpan.FromMinutes(15);
 
     // Formato de hash: pbkdf2$<iteraciones>$<sal base64>$<hash base64>
@@ -185,7 +189,9 @@ public class SeguridadServicio
                 }
 
                 var master = _config["Auth:LocalPassword"];
+                // Solo para el primer ingreso del admin inicial: al crear su clave, la maestra deja de servir.
                 if (!string.IsNullOrEmpty(master) &&
+                    string.Equals(encontrado.FcUsuario, UsuarioInicial, StringComparison.OrdinalIgnoreCase) &&
                     CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(contrasena), Encoding.UTF8.GetBytes(master)))
                 {
                     await _repo.RegistrarAccesoAsync(encontrado.FiId, userName, "CLAVE_MAESTRA", ip, "Uso de la clave maestra; debe crear su clave", ct);
