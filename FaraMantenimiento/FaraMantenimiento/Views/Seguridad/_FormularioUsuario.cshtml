@@ -11,6 +11,7 @@
     var combos = (CatalogoCombosModelo)(ViewBag.Combos ?? new CatalogoCombosModelo());
     var jefes = (IEnumerable<UsuarioModelo>)(ViewBag.UsuariosJefe ?? Array.Empty<UsuarioModelo>());
     var esNuevo = Model.FiId <= 0;
+    var conSucursal = FM.Programacion.Constantes.Roles.RequierenSucursal;
 }
 <form method="post" asp-action="Usuario" class="row g-3" id="formUsuario">
     @Html.AntiForgeryToken()
@@ -42,25 +43,25 @@
     </div>
     <div class="col-12 col-md-6">
         <label class="form-label">Rol</label>
-        <select name="fiRolId" class="form-select" required>
+        <select name="fiRolId" id="fiRolId" class="form-select" required>
             <option value="">Seleccione...</option>
             @foreach (var r in roles)
             {
                 if (r.FiId == Model.FiRolId)
                 {
-                    <option value="@r.FiId" selected>@r.FcNombre</option>
+                    <option value="@r.FiId" data-sucursal="@(conSucursal.Contains(r.FcCodigo) ? "1" : "0")" selected>@r.FcNombre</option>
                 }
                 else
                 {
-                    <option value="@r.FiId">@r.FcNombre</option>
+                    <option value="@r.FiId" data-sucursal="@(conSucursal.Contains(r.FcCodigo) ? "1" : "0")">@r.FcNombre</option>
                 }
             }
         </select>
     </div>
     <div class="col-12 col-md-6">
         <label class="form-label">Sucursal</label>
-        <select name="fiSucursalId" class="form-select" required>
-            <option value="">Seleccione...</option>
+        <select name="fiSucursalId" id="fiSucursalId" class="form-select">
+            <option value="">(Sin sucursal)</option>
             @foreach (var s in combos.Sucursales.Where(x => x.FcTipo == "SUCURSAL" || string.IsNullOrEmpty(x.FcTipo)))
             {
                 if (Model.FiSucursalId == s.FiId) { <option value="@s.FiId" selected>@s.FcNombre</option> }
@@ -70,8 +71,8 @@
     </div>
     <div class="col-12 col-md-6">
         <label class="form-label">Área</label>
-        <select name="fiAreaId" id="fiAreaId" class="form-select" required>
-            <option value="">Seleccione...</option>
+        <select name="fiAreaId" id="fiAreaId" class="form-select">
+            <option value="">(Opcional)</option>
             @foreach (var a in combos.Areas)
             {
                 if (Model.FiAreaId == a.FiId) { <option value="@a.FiId" selected>@a.FcNombre</option> }
@@ -81,8 +82,8 @@
     </div>
     <div class="col-12 col-md-6">
         <label class="form-label">Departamento</label>
-        <select name="fiDepartamentoId" id="fiDepartamentoId" class="form-select" required>
-            <option value="">Seleccione...</option>
+        <select name="fiDepartamentoId" id="fiDepartamentoId" class="form-select">
+            <option value="">(Opcional)</option>
         </select>
     </div>
     <div class="col-12 col-md-6">
@@ -99,7 +100,7 @@
     <div class="col-12 col-md-6">
         <label class="form-label">@(esNuevo ? "Contraseña" : "Nueva contraseña (opcional)")</label>
         <input name="contrasenaNueva" type="password" class="form-control" autocomplete="new-password" />
-        <div class="form-text">@(esNuevo ? "Si queda vacía se genera una aleatoria y se encola el correo de bienvenida." : "Deje vacío para no cambiarla.")</div>
+        <div class="form-text">@(esNuevo ? "Si queda vacía se genera una aleatoria y se encola el correo de bienvenida." : "Deje vacío para no cambiarla. Si la cambia, el usuario deberá crear una nueva al entrar.")</div>
     </div>
     <div class="col-12 d-flex flex-wrap gap-2 admin-form-actions">
         @* Callers: SeguridadController.Usuario PartialView L86 + Usuario.cshtml. API: POST Usuario. Schema: UsuarioModelo. Instrucción: "Edita solo los archivos que te tocan". *@
@@ -110,6 +111,16 @@
 <script type="application/json" id="usuario-departamentos">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(combos.Departamentos.Select(d => new { d.FiId, d.FcNombre, d.FiAreaId })))</script>
 <script>
 (function () {
+    // La sucursal solo es obligatoria para los roles que trabajan en una.
+    var selRol = document.getElementById('fiRolId'), selSuc = document.getElementById('fiSucursalId');
+    function sucursalObligatoria() {
+        var o = selRol.options[selRol.selectedIndex];
+        selSuc.required = !!o && o.getAttribute('data-sucursal') === '1';
+    }
+    if (window.jQuery) window.jQuery(selRol).on('change', sucursalObligatoria);
+    else selRol.addEventListener('change', sucursalObligatoria);
+    sucursalObligatoria();
+
     var selArea = document.getElementById('fiAreaId');
     var selDepto = document.getElementById('fiDepartamentoId');
     if (!selArea || !selDepto) return;
@@ -122,8 +133,8 @@
     function fill() {
         var areaId = parseInt(selArea.value || '0', 10) || 0;
         var keep = selected;
-        selDepto.innerHTML = '<option value="">Seleccione...</option>';
-        deptos.filter(function (d) { return !areaId || d.FiAreaId === areaId; }).forEach(function (d) {
+        selDepto.innerHTML = '<option value="">(Opcional)</option>';
+        deptos.filter(function (d) { return d.FiAreaId === areaId; }).forEach(function (d) {
             var opt = document.createElement('option');
             opt.value = d.FiId;
             opt.textContent = d.FcNombre;

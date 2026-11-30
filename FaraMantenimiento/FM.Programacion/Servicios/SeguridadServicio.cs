@@ -372,6 +372,13 @@ public class SeguridadServicio
         if (fiRolId <= 0)
             return new RespuestaSp { FiCodigo = 400, FcMensaje = "Seleccione un rol.", FbSucces = false };
 
+        // Sin sucursal, un encargado de montacargas vería todas: por eso se exige también aquí y no solo en la pantalla.
+        var rol = (await _repo.ObtenerRolAsync(fiRolId, ct)).Datos.FirstOrDefault();
+        if (rol == null)
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = "El rol no es válido", FbSucces = false };
+        if (fiSucursalId is not > 0 && FM.Programacion.Constantes.Roles.RequierenSucursal.Contains(rol.FcCodigo, StringComparer.OrdinalIgnoreCase))
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = $"Seleccione la sucursal: es obligatoria para el rol {rol.FcNombre}.", FbSucces = false };
+
         var esNuevo = fiId is null or <= 0;
         var userName = NormalizarUsuario(fcUsuario);
         var adName = string.IsNullOrWhiteSpace(fcActiveDirectory) ? null : NormalizarUsuario(fcActiveDirectory);
@@ -382,7 +389,8 @@ public class SeguridadServicio
         if (!string.IsNullOrWhiteSpace(contrasenaNueva))
         {
             hash = HashClave(contrasenaNueva);
-            debeCambiar = esNuevo;
+            // La puso otra persona: el dueño debe cambiarla al entrar.
+            debeCambiar = esNuevo || fiId != fiUsuarioId;
         }
         else if (esNuevo)
         {
