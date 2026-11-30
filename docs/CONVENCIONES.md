@@ -86,6 +86,7 @@ DELIMITER ;
 ```
 
 ### Migraciones
+- Desde la 160, cada script termina con `CALL sp_migracion_registrar(NN, 'NN_nombre');`. Aplicadas: `SELECT * FROM migracion ORDER BY fiNumero DESC;`.
 - Carpeta `db/migrations/NN_nombre.sql` (raíz del repo), **idempotentes**: `CREATE TABLE IF NOT EXISTS`, `DROP PROCEDURE IF EXISTS` + `CREATE`, columnas nuevas con `ADD COLUMN IF NOT EXISTS`, datos iniciales con `INSERT IGNORE` sobre llave única.
 - Rangos por responsable (para no chocar):
   - `01–09` seguridad, usuarios, adjuntos (hecho)
