@@ -1,0 +1,43 @@
+@model List<FM.OrigenDatos.Modelos.Adjunto.AdjuntoModelo>
+@* Callers: Views/Montacargas/Detalle.cshtml y Views/Montacargas/Solicitud.cshtml.
+   Galería de fotos/videos de un registro (adjuntos de la entidad MONTACARGAS). Cada archivo se pide a
+   MontacargasController.Foto(id), que valida que el usuario pueda ver ESE registro.
+   Datos: AdjuntoModelo (FiId, FcNombreOriginal, FcTipoMime, FdCreado). Instrucción: "Lee … mc.md y haz esa tarea completa." *@
+@if (Model.Count > 0)
+{
+    <div class="card admin-surface mb-3">
+        <div class="card-body">
+            <h2 class="h6 fw-semibold mb-3">Fotos y videos (@Model.Count)</h2>
+            <div class="row g-2">
+                @foreach (var f in Model.OrderBy(x => x.FdCreado).ThenBy(x => x.FiId))
+                {
+                    var mime = f.FcTipoMime ?? "";
+                    var url = Url.Action("Foto", "Montacargas", new { id = f.FiId });
+                    <div class="col-6 col-md-4 col-lg-3">
+                        <div class="border rounded overflow-hidden h-100 bg-body-secondary">
+                            @if (mime.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <a href="@url" class="ratio ratio-4x3 d-block" title="Descargar @f.FcNombreOriginal">
+                                    <img src="@url" alt="@f.FcNombreOriginal" loading="lazy" class="w-100 h-100 object-fit-cover" />
+                                </a>
+                            }
+                            else if (mime.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <div class="ratio ratio-4x3">
+                                    <video src="@url" controls preload="metadata" class="w-100 h-100"></video>
+                                </div>
+                            }
+                            else
+                            {
+                                <a href="@url" class="d-flex align-items-center justify-content-center gap-1 p-3 text-decoration-none">
+                                    <i class="ti ti-file fs-4" aria-hidden="true"></i> Descargar
+                                </a>
+                            }
+                            <div class="small text-muted text-truncate px-2 py-1" title="@f.FcNombreOriginal">@f.FcNombreOriginal</div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}

@@ -57,6 +57,11 @@ public class MontacargasRegistroListaModelo
     public int? FiTicketId { get; set; }
     public string? FcTicketNumero { get; set; }
     public int FiMalos { get; set; }
+    // Mig 155: solicitud del registro (null si el registro no reportó falla).
+    public int? FiSolicitudId { get; set; }
+    public string? FcSolicitudNumero { get; set; }
+    public string? FcSolicitudEstado { get; set; }
+    public string? FcSolicitudColor { get; set; }
 }
 
 public class MontacargasRegistroModelo : MontacargasRegistroListaModelo
@@ -96,6 +101,69 @@ public class MontacargasRegistroObtenerResultado
     public RespuestaSp Cabecera { get; set; } = new();
     public MontacargasRegistroModelo? Registro { get; set; }
     public List<MontacargasRegistroDetalleModelo> Detalle { get; set; } = new();
+}
+
+// ================= Solicitudes del módulo (mig 155) =================
+
+/// <summary>Estado del flujo de una solicitud (tabla montacargasestado).</summary>
+public class MontacargasEstadoModelo
+{
+    public int FiId { get; set; }
+    public string FcCodigo { get; set; } = "";
+    public string FcNombre { get; set; } = "";
+    public string FcColor { get; set; } = "#6c757d";
+    public int FiOrden { get; set; }
+    public bool FbFinal { get; set; }
+}
+
+/// <summary>Solicitud (cabecera + datos del registro, equipo y estado) devuelta por sp_montacargas_solicitud_listar/obtener.</summary>
+public class MontacargasSolicitudModelo
+{
+    public int FiId { get; set; }
+    public string FcNumero { get; set; } = "";
+    public int FiRegistroId { get; set; }
+    public int FiMontacargasId { get; set; }
+    public string? FcMontacargasCodigo { get; set; }
+    public string? FcMontacargasNombre { get; set; }
+    public int FiSucursalId { get; set; }
+    public string? FcSucursalNombre { get; set; }
+    public string? FcTipo { get; set; }
+    public DateTime FdFechaRegistro { get; set; }
+    public int FiOperadorId { get; set; }
+    public string? FcOperadorNombre { get; set; }
+    public string FcPrioridad { get; set; } = "";
+    public string FcMotivo { get; set; } = "";
+    public int FiEstadoId { get; set; }
+    public string FcEstadoCodigo { get; set; } = "";
+    public string FcEstadoNombre { get; set; } = "";
+    public string FcEstadoColor { get; set; } = "#6c757d";
+    public bool FbEstadoFinal { get; set; }
+    public DateTime FdCreado { get; set; }
+    public int? FiRevisadoPor { get; set; }
+    public string? FcRevisadoPorNombre { get; set; }
+    public DateTime? FdRevisado { get; set; }
+}
+
+/// <summary>Cambio de estado de una solicitud (bitácora).</summary>
+public class MontacargasSolicitudBitacoraModelo
+{
+    public int FiId { get; set; }
+    public int? FiEstadoAnteriorId { get; set; }
+    public string? FcEstadoAnteriorNombre { get; set; }
+    public int FiEstadoId { get; set; }
+    public string FcEstadoNombre { get; set; } = "";
+    public string FcEstadoColor { get; set; } = "#6c757d";
+    public string? FcComentario { get; set; }
+    public int? FiUsuarioId { get; set; }
+    public string? FcUsuarioNombre { get; set; }
+    public DateTime FdFecha { get; set; }
+}
+
+public class MontacargasSolicitudObtenerResultado
+{
+    public RespuestaSp Cabecera { get; set; } = new();
+    public MontacargasSolicitudModelo? Solicitud { get; set; }
+    public List<MontacargasSolicitudBitacoraModelo> Bitacora { get; set; } = new();
 }
 
 /// <summary>Datos de entrada de un registro (lo arma el servicio; el repositorio lo pasa al SP).</summary>

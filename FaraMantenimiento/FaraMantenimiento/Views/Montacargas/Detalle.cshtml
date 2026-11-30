@@ -25,12 +25,32 @@
         <p class="text-muted mb-0">Registro #@r.FiId · @r.FdFecha.ToString("dd/MM/yyyy HH:mm")</p>
     </div>
     <div class="admin-page-toolbar__actions">
+    <a asp-action="Solicitudes" class="btn btn-outline-secondary btn-sm admin-cta"><i class="ti ti-clipboard-list me-1"></i>Solicitudes</a>
+    @if (Model.Solicitud is { } solBtn)
+    {
+        <a asp-action="Solicitud" asp-route-id="@solBtn.FiId" class="btn btn-warning btn-sm admin-cta"><i class="ti ti-clipboard-check me-1"></i>Solicitud @solBtn.FcNumero</a>
+    }
     @if (r.FiTicketId is > 0)
     {
         <a href="/Tickets/Detalle/@r.FiTicketId" class="btn btn-warning btn-sm admin-cta"><i class="ti ti-ticket me-1"></i>Ticket @r.FcTicketNumero</a>
     }
     </div>
 </div>
+
+@if (Model.Solicitud is { } sol)
+{
+    <div class="card admin-surface mb-3">
+        <div class="card-body d-flex flex-wrap align-items-center gap-2">
+            <i class="ti ti-clipboard-list fs-4 text-warning" aria-hidden="true"></i>
+            <div class="flex-grow-1">
+                <strong>Solicitud @sol.FcNumero</strong>
+                <span class="fara-badge ms-1" style="--fara-badge-color:@sol.FcEstadoColor">@sol.FcEstadoNombre</span>
+                <div class="small text-muted text-break">@sol.FcMotivo</div>
+            </div>
+            <a asp-action="Solicitud" asp-route-id="@sol.FiId" class="btn btn-outline-primary btn-sm admin-cta">Ver solicitud</a>
+        </div>
+    </div>
+}
 
 <div class="card admin-surface mb-3">
     <div class="card-body">
@@ -121,4 +141,6 @@ else
         <div class="card-body"><strong>Observaciones</strong><div class="text-break" style="white-space:pre-line">@r.FcObservaciones</div></div>
     </div>
 }
+
+<partial name="_Fotos" model="Model.Fotos" />
 </div>

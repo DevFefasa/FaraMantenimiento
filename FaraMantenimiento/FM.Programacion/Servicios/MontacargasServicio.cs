@@ -1,15 +1,19 @@
 using System.Globalization;
 using System.Text;
 using FM.OrigenDatos.Conexion;
+using FM.OrigenDatos.Modelos.Adjunto;
 using FM.OrigenDatos.Modelos.Montacargas;
 using FM.OrigenDatos.Repositorios;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 
 namespace FM.Programacion.Servicios;
 
 // Callers: MontacargasController
 // API: equipos (listar/obtener/guardar/activar), opciones, registros (guardar + ticket automático, listar, obtener)
-// Reglas: validaciones por tipo de registro; una falla genera ticket (categoría MONTACARGAS) con las fotos adjuntas.
+// Reglas: validaciones por tipo de registro; las fotos/videos van siempre al registro (adjunto, entidad MONTACARGAS);
+//         una falla crea una solicitud propia del módulo (MC-AAAA-000001, mig 155). Solo si CrearTickets = true (hoy false)
+//         se crearía además un ticket de Mantenimiento (categoría MONTACARGAS).
 
 public static class MontacargasTipos
 {
@@ -66,11 +70,35 @@ public static class MontacargasTipos
         lista.FirstOrDefault(x => x.Codigo == codigo).Nombre ?? codigo ?? "";
 }
 
-/// <summary>Resultado de guardar un registro: respuesta del SP + ticket generado (si aplica).</summary>
+/// <summary>Estados del flujo de una solicitud de montacargas (mig 155) y sus transiciones (las mismas que valida el SP).</summary>
+public static class MontacargasSolicitudEstados
+{
+    public const string Pendiente = "PENDIENTE";
+    public const string EnRevision = "EN_REVISION";
+    public const string EnTaller = "EN_TALLER";
+    public const string Resuelta = "RESUELTA";
+    public const string Rechazada = "RECHAZADA";
+
+    /// <summary>Estados a los que se puede pasar desde <paramref name="actual"/>.</summary>
+    public static IReadOnlyList<string> Siguientes(string? actual) => actual switch
+    {
+        Pendiente => new[] { EnRevision, Rechazada },
+        EnRevision => new[] { EnTaller, Resuelta, Rechazada },
+        EnTaller => new[] { Resuelta },
+        _ => Array.Empty<string>()
+    };
+
+    /// <summary>Resolver o rechazar exige comentario.</summary>
+    public static bool RequiereComentario(string? estado) => estado is Resuelta or Rechazada;
+}
+
+/// <summary>Resultado de guardar un registro: respuesta del SP + solicitud del módulo (si hubo falla) + ticket (solo si CrearTickets).</summary>
 public class MontacargasGuardarResultado
 {
     public RespuestaSp Respuesta { get; set; } = new();
     public int RegistroId { get; set; }
+    public int? SolicitudId { get; set; }
+    public string? SolicitudNumero { get; set; }
     public int? TicketId { get; set; }
     public string? Aviso { get; set; }
 }
@@ -80,12 +108,17 @@ public class MontacargasServicio
     private readonly MontacargasRepositorio _repo;
     private readonly TicketServicio _tickets;
     private readonly CatalogoServicio _catalogos;
+    private readonly AdjuntoServicio _adjuntos;
+    private readonly ILogger<MontacargasServicio> _log;
 
-    public MontacargasServicio(MontacargasRepositorio repo, TicketServicio tickets, CatalogoServicio catalogos)
+    public MontacargasServicio(MontacargasRepositorio repo, TicketServicio tickets, CatalogoServicio catalogos,
+        AdjuntoServicio adjuntos, ILogger<MontacargasServicio> log)
     {
         _repo = repo;
         _tickets = tickets;
         _catalogos = catalogos;
+        _adjuntos = adjuntos;
+        _log = log;
     }
 
     // ================= Equipos =================
@@ -155,6 +188,35 @@ public class MontacargasServicio
         res.Respuesta = await _repo.RegistroGuardarAsync(e, fiUsuarioId, ct);
         if (!res.Respuesta.FbSucces) return res;
         res.RegistroId = IdDe(res.Respuesta.FjData, "montacargasregistro") ?? 0;
+
+        if (res.RegistroId > 0)
+        {
+            // Fotos/videos: se guardan siempre en el registro (haya falla o no). Una rechazada no deshace el registro.
+            res.Aviso = await GuardarFotosAsync(res.RegistroId, fotos, fiUsuarioId, ct);
+
+            // Falla = mismas reglas que DecidirTicket (independiente de CrearTickets): crea la solicitud del módulo.
+            var falla = DecidirTicket(e, opciones);
+            if (falla != null)
+            {
+                try
+                {
+                    var motivo = falla.Value.Motivo.Length > 300 ? falla.Value.Motivo[..300] : falla.Value.Motivo;
+                    var s = await _repo.SolicitudCrearAsync(res.RegistroId, falla.Value.Prioridad, motivo, fiUsuarioId, ct);
+                    if (s.FbSucces)
+                    {
+                        res.SolicitudId = IdDe(s.FjData, "solicitud");
+                        res.SolicitudNumero = TextoDe(s.FjData, "numero");
+                    }
+                    else
+                        res.Aviso = Unir(res.Aviso, $"El registro se guardó, pero no se pudo crear la solicitud: {s.FcMensaje}");
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _log.LogError(ex, "No se pudo crear la solicitud del registro de montacargas {RegistroId}", res.RegistroId);
+                    res.Aviso = Unir(res.Aviso, "El registro se guardó, pero no se pudo crear la solicitud. Avise al administrador.");
+                }
+            }
+        }
 
         var decision = MontacargasTipos.CrearTickets ? DecidirTicket(e, opciones) : null;
         if (decision == null || res.RegistroId <= 0) return res;
@@ -302,6 +364,114 @@ public class MontacargasServicio
         if (!string.IsNullOrWhiteSpace(e.FcObservaciones)) sb.AppendLine("Observaciones: " + e.FcObservaciones.Trim());
         sb.Append($"Registro de montacargas #{registroId}.");
         return sb.ToString();
+    }
+
+    // ================= Fotos y videos del registro (entidad MONTACARGAS) =================
+
+    /// <summary>Guarda las fotos/videos del registro con las validaciones de AdjuntoServicio (tipo, tamaño, firma).
+    /// Devuelve null si todo se guardó, o un aviso indicando cuáles no se adjuntaron.</summary>
+    private async Task<string?> GuardarFotosAsync(int registroId, IList<IFormFile>? fotos, int fiUsuarioId, CancellationToken ct)
+    {
+        var validas = fotos?.Where(f => f != null && f.Length > 0).ToList();
+        if (validas == null || validas.Count == 0) return null;
+
+        var max = _adjuntos.MaxPorSubida;
+        var rechazos = new List<string>();
+        foreach (var f in validas.Take(max))
+        {
+            var nombre = Path.GetFileName(f.FileName ?? "") ;
+            try
+            {
+                var r = await _adjuntos.GuardarAsync(AdjuntoServicio.EntidadMontacargas, registroId, "SOLICITUD", f, fiUsuarioId, ct);
+                if (!r.FbSucces) rechazos.Add($"{nombre}: {r.FcMensaje}");
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _log.LogError(ex, "No se pudo guardar la foto {Nombre} del registro de montacargas {RegistroId}", nombre, registroId);
+                rechazos.Add($"{nombre}: no se pudo guardar");
+            }
+        }
+        if (validas.Count > max) rechazos.Add($"solo se admiten {max} archivos por registro (se omitieron {validas.Count - max})");
+
+        return rechazos.Count == 0
+            ? null
+            : "El registro se guardó, pero algunos archivos no se adjuntaron: " + string.Join("; ", rechazos) + ".";
+    }
+
+    public async Task<List<AdjuntoModelo>> FotosAsync(int registroId, CancellationToken ct = default)
+    {
+        var r = await _adjuntos.ListarAsync(AdjuntoServicio.EntidadMontacargas, registroId, null, ct);
+        return r.FbSucces ? r.Datos : new();
+    }
+
+    /// <summary>Adjunto para descargar: solo de la entidad MONTACARGAS y solo si el usuario puede ver ESE registro
+    /// (dueño, MONTACARGAS_GESTION o MONTACARGAS_REVISION). 403 = sin permiso; 404 = no existe.</summary>
+    public async Task<(RespuestaSp Cabecera, AdjuntoModelo? Adjunto, string? RutaFisica)> FotoParaDescargaAsync(
+        int fiAdjuntoId, int fiUsuarioId, bool esGestion, bool esRevision, CancellationToken ct = default)
+    {
+        var (cab, adj) = await _adjuntos.ObtenerAsync(fiAdjuntoId, ct);
+        if (!cab.FbSucces || adj == null) return (cab, null, null);
+
+        if (!string.Equals(adj.FcEntidad, AdjuntoServicio.EntidadMontacargas, StringComparison.OrdinalIgnoreCase))
+            return (Error(403, "No tiene permiso para ver este archivo"), null, null);
+
+        var reg = await _repo.RegistroObtenerAsync(adj.FiEntidadId, ct);
+        if (!reg.Cabecera.FbSucces || reg.Registro == null) return (Error(404, "El registro del archivo no existe"), null, null);
+        if (!esGestion && !esRevision && reg.Registro.FiUsuarioId != fiUsuarioId)
+            return (Error(403, "No tiene permiso para ver este archivo"), null, null);
+
+        return await _adjuntos.ObtenerParaDescargaAsync(fiAdjuntoId, ct);
+    }
+
+    // ================= Solicitudes (mig 155) =================
+
+    public async Task<List<MontacargasEstadoModelo>> EstadosAsync(CancellationToken ct = default)
+    {
+        var r = await _repo.EstadoListarAsync(ct);
+        return r.FbSucces ? r.Datos : new();
+    }
+
+    /// <summary>fiUsuarioId != null: solo las solicitudes de los registros de ese operador.</summary>
+    public Task<RespuestaSp<MontacargasSolicitudModelo>> SolicitudListarAsync(int? fiEstadoId, int? fiSucursalId, int? fiMontacargasId,
+        DateTime? desde, DateTime? hasta, int? fiUsuarioId, CancellationToken ct = default) =>
+        _repo.SolicitudListarAsync(fiEstadoId, fiSucursalId, fiMontacargasId, desde, hasta, fiUsuarioId, ct);
+
+    public Task<MontacargasSolicitudObtenerResultado> SolicitudObtenerAsync(int fiId, CancellationToken ct = default) =>
+        _repo.SolicitudObtenerAsync(fiId, ct);
+
+    public async Task<MontacargasSolicitudModelo?> SolicitudPorRegistroAsync(int fiRegistroId, CancellationToken ct = default)
+    {
+        var r = await _repo.SolicitudPorRegistroAsync(fiRegistroId, ct);
+        return r.FbSucces ? r.Datos.FirstOrDefault() : null;
+    }
+
+    /// <summary>Cambia el estado (solo con MONTACARGAS_REVISION). El SP vuelve a validar transición y comentario.</summary>
+    public Task<RespuestaSp> SolicitudEstadoAsync(int fiId, string? estado, string? comentario, int fiUsuarioId, bool puedeRevisar,
+        CancellationToken ct = default)
+    {
+        if (!puedeRevisar) return Task.FromResult(Error(403, "No tiene permiso para cambiar el estado de las solicitudes"));
+        var cod = (estado ?? "").Trim().ToUpperInvariant();
+        if (cod.Length == 0) return Task.FromResult(Error(400, "Seleccione el nuevo estado"));
+        var com = string.IsNullOrWhiteSpace(comentario) ? null : comentario.Trim();
+        if (com is { Length: > 500 }) return Task.FromResult(Error(400, "El comentario no puede superar 500 caracteres"));
+        if (MontacargasSolicitudEstados.RequiereComentario(cod) && com == null)
+            return Task.FromResult(Error(400, "El comentario es obligatorio al resolver o rechazar la solicitud"));
+        return _repo.SolicitudEstadoAsync(fiId, cod, com, fiUsuarioId, ct);
+    }
+
+    private static string Unir(string? a, string b) => string.IsNullOrWhiteSpace(a) ? b : a + " " + b;
+
+    private static string? TextoDe(string? fjData, string clave)
+    {
+        if (string.IsNullOrWhiteSpace(fjData)) return null;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(fjData);
+            if (doc.RootElement.TryGetProperty(clave, out var el) && el.ValueKind == System.Text.Json.JsonValueKind.String)
+                return el.GetString();
+        }
+        catch (System.Text.Json.JsonException) { }
+        return null;
     }
 
     private static RespuestaSp Error(int codigo, string mensaje) => new() { FiCodigo = codigo, FcMensaje = mensaje, FbSucces = false };

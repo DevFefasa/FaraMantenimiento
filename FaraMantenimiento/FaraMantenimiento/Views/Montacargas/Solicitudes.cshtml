@@ -1,0 +1,116 @@
+@model FaraMantenimiento.ViewModels.Montacargas.MontacargasSolicitudesViewModel
+@using FM.Programacion.Servicios
+@* Callers: MontacargasController.Solicitudes (menú Montacargas → Solicitudes, botón en Index y Detalle).
+   Datos: MontacargasSolicitudesViewModel (Solicitudes = sp_montacargas_solicitud_listar, Estados = sp_montacargas_estado_listar).
+   Sin MONTACARGAS_REVISION/GESTION solo ve las solicitudes de sus propios registros.
+   Instrucción: "Lee … mc.md y haz esa tarea completa. Sin comandos de terminal, solo herramientas de archivos." *@
+@{
+    var m = Model;
+    ViewData["SinTarjeta"] = true;
+    static string ColorPrioridad(string p) => p switch { "CRITICA" => "#dc2626", "ALTA" => "#d97706", "MEDIA" => "#2563eb", _ => "#6c757d" };
+    static string NombrePrioridad(string p) => p switch { "CRITICA" => "Crítica", "ALTA" => "Alta", "MEDIA" => "Media", "BAJA" => "Baja", _ => p };
+    string Tipo(string? t) => MontacargasTipos.Nombre(MontacargasTipos.Todos, t);
+}
+<div class="admin-page" data-page="montacargas-solicitudes">
+<div class="admin-page-toolbar">
+    <div class="admin-page-toolbar__title">
+        <nav aria-label="Miga de pan">
+            <ol class="breadcrumb mb-1">
+                <li class="breadcrumb-item"><a asp-action="Index">Registros</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Solicitudes</li>
+            </ol>
+        </nav>
+        <h1 class="fs-5 mb-1">Solicitudes de montacargas</h1>
+        <p class="text-muted mb-0">@(m.VeTodas ? "Fallas reportadas en los registros de todas las sucursales." : "Fallas reportadas en sus registros.")</p>
+    </div>
+    <div class="admin-page-toolbar__actions">
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm admin-cta"><i class="ti ti-list me-1"></i>Registros</a>
+    </div>
+</div>
+
+<form method="get" class="card admin-surface mb-3">
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-12 col-md-2">
+            <label class="form-label small mb-1" for="estadoId">Estado</label>
+            <select class="form-select" id="estadoId" name="estadoId">
+                <option value="">Todos</option>
+                @foreach (var e in m.Estados)
+                {
+                    <option value="@e.FiId" selected="@(m.EstadoId == e.FiId)">@e.FcNombre</option>
+                }
+            </select>
+        </div>
+        @if (m.VeTodas)
+        {
+            <div class="col-12 col-md-2">
+                <label class="form-label small mb-1" for="sucursalId">Sucursal</label>
+                <select class="form-select" id="sucursalId" name="sucursalId">
+                    <option value="">Todas</option>
+                    @foreach (var s in m.Sucursales)
+                    {
+                        <option value="@s.FiId" selected="@(m.SucursalId == s.FiId)">@s.FcNombre</option>
+                    }
+                </select>
+            </div>
+        }
+        <div class="col-12 col-md-3">
+            <label class="form-label small mb-1" for="montacargasId">Montacargas</label>
+            <select class="form-select" id="montacargasId" name="montacargasId">
+                <option value="">Todos</option>
+                @foreach (var e in m.Equipos)
+                {
+                    <option value="@e.FiId" selected="@(m.MontacargasId == e.FiId)">@e.FcNombre</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1" for="desde">Desde</label>
+            <input type="date" class="form-control" id="desde" name="desde" value="@m.Desde?.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1" for="hasta">Hasta</label>
+            <input type="date" class="form-control" id="hasta" name="hasta" value="@m.Hasta?.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="col-12 col-md-1 d-grid">
+            <button type="submit" class="btn btn-primary btn-sm admin-cta">Filtrar</button>
+        </div>
+    </div>
+</form>
+
+<div class="card admin-surface">
+<div class="card-body">
+<div class="admin-table-wrap">
+<table class="table table-hover align-middle fara-tabla-movil mb-0" data-fara-tabla data-por-pagina="25">
+    <thead><tr>
+        <th class="fara-col-accion">Acciones</th>
+        <th>Solicitud</th><th>Fecha</th><th>Montacargas</th><th>Sucursal</th><th>Operador</th><th>Tipo</th><th>Prioridad</th><th>Estado</th><th>Motivo</th><th>Revisó</th>
+    </tr></thead>
+    <tbody>
+    @if (m.Solicitudes.Count == 0)
+    {
+        <tr><td colspan="11" class="text-muted">No hay solicitudes con los filtros indicados.</td></tr>
+    }
+    @foreach (var s in m.Solicitudes)
+    {
+        <tr>
+            <td class="fara-col-accion" data-label="Acciones"><a class="btn btn-sm btn-outline-primary admin-cta" asp-action="Solicitud" asp-route-id="@s.FiId">Ver</a></td>
+            <td data-label="Solicitud"><strong>@s.FcNumero</strong></td>
+            <td data-label="Fecha" data-orden="@s.FdCreado.ToString("yyyyMMddHHmm")">@s.FdCreado.ToString("dd/MM/yyyy HH:mm")</td>
+            <td data-label="Montacargas">@s.FcMontacargasNombre</td>
+            <td data-label="Sucursal">@s.FcSucursalNombre</td>
+            <td data-label="Operador">@s.FcOperadorNombre</td>
+            <td data-label="Tipo">@Tipo(s.FcTipo)</td>
+            <td data-label="Prioridad"><span class="fara-badge" style="--fara-badge-color:@ColorPrioridad(s.FcPrioridad)">@NombrePrioridad(s.FcPrioridad)</span></td>
+            <td data-label="Estado"><span class="fara-badge" style="--fara-badge-color:@s.FcEstadoColor">@s.FcEstadoNombre</span></td>
+            <td data-label="Motivo" class="text-break">@s.FcMotivo</td>
+            <td data-label="Revisó">
+                @if (!string.IsNullOrEmpty(s.FcRevisadoPorNombre)) { @s.FcRevisadoPorNombre } else { <span class="text-muted">—</span> }
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+</div>
+</div>
+</div>
+</div>

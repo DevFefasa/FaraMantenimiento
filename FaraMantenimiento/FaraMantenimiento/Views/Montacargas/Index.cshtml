@@ -34,6 +34,7 @@
         <p class="text-muted mb-0">Inspecciones, anomalías, gas y traslados.</p>
     </div>
     <div class="admin-page-toolbar__actions">
+        <a asp-action="Solicitudes" class="btn btn-outline-secondary btn-sm admin-cta"><i class="ti ti-clipboard-list me-1"></i>Solicitudes</a>
         @if (m.VeTodos)
         {
             <a asp-action="Equipos" class="btn btn-outline-secondary btn-sm admin-cta"><i class="ti ti-forklift me-1"></i>Equipos</a>
@@ -112,7 +113,7 @@
 <table class="table table-hover align-middle fara-tabla-movil mb-0" data-fara-tabla data-por-pagina="25">
     <thead><tr>
         <th class="fara-col-accion">Acciones</th>
-        <th>Fecha</th><th>Tipo</th><th>Montacargas</th><th>Sucursal</th><th>Operador</th><th>Turno</th><th>Horómetro</th><th>Estado</th><th>Ticket</th>
+        <th>Fecha</th><th>Tipo</th><th>Montacargas</th><th>Sucursal</th><th>Operador</th><th>Turno</th><th>Horómetro</th><th>Estado</th><th>Solicitud</th>
     </tr></thead>
     <tbody>
     @if (m.Registros.Count == 0)
@@ -132,8 +133,13 @@
             <td data-label="Turno">@MontacargasTipos.Nombre(MontacargasTipos.Turnos, r.FcTurno)</td>
             <td data-label="Horómetro" data-orden="@r.FnHorometro">@r.FnHorometro.ToString("0.0")</td>
             <td data-label="Estado"><span class="fara-badge" style="--fara-badge-color:@est.Color">@est.Texto</span></td>
-            <td data-label="Ticket">
-                @if (r.FiTicketId is > 0)
+            <td data-label="Solicitud">
+                @if (r.FiSolicitudId is > 0)
+                {
+                    <a asp-action="Solicitud" asp-route-id="@r.FiSolicitudId" class="text-decoration-none">@r.FcSolicitudNumero</a>
+                    <span class="fara-badge ms-1" style="--fara-badge-color:@(r.FcSolicitudColor ?? "#6c757d")">@r.FcSolicitudEstado</span>
+                }
+                else if (r.FiTicketId is > 0)
                 {
                     <a href="/Tickets/Detalle/@r.FiTicketId">@r.FcTicketNumero</a>
                 }

@@ -1,6 +1,8 @@
 /* FaraFix PWA — cache solo assets estáticos; nunca HTML autenticado ni POST. */
-const CACHE = 'fara-static-v3';
-const STATIC_EXT = /\.(?:css|js|woff2?|ttf|otf|eot|png|jpe?g|gif|svg|webp|ico|webmanifest)$/i;
+const CACHE = 'fara-static-v4';
+const CARPETAS = ['/assets/', '/css/', '/js/', '/icons/', '/lib/'];
+// Nunca pasan por la caché, aunque la ruta termine en .png o .js.
+const EXCLUIDAS = /^\/(?:webauthn|account)(?:\/|$)/i;
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -23,15 +25,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   const path = url.pathname;
-  const isStatic =
-    path.startsWith('/assets/') ||
-    path.startsWith('/css/') ||
-    path.startsWith('/js/') ||
-    path.startsWith('/icons/') ||
-    path.startsWith('/lib/') ||
-    STATIC_EXT.test(path);
-
-  if (!isStatic) return;
+  if (req.mode === 'navigate' || EXCLUIDAS.test(path)) return;
+  if (!CARPETAS.some((c) => path.startsWith(c))) return;
 
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
@@ -39,7 +34,7 @@ self.addEventListener('fetch', (event) => {
       if (cached) return cached;
       try {
         const res = await fetch(req);
-        if (res && res.ok && res.type === 'basic') {
+        if (res && res.ok && res.type === 'basic' && !/no-store|private/i.test(res.headers.get('Cache-Control') || '')) {
           cache.put(req, res.clone());
         }
         return res;

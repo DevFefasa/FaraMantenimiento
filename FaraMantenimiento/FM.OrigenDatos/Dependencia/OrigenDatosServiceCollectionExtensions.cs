@@ -24,6 +24,7 @@ public static class OrigenDatosServiceCollectionExtensions
         services.AddScoped<IEjecutorSp, EjecutorSp>();
         services.AddScoped<IActiveDirectoryApi, ActiveDirectoryApi>();
         services.AddScoped<SeguridadRepositorio>();
+        services.AddScoped<WebAuthnRepositorio>();
         services.AddScoped<CorreoPendienteRepositorio>();
         services.AddScoped<CorreoRepositorio>();
         services.AddScoped<AdjuntoRepositorio>();

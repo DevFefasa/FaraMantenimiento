@@ -28,6 +28,6 @@ public class HomeController : Controller
     {
         var permisos = user.Claims.Where(c => c.Type == Pantallas.ClaimType).Select(c => c.Value).ToList();
         return permisos.Count > 0 && permisos.All(p =>
-            p == Pantallas.Montacargas || p == Pantallas.MontacargasGestion);
+            p == Pantallas.Montacargas || p == Pantallas.MontacargasGestion || p == Pantallas.MontacargasRevision);
     }
 }

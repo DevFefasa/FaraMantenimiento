@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using FaraMantenimiento.Helpers;
 using FaraMantenimiento.Models;
 using FM.Programacion.Servicios;
@@ -13,8 +12,13 @@ namespace FaraMantenimiento.Controllers;
 public class AccountController : Controller
 {
     private readonly SeguridadServicio _seguridad;
+    private readonly SesionUsuario _sesion;
 
-    public AccountController(SeguridadServicio seguridad) => _seguridad = seguridad;
+    public AccountController(SeguridadServicio seguridad, SesionUsuario sesion)
+    {
+        _seguridad = seguridad;
+        _sesion = sesion;
+    }
 
     private string? Ip => HttpContext.Connection.RemoteIpAddress?.ToString();
 
@@ -40,35 +44,9 @@ public class AccountController : Controller
             return View(model);
         }
 
-        var permisos = await _seguridad.PermisosUsuarioAsync(usuario.FiId);
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.Name, usuario.FcUsuario),
-            new(AppAccess.NombreClaim, usuario.FcNombre),
-            new(ClaimTypes.Role, usuario.FcRolCodigo ?? ""),
-            new(AppAccess.FiIdClaim, usuario.FiId.ToString()),
-            new(AppAccess.RolIdClaim, usuario.FiRolId.ToString())
-        };
         // EsLocal solo si entró por clave local o maestra (permite "Cambiar clave").
-        if (entroPorLocal || debeCrearClave)
-            claims.Add(new Claim(AppAccess.EsLocalClaim, "1"));
-        if (!string.IsNullOrWhiteSpace(usuario.FcCorreo))
-            claims.Add(new Claim(ClaimTypes.Email, usuario.FcCorreo));
-        if (permisos.FbSucces)
-        {
-            foreach (var p in permisos.Datos)
-                claims.Add(new Claim(AppAccess.PermisoClaim, p.FcPantalla));
-        }
-
-        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        await HttpContext.SignInAsync(
-            CookieAuthenticationDefaults.AuthenticationScheme,
-            new ClaimsPrincipal(identity),
-            new AuthenticationProperties
-            {
-                IsPersistent = model.Recordar,
-                ExpiresUtc = DateTimeOffset.UtcNow.AddHours(8)
-            });
+        await _sesion.IniciarAsync(HttpContext, usuario, model.Recordar,
+            esLocal: entroPorLocal || debeCrearClave, clavePropia: !debeCrearClave);
 
         // Clave maestra / temporal: debe crear o cambiar su clave.
         if (debeCrearClave)
@@ -77,11 +55,7 @@ public class AccountController : Controller
             return RedirectToAction(nameof(CambiarClave));
         }
 
-        if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl)
-            && !model.ReturnUrl.StartsWith("/Account/", StringComparison.OrdinalIgnoreCase))
-            return Redirect(model.ReturnUrl);
-
-        return RedirectToAction("Index", "Home");
+        return Redirect(SesionUsuario.Destino(Url, model.ReturnUrl));
     }
 
     [Authorize, HttpGet]

@@ -11,6 +11,10 @@ public static class AppAccess
     public const string RolIdClaim = "fiRolId";
     public const string EsLocalClaim = "esLocal";
 
+    /// <summary>La sesión se inició con clave propia, AD o biométrico. Nunca con la clave maestra ni con una temporal.
+    /// Sin este claim no se puede registrar un biométrico.</summary>
+    public const string ClavePropiaClaim = "clavePropia";
+
     /// <summary>Política de rate limiting para login y cambio de clave.</summary>
     public const string PoliticaLogin = "login";
 

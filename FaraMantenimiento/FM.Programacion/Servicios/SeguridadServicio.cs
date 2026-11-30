@@ -455,6 +455,27 @@ public class SeguridadServicio
     public Task<RespuestaSp> ActivarRolAsync(int fiId, bool fbActivo, int fiUsuarioId, CancellationToken ct = default) =>
         _repo.ActivarRolAsync(fiId, fbActivo, fiUsuarioId, ct);
 
+    /// <summary>Usuario que puede entrar con biométrico, o null si está inactivo, su rol está inactivo, está bloqueado
+    /// por intentos fallidos o debe crear su clave.</summary>
+    public async Task<UsuarioModelo?> UsuarioParaBiometricoAsync(int fiUsuarioId, CancellationToken ct = default)
+    {
+        var obt = await _repo.ObtenerUsuarioAsync(fiUsuarioId, ct);
+        if (!obt.FbSucces || obt.Datos.FirstOrDefault() is not { FbActivo: true } u) return null;
+        // El bloqueo se cuenta por el nombre escrito en el login: puede ser el usuario o su cuenta de dominio.
+        if (EstaBloqueado(NormalizarUsuario(u.FcUsuario))
+            || (!string.IsNullOrWhiteSpace(u.FcActiveDirectory) && EstaBloqueado(NormalizarUsuario(u.FcActiveDirectory))))
+            return null;
+        if (await ObtenerSesionVigenteAsync(fiUsuarioId, ct) == null) return null;
+
+        // Mismo origen de datos que el login normal.
+        var login = (await _repo.ObtenerPorLoginAsync(u.FcUsuario, ct)).Datos.FirstOrDefault();
+        return login != null && login.FiId == fiUsuarioId && !login.FbDebeCambiarClave ? login : null;
+    }
+
+    public Task<RespuestaSp> RegistrarBiometricoAsync(
+        int fiUsuarioId, string? fcUsuario, string fcAccion, string? ip, CancellationToken ct = default) =>
+        _repo.RegistrarAccesoAsync(fiUsuarioId, fcUsuario, fcAccion, ip, "Biométrico", ct);
+
     public Task<RespuestaSp> RegistrarLogoutAsync(int? fiUsuarioId, string? fcUsuario, string? ip, CancellationToken ct = default) =>
         _repo.RegistrarAccesoAsync(fiUsuarioId, fcUsuario, "LOGOUT", ip, null, ct);
 }

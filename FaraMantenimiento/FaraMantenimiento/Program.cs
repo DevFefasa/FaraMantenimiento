@@ -10,6 +10,7 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddProgramacion(builder.Configuration);
+builder.Services.AddScoped<SesionUsuario>();
 
 // En servidor la cookie solo viaja por HTTPS. Auth:PermitirCookieHttp = true solo si aún no hay HTTPS (no recomendado).
 var permitirHttp = builder.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Auth:PermitirCookieHttp");

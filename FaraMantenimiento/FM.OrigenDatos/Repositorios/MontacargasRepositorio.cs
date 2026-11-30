@@ -9,6 +9,7 @@ namespace FM.OrigenDatos.Repositorios;
 
 // Callers: MontacargasServicio
 // API: sp_montacargas_listar/obtener/guardar/activar/opcion_listar/registro_guardar/registro_ticket/registro_listar/registro_obtener (mig 107)
+//      sp_montacargas_estado_listar/solicitud_crear/solicitud_listar/solicitud_obtener/solicitud_por_registro/solicitud_estado (mig 155)
 
 public class MontacargasRepositorio
 {
@@ -112,4 +113,59 @@ public class MontacargasRepositorio
             res.Detalle = (await multi.ReadAsync<MontacargasRegistroDetalleModelo>()).AsList();
         return res;
     }
+
+    // ================= Solicitudes (mig 155) =================
+
+    public Task<RespuestaSp<MontacargasEstadoModelo>> EstadoListarAsync(CancellationToken ct = default) =>
+        _sp.EjecutarAsync<MontacargasEstadoModelo>("sp_montacargas_estado_listar", null, ct);
+
+    /// <summary>Crea la solicitud del registro (idempotente: si ya existe devuelve la misma, creada = 0).</summary>
+    public Task<RespuestaSp> SolicitudCrearAsync(int fiRegistroId, string fcPrioridad, string fcMotivo, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_montacargas_solicitud_crear", new
+        {
+            p_fiRegistroId = fiRegistroId,
+            p_fcPrioridad = fcPrioridad,
+            p_fcMotivo = fcMotivo,
+            p_fiUsuarioId = fiUsuarioId
+        }, ct);
+
+    /// <summary>fiUsuarioId != null limita a las solicitudes de los registros de ese operador.</summary>
+    public Task<RespuestaSp<MontacargasSolicitudModelo>> SolicitudListarAsync(int? fiEstadoId, int? fiSucursalId, int? fiMontacargasId,
+        DateTime? desde, DateTime? hasta, int? fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<MontacargasSolicitudModelo>("sp_montacargas_solicitud_listar", new
+        {
+            p_fiEstadoId = fiEstadoId,
+            p_fiSucursalId = fiSucursalId,
+            p_fiMontacargasId = fiMontacargasId,
+            p_fdDesde = desde?.Date,
+            p_fdHasta = hasta?.Date,
+            p_fiUsuarioId = fiUsuarioId
+        }, ct);
+
+    public async Task<MontacargasSolicitudObtenerResultado> SolicitudObtenerAsync(int fiId, CancellationToken ct = default)
+    {
+        await using var cn = (MySqlConnection)_fabrica.Crear();
+        await cn.OpenAsync(ct);
+        await using var multi = await cn.QueryMultipleAsync(new CommandDefinition(
+            "sp_montacargas_solicitud_obtener", new { p_fiId = fiId }, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        var res = new MontacargasSolicitudObtenerResultado { Cabecera = await multi.ReadSingleAsync<RespuestaSp>() };
+        if (!res.Cabecera.FbSucces) return res;
+        res.Solicitud = (await multi.ReadAsync<MontacargasSolicitudModelo>()).FirstOrDefault();
+        if (!multi.IsConsumed)
+            res.Bitacora = (await multi.ReadAsync<MontacargasSolicitudBitacoraModelo>()).AsList();
+        return res;
+    }
+
+    public Task<RespuestaSp<MontacargasSolicitudModelo>> SolicitudPorRegistroAsync(int fiRegistroId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<MontacargasSolicitudModelo>("sp_montacargas_solicitud_por_registro", new { p_fiRegistroId = fiRegistroId }, ct);
+
+    public Task<RespuestaSp> SolicitudEstadoAsync(int fiId, string fcEstado, string? fcComentario, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_montacargas_solicitud_estado", new
+        {
+            p_fiId = fiId,
+            p_fcEstado = fcEstado,
+            p_fcComentario = fcComentario,
+            p_fiUsuarioId = fiUsuarioId
+        }, ct);
 }

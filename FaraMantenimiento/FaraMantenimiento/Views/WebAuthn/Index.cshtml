@@ -1,0 +1,80 @@
+@* Callers: WebAuthnController.Index (menú del perfil en _Header). JS: webauthn.js + webauthn-dispositivos.js. *@
+@{
+    ViewData["Title"] = "Mis biométricos";
+    ViewData["SinTarjeta"] = true;
+    var habilitado = (bool)ViewBag.Habilitado;
+    var clavePropia = (bool)ViewBag.ClavePropia;
+}
+<div class="admin-page" id="faraBio"
+     data-url-listar="@Url.Action("Listar", "WebAuthn")"
+     data-url-opciones="@Url.Action("RegistrarOpciones", "WebAuthn")"
+     data-url-registrar="@Url.Action("Registrar", "WebAuthn")"
+     data-url-eliminar="@Url.Action("Eliminar", "WebAuthn", new { id = "" })">
+    @Html.AntiForgeryToken()
+    <div class="admin-page-toolbar">
+        <div class="admin-page-toolbar__title">
+            <h1 class="fs-5 mb-1">Mis biométricos</h1>
+            <p class="text-muted mb-0">Dispositivos con los que puede entrar usando huella, rostro o PIN.</p>
+        </div>
+        <div class="admin-page-toolbar__actions">
+            <button type="button" class="btn btn-primary" id="faraBioAgregar" disabled>
+                <i class="ti ti-fingerprint me-1" aria-hidden="true"></i>Registrar este dispositivo
+            </button>
+        </div>
+    </div>
+
+    @if (!habilitado)
+    {
+        <div class="alert alert-warning" role="status">El ingreso con biométricos no está configurado en este servidor.</div>
+    }
+    else if (!clavePropia)
+    {
+        <div class="alert alert-warning" role="status">
+            Para registrar un biométrico cierre sesión y vuelva a entrar con su clave personal o de dominio.
+            No se puede con una clave temporal ni con la sesión anterior.
+        </div>
+    }
+
+    <div class="row g-3 mb-3">
+        <div class="col-4">
+            <div class="card admin-metric-card h-100 mb-0"><div class="card-body p-2 p-md-3">
+                <p class="mb-0 text-muted admin-metric-label">Registrados</p>
+                <p class="mb-0 admin-metric-value fw-semibold" id="faraBioTotal">—</p>
+            </div></div>
+        </div>
+        <div class="col-4">
+            <div class="card admin-metric-card h-100 mb-0"><div class="card-body p-2 p-md-3">
+                <p class="mb-0 text-muted admin-metric-label">Disponibles</p>
+                <p class="mb-0 admin-metric-value fw-semibold" id="faraBioDisponibles">—</p>
+            </div></div>
+        </div>
+        <div class="col-4">
+            <div class="card admin-metric-card h-100 mb-0"><div class="card-body p-2 p-md-3">
+                <p class="mb-0 text-muted admin-metric-label">Máximo</p>
+                <p class="mb-0 admin-metric-value fw-semibold" id="faraBioMaximo">—</p>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="card admin-surface">
+        <div class="card-body" aria-live="polite">
+            <div class="text-center py-4 d-none" id="faraBioVacio">
+                <i class="ti ti-fingerprint auth-bio-vacio" aria-hidden="true"></i>
+                <p class="fw-semibold mt-2 mb-1">Aún no tiene biométricos</p>
+                <p class="text-muted mb-0">Registre este dispositivo para entrar más rápido.</p>
+            </div>
+            <div class="table-responsive admin-table-wrap d-none" id="faraBioTabla">
+                <table class="table fara-tabla-movil align-middle mb-0">
+                    <thead>
+                        <tr><th class="fara-col-accion">Acciones</th><th>Dispositivo</th><th>Registrado</th><th>Último uso</th></tr>
+                    </thead>
+                    <tbody id="faraBioLista"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <script src="~/js/webauthn.js" asp-append-version="true"></script>
+    <script src="~/js/webauthn-dispositivos.js" asp-append-version="true"></script>
+}

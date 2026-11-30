@@ -11,10 +11,12 @@ namespace FaraMantenimiento.Controllers;
 
 // Callers: UI /Montacargas (menú Montacargas)
 // API: Index (registros), Nuevo (GET/POST), Detalle, Equipos, CrearEquipo, EditarEquipo, GuardarEquipo, ActivarEquipo
-// Permisos: MONTACARGAS (llenar y ver los propios); MONTACARGAS_GESTION (ver todos y administrar equipos).
+// Fotos: Foto (descarga validada por registro). Solicitudes (mig 155): Solicitudes, Solicitud, SolicitudEstado.
+// Permisos: MONTACARGAS (llenar y ver los propios); MONTACARGAS_GESTION (ver todos y administrar equipos);
+//           MONTACARGAS_REVISION (ver todas las solicitudes y cambiar su estado).
 
 [Authorize]
-[RequierePermiso(Pantallas.Montacargas, Pantallas.MontacargasGestion)]
+[RequierePermiso(Pantallas.Montacargas, Pantallas.MontacargasGestion, Pantallas.MontacargasRevision)]
 public class MontacargasController : Controller
 {
     private readonly MontacargasServicio _montacargas;
@@ -31,6 +33,7 @@ public class MontacargasController : Controller
     private int UsuarioId => AppAccess.UsuarioId(User) ?? 0;
     private string? RolCodigo => User.FindFirstValue(ClaimTypes.Role);
     private bool EsGestion => AppAccess.TienePermiso(User, Pantallas.MontacargasGestion);
+    private bool EsRevision => AppAccess.TienePermiso(User, Pantallas.MontacargasRevision);
     private string NombreUsuario => User.FindFirstValue(AppAccess.NombreClaim) ?? User.Identity?.Name ?? "";
 
     // ================= Registros =================
@@ -119,6 +122,7 @@ public class MontacargasController : Controller
         }
 
         var msg = "Registro guardado correctamente.";
+        if (!string.IsNullOrWhiteSpace(res.SolicitudNumero)) msg += $" Se creó la solicitud {res.SolicitudNumero}.";
         if (res.TicketId is > 0) msg += " Se creó un ticket de mantenimiento por la falla reportada.";
         TempData["Exito"] = msg;
         if (!string.IsNullOrWhiteSpace(res.Aviso)) TempData["Error"] = res.Aviso;
@@ -134,9 +138,93 @@ public class MontacargasController : Controller
             TempData["Error"] = r.Cabecera.FcMensaje;
             return RedirectToAction(nameof(Index));
         }
-        if (!EsGestion && r.Registro.FiUsuarioId != UsuarioId) return Forbid();
+        if (!EsGestion && !EsRevision && r.Registro.FiUsuarioId != UsuarioId) return Forbid();
         ViewData["Title"] = $"Registro de montacargas #{id}";
-        return View(new MontacargasDetalleViewModel { Registro = r.Registro, Detalle = r.Detalle });
+        return View(new MontacargasDetalleViewModel
+        {
+            Registro = r.Registro,
+            Detalle = r.Detalle,
+            Fotos = await _montacargas.FotosAsync(id, ct),
+            Solicitud = await _montacargas.SolicitudPorRegistroAsync(id, ct)
+        });
+    }
+
+    /// <summary>Descarga/visualiza una foto o video del registro. Valida que el adjunto sea de MONTACARGAS y que el
+    /// usuario pueda ver ese registro (dueño, gestión o revisión). No abre la descarga de adjuntos de tickets.</summary>
+    [HttpGet]
+    public async Task<IActionResult> Foto(int id, CancellationToken ct)
+    {
+        var (cab, adj, ruta) = await _montacargas.FotoParaDescargaAsync(id, UsuarioId, EsGestion, EsRevision, ct);
+        if (cab.FiCodigo is 401 or 403) return Forbid();
+        if (!cab.FbSucces || adj == null || ruta == null) return NotFound();
+        return PhysicalFile(ruta, AdjuntoServicio.MimeDescarga(adj), adj.FcNombreOriginal);
+    }
+
+    // ================= Solicitudes (mig 155) =================
+
+    [HttpGet]
+    public async Task<IActionResult> Solicitudes(int? estadoId, int? sucursalId, int? montacargasId, DateTime? desde, DateTime? hasta, CancellationToken ct)
+    {
+        ViewData["Title"] = "Montacargas · solicitudes";
+        var veTodas = EsRevision;
+        var resp = await _montacargas.SolicitudListarAsync(estadoId, sucursalId, montacargasId, desde, hasta, veTodas ? null : UsuarioId, ct);
+        var (_, combos) = await _catalogos.ObtenerCombosAsync(ct);
+        var vm = new MontacargasSolicitudesViewModel
+        {
+            EstadoId = estadoId, SucursalId = sucursalId, MontacargasId = montacargasId, Desde = desde, Hasta = hasta,
+            VeTodas = veTodas,
+            Solicitudes = resp.FbSucces ? resp.Datos : new(),
+            Estados = await _montacargas.EstadosAsync(ct),
+            Equipos = (await _montacargas.ListarAsync(null, soloActivos: false, ct)).Datos,
+            Sucursales = combos.Sucursales
+        };
+        if (!resp.FbSucces) TempData["Error"] = resp.FcMensaje;
+        return View(vm);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Solicitud(int id, CancellationToken ct)
+    {
+        var r = await _montacargas.SolicitudObtenerAsync(id, ct);
+        if (!r.Cabecera.FbSucces || r.Solicitud == null)
+        {
+            TempData["Error"] = r.Cabecera.FcMensaje;
+            return RedirectToAction(nameof(Solicitudes));
+        }
+        if (!EsRevision && r.Solicitud.FiOperadorId != UsuarioId) return Forbid();
+
+        var reg = await _montacargas.RegistroObtenerAsync(r.Solicitud.FiRegistroId, ct);
+        var puedeRevisar = EsRevision;
+        var transiciones = new List<MontacargasEstadoModelo>();
+        if (puedeRevisar)
+        {
+            var siguientes = MontacargasSolicitudEstados.Siguientes(r.Solicitud.FcEstadoCodigo);
+            var estados = await _montacargas.EstadosAsync(ct);
+            transiciones = siguientes
+                .Select(c => estados.FirstOrDefault(x => string.Equals(x.FcCodigo, c, StringComparison.OrdinalIgnoreCase)))
+                .Where(x => x != null).Select(x => x!).ToList();
+        }
+
+        ViewData["Title"] = $"Solicitud {r.Solicitud.FcNumero}";
+        return View(new MontacargasSolicitudViewModel
+        {
+            Solicitud = r.Solicitud,
+            Bitacora = r.Bitacora,
+            Registro = reg.Cabecera.FbSucces ? reg.Registro : null,
+            Detalle = reg.Cabecera.FbSucces ? reg.Detalle : new(),
+            Fotos = await _montacargas.FotosAsync(r.Solicitud.FiRegistroId, ct),
+            Transiciones = transiciones,
+            PuedeRevisar = puedeRevisar
+        });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [RequierePermiso(Pantallas.MontacargasRevision)]
+    public async Task<IActionResult> SolicitudEstado(int id, string? estado, string? comentario, CancellationToken ct)
+    {
+        var resp = await _montacargas.SolicitudEstadoAsync(id, estado, comentario, UsuarioId, EsRevision, ct);
+        TempData[resp.FbSucces ? "Exito" : "Error"] = resp.FcMensaje;
+        return RedirectToAction(nameof(Solicitud), new { id });
     }
 
     private async Task CargarPantallaAsync(MontacargasRegistroViewModel vm, CancellationToken ct)

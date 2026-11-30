@@ -1,3 +1,4 @@
+using FM.OrigenDatos.Modelos.Adjunto;
 using FM.OrigenDatos.Modelos.Catalogos;
 using FM.OrigenDatos.Modelos.Montacargas;
 
@@ -62,6 +63,39 @@ public class MontacargasDetalleViewModel
 {
     public MontacargasRegistroModelo Registro { get; set; } = new();
     public List<MontacargasRegistroDetalleModelo> Detalle { get; set; } = new();
+    /// <summary>Fotos y videos del registro (adjuntos de la entidad MONTACARGAS).</summary>
+    public List<AdjuntoModelo> Fotos { get; set; } = new();
+    /// <summary>Solicitud creada por este registro (null si no reportó falla).</summary>
+    public MontacargasSolicitudModelo? Solicitud { get; set; }
+}
+
+/// <summary>Bandeja de solicitudes (Montacargas/Solicitudes).</summary>
+public class MontacargasSolicitudesViewModel
+{
+    public int? EstadoId { get; set; }
+    public int? SucursalId { get; set; }
+    public int? MontacargasId { get; set; }
+    public DateTime? Desde { get; set; }
+    public DateTime? Hasta { get; set; }
+    /// <summary>Revisión o gestión: ve todas; el operador solo las de sus registros.</summary>
+    public bool VeTodas { get; set; }
+    public List<MontacargasSolicitudModelo> Solicitudes { get; set; } = new();
+    public List<MontacargasEstadoModelo> Estados { get; set; } = new();
+    public List<MontacargasModelo> Equipos { get; set; } = new();
+    public List<CatalogoItemModelo> Sucursales { get; set; } = new();
+}
+
+/// <summary>Detalle de una solicitud (Montacargas/Solicitud/{id}).</summary>
+public class MontacargasSolicitudViewModel
+{
+    public MontacargasSolicitudModelo Solicitud { get; set; } = new();
+    public MontacargasRegistroModelo? Registro { get; set; }
+    public List<MontacargasRegistroDetalleModelo> Detalle { get; set; } = new();
+    public List<MontacargasSolicitudBitacoraModelo> Bitacora { get; set; } = new();
+    public List<AdjuntoModelo> Fotos { get; set; } = new();
+    /// <summary>Estados a los que se puede pasar desde el actual (vacío si no tiene MONTACARGAS_REVISION).</summary>
+    public List<MontacargasEstadoModelo> Transiciones { get; set; } = new();
+    public bool PuedeRevisar { get; set; }
 }
 
 public class MontacargasEquipoViewModel

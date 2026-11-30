@@ -15,8 +15,10 @@ namespace FM.Programacion.Servicios;
 public class AdjuntoServicio
 {
     public const string EntidadTicket = "TICKET";
+    // Mig 155: fotos/videos de los registros de montacargas (fiEntidadId = registro). La descarga la valida MontacargasServicio.
+    public const string EntidadMontacargas = "MONTACARGAS";
 
-    private static readonly HashSet<string> EntidadesPermitidas = new(StringComparer.OrdinalIgnoreCase) { EntidadTicket };
+    private static readonly HashSet<string> EntidadesPermitidas = new(StringComparer.OrdinalIgnoreCase) { EntidadTicket, EntidadMontacargas };
     // Callers: TicketServicio.SubirAdjuntoAsync / GuardarPresupuestoAsync. API: sp_adjunto_guardar (mig 142).
     // Schema: adjunto.fcEtapa. User: "Compras sube la orden de venta (adjunto, etapa nueva o tipo COMPRA)".
     public static readonly IReadOnlyCollection<string> Etapas = new[] { "SOLICITUD", "ANTES", "DESPUES", "COTIZACION", "COMPRA" };

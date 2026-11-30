@@ -1,0 +1,183 @@
+@model FaraMantenimiento.ViewModels.Montacargas.MontacargasSolicitudViewModel
+@using FM.Programacion.Servicios
+@* Callers: MontacargasController.Solicitud (enlaces desde Solicitudes, Index y Detalle); el cambio de estado hace POST a SolicitudEstado.
+   Datos: MontacargasSolicitudViewModel (solicitud + bitácora = sp_montacargas_solicitud_obtener; registro y fotos del registro).
+   Solo MONTACARGAS_REVISION ve los botones de estado; JS: wwwroot/js/montacargas-solicitud.js.
+   Instrucción: "Lee … mc.md y haz esa tarea completa. Sin comandos de terminal, solo herramientas de archivos." *@
+@{
+    var s = Model.Solicitud;
+    var r = Model.Registro;
+    ViewData["SinTarjeta"] = true;
+    static string ColorPrioridad(string p) => p switch { "CRITICA" => "#dc2626", "ALTA" => "#d97706", "MEDIA" => "#2563eb", _ => "#6c757d" };
+    static string NombrePrioridad(string p) => p switch { "CRITICA" => "Crítica", "ALTA" => "Alta", "MEDIA" => "Media", "BAJA" => "Baja", _ => p };
+    static string ClaseBoton(string codigo) => codigo switch
+    {
+        "RESUELTA" => "btn-success", "RECHAZADA" => "btn-outline-danger", "EN_TALLER" => "btn-info", _ => "btn-primary"
+    };
+    var tipoNombre = MontacargasTipos.Nombre(MontacargasTipos.Todos, s.FcTipo);
+    var zonas = Model.Detalle.Where(d => d.FcGrupo == MontacargasTipos.GrupoZona).OrderBy(d => d.FiOrden).ToList();
+    var malos = Model.Detalle.Where(d => d.FcValor == "MALO" && d.FcGrupo != MontacargasTipos.GrupoZona).OrderBy(d => d.FiOrden).ToList();
+}
+<div class="admin-page" data-page="montacargas-solicitud">
+<div class="admin-page-toolbar">
+    <div class="admin-page-toolbar__title">
+        <nav aria-label="Miga de pan">
+            <ol class="breadcrumb mb-1">
+                <li class="breadcrumb-item"><a asp-action="Solicitudes">Solicitudes</a></li>
+                <li class="breadcrumb-item active" aria-current="page">@s.FcNumero</li>
+            </ol>
+        </nav>
+        <h1 class="fs-5 mb-1">Solicitud @s.FcNumero <span class="fara-badge ms-1" style="--fara-badge-color:@s.FcEstadoColor">@s.FcEstadoNombre</span></h1>
+        <p class="text-muted mb-0">@tipoNombre · registro #@s.FiRegistroId · @s.FdFechaRegistro.ToString("dd/MM/yyyy HH:mm")</p>
+    </div>
+    <div class="admin-page-toolbar__actions">
+        <a asp-action="Detalle" asp-route-id="@s.FiRegistroId" class="btn btn-outline-secondary btn-sm admin-cta"><i class="ti ti-file-description me-1"></i>Ver registro</a>
+        <a asp-action="Solicitudes" class="btn btn-outline-secondary btn-sm admin-cta"><i class="ti ti-arrow-left me-1"></i>Volver</a>
+    </div>
+</div>
+
+<div class="card admin-surface mb-3">
+    <div class="card-body">
+        <h2 class="h6 fw-semibold mb-3">Datos de la solicitud</h2>
+        <dl class="admin-detail-grid mb-0">
+            <dt>Estado</dt><dd><span class="fara-badge" style="--fara-badge-color:@s.FcEstadoColor">@s.FcEstadoNombre</span></dd>
+            <dt>Prioridad</dt><dd><span class="fara-badge" style="--fara-badge-color:@ColorPrioridad(s.FcPrioridad)">@NombrePrioridad(s.FcPrioridad)</span></dd>
+            <dt>Motivo</dt><dd class="text-break">@s.FcMotivo</dd>
+            <dt>Montacargas</dt><dd>@s.FcMontacargasNombre <span class="small text-muted">(@s.FcMontacargasCodigo)</span></dd>
+            <dt>Sucursal</dt><dd>@s.FcSucursalNombre</dd>
+            <dt>Operador</dt><dd>@s.FcOperadorNombre</dd>
+            <dt>Creada</dt><dd>@s.FdCreado.ToString("dd/MM/yyyy HH:mm")</dd>
+            <dt>Última revisión</dt>
+            <dd>
+                @if (!string.IsNullOrEmpty(s.FcRevisadoPorNombre))
+                {
+                    @($"{s.FcRevisadoPorNombre} · {s.FdRevisado:dd/MM/yyyy HH:mm}")
+                }
+                else { <span class="text-muted">Sin revisar</span> }
+            </dd>
+        </dl>
+    </div>
+</div>
+
+@if (r != null)
+{
+    <div class="card admin-surface mb-3">
+        <div class="card-body row g-3">
+            <h2 class="h6 fw-semibold mb-0">Lo reportado en el registro</h2>
+            @if (!string.IsNullOrWhiteSpace(r.FcResultado))
+            {
+                <div class="col-12 col-md-6"><strong>Resultado de la inspección</strong><div>@MontacargasTipos.Nombre(MontacargasTipos.Resultados, r.FcResultado)</div></div>
+            }
+            @if (!string.IsNullOrWhiteSpace(r.FcPuedeOperar))
+            {
+                <div class="col-12 col-md-6"><strong>¿Puede seguir operando?</strong><div>@MontacargasTipos.Nombre(MontacargasTipos.PuedeOperar, r.FcPuedeOperar)</div></div>
+            }
+            @if (!string.IsNullOrWhiteSpace(r.FcCondicionNombre))
+            {
+                <div class="col-12 col-md-6"><strong>Condición del equipo</strong><div>@r.FcCondicionNombre</div></div>
+            }
+            @if (r.FbCondicionInsegura == true)
+            {
+                <div class="col-12 col-md-6"><strong>Gas</strong><div>Fuga, olor o daño detectado</div></div>
+            }
+            @if (zonas.Count > 0)
+            {
+                <div class="col-12"><strong>Zona de la falla</strong>
+                    <div class="d-flex flex-wrap gap-2 mt-1">
+                        @foreach (var z in zonas) { <span class="fara-badge" style="--fara-badge-color:#dc2626">@z.FcNombre</span> }
+                    </div>
+                </div>
+            }
+            @if (malos.Count > 0)
+            {
+                <div class="col-12"><strong>Puntos en mal estado</strong>
+                    <div class="d-flex flex-wrap gap-2 mt-1">
+                        @foreach (var d in malos) { <span class="fara-badge" style="--fara-badge-color:#dc2626">@d.FcNombre</span> }
+                    </div>
+                </div>
+            }
+            @if (!string.IsNullOrWhiteSpace(r.FcDescripcionFalla))
+            {
+                <div class="col-12"><strong>Falla descrita</strong><div class="text-break" style="white-space:pre-line">@r.FcDescripcionFalla</div></div>
+            }
+            @if (!string.IsNullOrWhiteSpace(r.FcDetalleRuido))
+            {
+                <div class="col-12"><strong>Ruidos / vibraciones</strong><div class="text-break" style="white-space:pre-line">@r.FcDetalleRuido</div></div>
+            }
+            @if (!string.IsNullOrWhiteSpace(r.FcObservaciones))
+            {
+                <div class="col-12"><strong>Observaciones</strong><div class="text-break" style="white-space:pre-line">@r.FcObservaciones</div></div>
+            }
+        </div>
+    </div>
+}
+
+<partial name="_Fotos" model="Model.Fotos" />
+
+@if (Model.PuedeRevisar)
+{
+    <div class="card admin-surface mb-3">
+        <div class="card-body">
+            <h2 class="h6 fw-semibold mb-3">Cambiar estado</h2>
+            @if (Model.Transiciones.Count == 0)
+            {
+                <p class="text-muted mb-0">La solicitud está en un estado final (@s.FcEstadoNombre); ya no admite cambios.</p>
+            }
+            else
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var t in Model.Transiciones)
+                    {
+                        <button type="button" class="btn @ClaseBoton(t.FcCodigo) admin-cta"
+                                data-mc-estado="@t.FcCodigo" data-mc-nombre="@t.FcNombre"
+                                data-mc-comentario="@(MontacargasSolicitudEstados.RequiereComentario(t.FcCodigo) ? "1" : "0")">
+                            Pasar a «@t.FcNombre»
+                        </button>
+                    }
+                </div>
+                <form method="post" asp-action="SolicitudEstado" id="formEstado" class="d-none">
+                    <input type="hidden" name="id" value="@s.FiId" />
+                    <input type="hidden" name="estado" id="estadoNuevo" />
+                    <input type="hidden" name="comentario" id="estadoComentario" />
+                </form>
+            }
+        </div>
+    </div>
+}
+
+<div class="card admin-surface mb-3">
+    <div class="card-body">
+        <h2 class="h6 fw-semibold mb-3">Bitácora</h2>
+        @if (Model.Bitacora.Count == 0)
+        {
+            <p class="text-muted mb-0">Sin movimientos.</p>
+        }
+        else
+        {
+            <div class="admin-table-wrap">
+            <table class="table align-middle fara-tabla-movil mb-0">
+                <thead><tr><th>Fecha</th><th>Cambio</th><th>Usuario</th><th>Comentario</th></tr></thead>
+                <tbody>
+                @foreach (var b in Model.Bitacora)
+                {
+                    <tr>
+                        <td data-label="Fecha">@b.FdFecha.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td data-label="Cambio">
+                            @if (!string.IsNullOrEmpty(b.FcEstadoAnteriorNombre)) { <span class="text-muted">@b.FcEstadoAnteriorNombre →</span> }
+                            <span class="fara-badge" style="--fara-badge-color:@b.FcEstadoColor">@b.FcEstadoNombre</span>
+                        </td>
+                        <td data-label="Usuario">@b.FcUsuarioNombre</td>
+                        <td data-label="Comentario" class="text-break">@(string.IsNullOrWhiteSpace(b.FcComentario) ? "—" : b.FcComentario)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            </div>
+        }
+    </div>
+</div>
+</div>
+
+@section Scripts {
+    <script src="~/js/montacargas-solicitud.js" asp-append-version="true"></script>
+}

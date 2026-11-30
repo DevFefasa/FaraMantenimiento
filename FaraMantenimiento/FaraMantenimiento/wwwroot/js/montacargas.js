@@ -1,7 +1,8 @@
 /* Módulo Montacargas: formulario de registro (Views/Montacargas/Nuevo) y formulario de equipo (modal/página).
    - Muestra solo la sección del tipo elegido y deshabilita las demás (no se envían ni se validan).
    - Checklist sin marcar por defecto; valida antes de enviar y lleva al primer campo pendiente.
-   - Avisa cuando el registro va a generar un ticket automático (mismas reglas que MontacargasServicio). */
+   - Avisa cuando el registro va a crear una solicitud de montacargas (mismas reglas que MontacargasServicio.DecidirTicket).
+   - Las fotos/videos (#wrapFotos) están siempre visibles: se pueden adjuntar en cualquier tipo de registro. */
 (function () {
     'use strict';
 
@@ -15,8 +16,7 @@
         var info = document.getElementById('mcInfo');
         var ayudaHoro = document.getElementById('mcHorometroAyuda');
         var secciones = form.querySelectorAll('.fara-mc-seccion');
-        var aviso = document.getElementById('avisoTicket');
-        var wrapFotos = document.getElementById('wrapFotos');
+        var aviso = document.getElementById('avisoSolicitud');
 
         function tipo() {
             var r = form.querySelector('input[name="FcTipo"]:checked');
@@ -124,7 +124,6 @@
                 genera = cod === 'FUERA_SERVICIO' || cod === 'PENDIENTE_TALLER';
             }
             if (aviso) { aviso.classList.toggle('d-none', !genera); aviso.classList.toggle('d-flex', genera); }
-            mostrar(wrapFotos, genera);
             form.querySelectorAll('.fara-chk-item').forEach(function (it) {
                 it.classList.toggle('fara-chk-malo', !!it.querySelector('input[value="MALO"]:checked'));
                 if (it.querySelector('input:checked')) it.classList.remove('fara-chk-pendiente');

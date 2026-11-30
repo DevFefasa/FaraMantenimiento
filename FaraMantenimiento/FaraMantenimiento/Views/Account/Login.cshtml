@@ -59,26 +59,35 @@
                 </button>
             </form>
 
-            @* PWA (wwwroot/js/pwa-instalar.js): se muestra solo si el navegador permite instalar. *@
-            <section id="faraInstalarAviso" class="fara-instalar-aviso mt-4" hidden aria-labelledby="faraInstalarTitulo">
-                <div class="d-flex align-items-start gap-3">
-                    <img src="~/icons/icon-192.png" alt="" width="44" height="44" class="rounded-3 flex-shrink-0" />
-                    <div class="flex-grow-1">
-                        <p class="fw-semibold mb-1" id="faraInstalarTitulo">Instalar FaraFix</p>
-                        <p class="small text-muted mb-2" data-fara-instalar-texto>Ábrala desde el escritorio o la pantalla de inicio, como una app.</p>
-                        <div class="d-flex flex-wrap gap-2">
-                            <button type="button" class="btn btn-primary btn-sm rounded-pill d-none" data-fara-instalar>
-                                <i class="ti ti-download me-1"></i>Instalar
-                            </button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" data-fara-instalar-cerrar>Ahora no</button>
-                        </div>
-                    </div>
+            <div class="auth-login-divisor" role="separator"><span>O</span></div>
+
+            @* Biométricos: wwwroot/js/webauthn.js *@
+            <button type="button" class="auth-bio" id="faraBioEntrar"
+                    data-url-opciones="@Url.Action("EntrarOpciones", "WebAuthn")"
+                    data-url-entrar="@Url.Action("Entrar", "WebAuthn")">
+                <span class="auth-bio__icono"><i class="ti ti-fingerprint" aria-hidden="true"></i></span>
+                <span class="auth-bio__titulo">Entrar con biométricos</span>
+                <span class="auth-bio__texto">Use la biometría de este dispositivo si ya la registró en Mis biométricos.</span>
+            </button>
+
+            @* PWA: wwwroot/js/pwa-instalar.js. Siempre visible si la app no está instalada. *@
+            <section id="faraInstalarAviso" class="auth-instalar" hidden aria-labelledby="faraInstalarTitulo">
+                <p class="auth-instalar__titulo" id="faraInstalarTitulo">Instalar aplicación</p>
+                <p class="auth-instalar__texto" data-fara-instalar-texto>Ábrala desde el escritorio o la pantalla de inicio, como una app.</p>
+                <div class="auth-instalar__acciones">
+                    <button type="button" class="btn btn-primary" data-fara-instalar>
+                        <i class="ti ti-download me-1" aria-hidden="true"></i>Instalar
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" data-fara-instalar-cerrar>Ahora no</button>
                 </div>
             </section>
+
+            <p class="auth-login-pie mb-0">FEFASA · FARAFIX</p>
         </div>
     </div>
 </div>
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/validacion-es.js" asp-append-version="true"></script>
+    <script src="~/js/webauthn.js" asp-append-version="true"></script>
 }
