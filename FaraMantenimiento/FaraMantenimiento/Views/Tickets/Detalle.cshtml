@@ -4,6 +4,7 @@
     var a = Model.Acciones;
     var combos = Model.Combos;
     ViewData["Title"] = t.FcNumero;
+    ViewData["SinTarjeta"] = true;
     string Lps(decimal? n) => n.HasValue ? $"L {n.Value:N2}" : "L 0.00";
     var sem = (t.FcSemaforoSla ?? "VERDE").ToLowerInvariant();
     static string ColorSeguro(string? c) =>
@@ -26,9 +27,10 @@
 }
 @Html.AntiForgeryToken()
 
-<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-    <div>
-        <h1 class="h4 mb-1">
+<div class="admin-page" data-page="tickets-detalle">
+<div class="admin-page-toolbar">
+    <div class="admin-page-toolbar__title">
+        <h1 class="fs-5 mb-2">
             <span class="fara-semaforo fara-semaforo-@sem me-1" title="@t.FcSemaforoSla"></span>
             @t.FcNumero
         </h1>
@@ -50,58 +52,60 @@
             }
         </div>
     </div>
-    <a class="btn btn-outline-secondary" href="javascript:history.back()" style="min-height:40px">Volver</a>
+    <div class="admin-page-toolbar__actions">
+        <a class="btn btn-outline-secondary btn-sm admin-cta" href="javascript:history.back()" style="min-height:40px">Volver</a>
+    </div>
 </div>
 
 <div class="row g-3">
     <div class="col-12 col-lg-8">
-        <div class="border rounded p-3 mb-3">
-            <h2 class="h6">Descripción</h2>
+        <div class="card admin-surface card-body mb-3">
+            <h2 class="fs-6 mb-2">Descripción</h2>
             <p class="mb-0" style="white-space:pre-wrap">@t.FcDescripcion</p>
         </div>
 
-        <div class="border rounded p-3 mb-3">
-            <h2 class="h6">Datos</h2>
-            <div class="row g-2 small">
-                <div class="col-6 col-md-4"><strong>Ingreso</strong><div>@t.FdFechaIngreso.ToString("dd/MM/yyyy HH:mm")</div></div>
-                <div class="col-6 col-md-4"><strong>Solicitante</strong><div>@t.FcSolicitanteNombre</div></div>
-                <div class="col-6 col-md-4"><strong>Cargo</strong><div>@(string.IsNullOrWhiteSpace(t.FcCargo) ? "—" : t.FcCargo)</div></div>
-                <div class="col-6 col-md-4"><strong>Correo</strong><div class="text-break">@if (string.IsNullOrWhiteSpace(t.FcCorreo)) { <span>—</span> } else { <a href="mailto:@t.FcCorreo">@t.FcCorreo</a> }</div></div>
-                <div class="col-6 col-md-4"><strong>Teléfono</strong><div>@(string.IsNullOrWhiteSpace(t.FcTelefono) ? "—" : t.FcTelefono)</div></div>
-                <div class="col-6 col-md-4"><strong>Sucursal</strong><div>@t.FcSucursalNombre</div></div>
-                <div class="col-6 col-md-4"><strong>Área / Departamento</strong><div>@(t.FcAreaNombre ?? "—") / @(t.FcDepartamentoNombre ?? "—")</div></div>
-                <div class="col-6 col-md-4"><strong>Ubicación</strong><div>@(t.FcUbicacionNombre ?? t.FcUbicacionDetalle ?? "—")</div></div>
-                <div class="col-6 col-md-4"><strong>Activo</strong><div>@(t.FcActivoNombre ?? "—")</div></div>
-                <div class="col-6 col-md-4"><strong>Tipo</strong><div>@t.FcTipoNombre</div></div>
-                <div class="col-6 col-md-4"><strong>Categoría</strong><div>@(string.IsNullOrWhiteSpace(t.FcCategoriaNombre) ? "Sin asignar" : t.FcCategoriaNombre)</div></div>
+        <div class="card admin-surface card-body mb-3">
+            <h2 class="fs-6 mb-3">Datos</h2>
+            <dl class="admin-detail-grid mb-0">
+                <div><dt>Ingreso</dt><dd>@t.FdFechaIngreso.ToString("dd/MM/yyyy HH:mm")</dd></div>
+                <div><dt>Solicitante</dt><dd>@t.FcSolicitanteNombre</dd></div>
+                <div><dt>Cargo</dt><dd>@(string.IsNullOrWhiteSpace(t.FcCargo) ? "—" : t.FcCargo)</dd></div>
+                <div><dt>Correo</dt><dd class="text-break">@if (string.IsNullOrWhiteSpace(t.FcCorreo)) { <span>—</span> } else { <a href="mailto:@t.FcCorreo">@t.FcCorreo</a> }</dd></div>
+                <div><dt>Teléfono</dt><dd>@(string.IsNullOrWhiteSpace(t.FcTelefono) ? "—" : t.FcTelefono)</dd></div>
+                <div><dt>Sucursal</dt><dd>@t.FcSucursalNombre</dd></div>
+                <div><dt>Área / Departamento</dt><dd>@(t.FcAreaNombre ?? "—") / @(t.FcDepartamentoNombre ?? "—")</dd></div>
+                <div><dt>Ubicación</dt><dd>@(t.FcUbicacionNombre ?? t.FcUbicacionDetalle ?? "—")</dd></div>
+                <div><dt>Activo</dt><dd>@(t.FcActivoNombre ?? "—")</dd></div>
+                <div><dt>Tipo</dt><dd>@t.FcTipoNombre</dd></div>
+                <div><dt>Categoría</dt><dd>@(string.IsNullOrWhiteSpace(t.FcCategoriaNombre) ? "Sin asignar" : t.FcCategoriaNombre)</dd></div>
                 @* Mig 133: categoría contable (Mantenimiento la asigna al evaluar) y fecha programada visible para el solicitante. *@
-                <div class="col-6 col-md-4"><strong>Categoría contable</strong><div>@(string.IsNullOrWhiteSpace(t.FcCategoriaContableNombre) ? "Sin asignar" : t.FcCategoriaContableNombre)</div></div>
-                <div class="col-6 col-md-4"><strong>Fecha programada</strong><div>@if (t.FdFechaProgramada.HasValue) { <span class="fw-semibold text-primary"><i class="ti ti-calendar-event me-1"></i>@t.FdFechaProgramada.Value.ToString("dd/MM/yyyy HH:mm")</span> } else { <span class="text-muted">Por programar</span> }</div></div>
+                <div><dt>Categoría contable</dt><dd>@(string.IsNullOrWhiteSpace(t.FcCategoriaContableNombre) ? "Sin asignar" : t.FcCategoriaContableNombre)</dd></div>
+                <div><dt>Fecha programada</dt><dd>@if (t.FdFechaProgramada.HasValue) { <span class="fw-semibold text-primary"><i class="ti ti-calendar-event me-1"></i>@t.FdFechaProgramada.Value.ToString("dd/MM/yyyy HH:mm")</span> } else { <span class="text-muted">Por programar</span> }</dd></div>
                 @if (string.Equals(t.FcEstadoCodigo, "RECHAZADO", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(t.FcMotivoRechazoNombre))
                 {
-                    <div class="col-12 col-md-8"><strong>Motivo del rechazo</strong><div class="text-danger">@t.FcMotivoRechazoNombre</div></div>
+                    <div><dt>Motivo del rechazo</dt><dd class="text-danger">@t.FcMotivoRechazoNombre</dd></div>
                 }
                 @if (t.FdFechaSugerida.HasValue)
                 {
-                    <div class="col-6 col-md-4"><strong>Fecha sugerida</strong><div>@t.FdFechaSugerida.Value.ToString("dd/MM/yyyy HH:mm")</div></div>
+                    <div><dt>Fecha sugerida</dt><dd>@t.FdFechaSugerida.Value.ToString("dd/MM/yyyy HH:mm")</dd></div>
                 }
-                <div class="col-6 col-md-4"><strong>Límite respuesta</strong><div>@(t.FdLimiteRespuesta?.ToString("dd/MM/yyyy HH:mm") ?? "—") @SlaCumplido(t.FbSlaRespuestaCumplido)</div></div>
-                <div class="col-6 col-md-4"><strong>Límite solución</strong><div>@(t.FdLimiteSolucion?.ToString("dd/MM/yyyy HH:mm") ?? "—") @SlaCumplido(t.FbSlaSolucionCumplido)</div></div>
-                <div class="col-6 col-md-4"><strong>Responsable</strong><div>@if (string.IsNullOrWhiteSpace(t.FcTipoResponsable)) { <span class="text-muted">Sin asignar</span> } else { @(t.FcTipoResponsable == "INTERNO" ? t.FcTecnicoNombre : t.FcProveedorNombre) <small class="text-muted">(@(t.FcTipoResponsable == "INTERNO" ? "Técnico interno" : "Proveedor externo"))</small> }</div></div>
-            </div>
+                <div><dt>Límite respuesta</dt><dd>@(t.FdLimiteRespuesta?.ToString("dd/MM/yyyy HH:mm") ?? "—") @SlaCumplido(t.FbSlaRespuestaCumplido)</dd></div>
+                <div><dt>Límite solución</dt><dd>@(t.FdLimiteSolucion?.ToString("dd/MM/yyyy HH:mm") ?? "—") @SlaCumplido(t.FbSlaSolucionCumplido)</dd></div>
+                <div><dt>Responsable</dt><dd>@if (string.IsNullOrWhiteSpace(t.FcTipoResponsable)) { <span class="text-muted">Sin asignar</span> } else { @(t.FcTipoResponsable == "INTERNO" ? t.FcTecnicoNombre : t.FcProveedorNombre) <small class="text-muted">(@(t.FcTipoResponsable == "INTERNO" ? "Técnico interno" : "Proveedor externo"))</small> }</dd></div>
+            </dl>
         </div>
 
-        <div class="border rounded p-3 mb-3">
-            <h2 class="h6">Ejecución y costos</h2>
-            <div class="row g-2 small mb-2">
-                <div class="col-6 col-md-3"><strong>Programada</strong><div>@(t.FdFechaProgramada?.ToString("dd/MM/yyyy HH:mm") ?? "—")</div></div>
-                <div class="col-6 col-md-3"><strong>Inicio</strong><div>@(t.FdFechaInicio?.ToString("dd/MM/yyyy HH:mm") ?? "—")</div></div>
-                <div class="col-6 col-md-3"><strong>Fin</strong><div>@(t.FdFechaFin?.ToString("dd/MM/yyyy HH:mm") ?? "—")</div></div>
-                <div class="col-6 col-md-3"><strong>Horas</strong><div>@(t.FnHorasTrabajadas?.ToString("N2") ?? "—")</div></div>
-                <div class="col-6 col-md-3"><strong>Mano de obra</strong><div>@Lps(t.FnCostoManoObra)</div></div>
-                <div class="col-6 col-md-3"><strong>Materiales</strong><div>@Lps(t.FnCostoMateriales)</div></div>
-                <div class="col-6 col-md-3"><strong>Proveedor</strong><div>@Lps(t.FnCostoProveedor)</div></div>
-            </div>
+        <div class="card admin-surface card-body mb-3">
+            <h2 class="fs-6 mb-3">Ejecución y costos</h2>
+            <dl class="admin-detail-grid mb-3">
+                <div><dt>Programada</dt><dd>@(t.FdFechaProgramada?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd></div>
+                <div><dt>Inicio</dt><dd>@(t.FdFechaInicio?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd></div>
+                <div><dt>Fin</dt><dd>@(t.FdFechaFin?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd></div>
+                <div><dt>Horas</dt><dd>@(t.FnHorasTrabajadas?.ToString("N2") ?? "—")</dd></div>
+                <div><dt>Mano de obra</dt><dd>@Lps(t.FnCostoManoObra)</dd></div>
+                <div><dt>Materiales</dt><dd>@Lps(t.FnCostoMateriales)</dd></div>
+                <div><dt>Proveedor</dt><dd>@Lps(t.FnCostoProveedor)</dd></div>
+            </dl>
             <p class="small mb-1"><strong>Diagnóstico:</strong> @(t.FcDiagnostico ?? "—")</p>
             <p class="small mb-1"><strong>Causa raíz:</strong> @(t.FcCausaRaiz ?? "—")</p>
             <p class="small mb-1"><strong>Trabajo:</strong> @(t.FcTrabajoRealizado ?? "—")</p>
@@ -114,7 +118,7 @@
         @* Presupuesto del proveedor externo (mig 117): jefatura lo aprueba antes de iniciar el trabajo. *@
         @if (a.PresupuestoRequerido || Model.Presupuestos.Any())
         {
-            <div class="border rounded p-3 mb-3" id="seccionPresupuesto">
+            <div class="card admin-surface card-body mb-3" id="seccionPresupuesto">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <h2 class="h6 mb-0">Presupuesto del proveedor</h2>
                     @if (a.PresupuestoAprobadoMonto.HasValue)
@@ -201,7 +205,7 @@
           Callers: TicketsController.Detalle. API: ticketmaterial + ticket.fdEnvioCompras/fdOrdenCompra (mig 141).
           User: "Botón Enviar a compras" / "se mide el tiempo de compras (envío -> orden subida) y se muestra en el ticket".
         *@
-        <div class="border rounded p-3 mb-3" id="seccionMateriales">
+        <div class="card admin-surface card-body mb-3" id="seccionMateriales">
             <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                 <h2 class="h6 mb-0">Materiales</h2>
                 <span class="small text-muted">Costo del ticket · lista a Compras</span>
@@ -251,8 +255,8 @@
             }
         </div>
 
-        <div class="border rounded p-3 mb-3">
-            <h2 class="h6">Adjuntos</h2>
+        <div class="card admin-surface card-body mb-3">
+            <h2 class="fs-6 mb-2">Adjuntos</h2>
             @{
                 var etapas = new[] { ("SOLICITUD", "Solicitud"), ("ANTES", "Antes"), ("DESPUES", "Después"), ("COTIZACION", "Cotización del proveedor"), ("COMPRA", "Orden de compra") };
             }
@@ -323,7 +327,7 @@
         @* RESUELTO: encuesta mig 132. Conforme→cierra; No→reabre el mismo ticket; sin respuesta→conforme automática. *@
         @if (a.PuedeEncuesta)
         {
-            <div class="border rounded p-3 mb-3 border-success fara-validar" id="cardValidar">
+            <div class="card admin-surface card-body mb-3 border-success fara-validar" id="cardValidar">
                 <h2 class="h5 mb-1">Encuesta de satisfacción</h2>
                 <p class="mb-3">Mantenimiento marcó el ticket como resuelto. Califique y diga si quedó bien. Si responde que no, <strong>se reabre este mismo ticket</strong> para que Mantenimiento lo atienda de nuevo.</p>
                 <form id="formEncuesta" class="m-0">
@@ -370,8 +374,8 @@
         @if (!a.PuedeEncuesta && Model.Encuesta != null)
         {
             var encAuto = Model.Encuesta.FbAutomatica || (Model.Encuesta.FbConforme && t.FbCierreAutomatico);
-            <div class="border rounded p-3 mb-3">
-                <h2 class="h6">Encuesta del solicitante</h2>
+            <div class="card admin-surface card-body mb-3">
+                <h2 class="fs-6 mb-2">Encuesta del solicitante</h2>
                 <p class="mb-0">Calificación: @Model.Encuesta.FiCalificacion / 5 · @(Model.Encuesta.FbConforme ? "Conforme" : "No conforme")@if (encAuto) { <span class="fara-badge fara-badge-activo ms-1" title="Sin respuesta del solicitante; cierre por plazo">Automática</span> }</p>
                 <p class="small text-muted mb-0">@Model.Encuesta.FcComentario</p>
             </div>
@@ -379,8 +383,8 @@
     </div>
 
     <div class="col-12 col-lg-4">
-        <div class="border rounded p-3 mb-3 fara-acciones-ticket">
-            <h2 class="h6">Acciones</h2>
+        <div class="card admin-surface card-body mb-3 fara-acciones-ticket">
+            <h2 class="fs-6 mb-2">Acciones</h2>
             <div class="d-grid gap-2">
                 @if (a.PuedeEvaluar) { <button type="button" class="btn btn-outline-primary js-estado" data-estado="EN_EVALUACION" style="min-height:40px">Pasar a evaluación</button> }
                 @if (a.PuedeAprobar)
@@ -390,7 +394,7 @@
                             @(t.FiPrioridadId.HasValue ? "" : "disabled") title="@(t.FiPrioridadId.HasValue ? "" : "Establezca la prioridad antes de aprobar")">Aprobar</button>
                 }
                 @if (a.PuedeRechazar) { <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#modalRechazo" style="min-height:40px">Rechazar</button> }
-                @if (a.PuedeCambiarPrioridad) { <button type="button" class="btn @(t.FiPrioridadId.HasValue ? "btn-outline-secondary" : "btn-outline-primary")" data-bs-toggle="modal" data-bs-target="#modalPrioridad" style="min-height:40px">Establecer prioridad</button> }
+                @if (a.PuedeCambiarPrioridad) { <button type="button" class="btn @(t.FiPrioridadId.HasValue ? "btn-outline-secondary" : "btn-outline-primary")" data-bs-toggle="modal" data-bs-target="#modalPrioridad" style="min-height:40px">@(t.FiPrioridadId.HasValue ? "Cambiar prioridad" : "Establecer prioridad")</button> }
                 @if (a.PuedeCambiarPrioridad && !t.FiPrioridadId.HasValue)
                 {
                     <p class="small text-warning-emphasis mb-0 w-100"><i class="ti ti-alert-circle me-1"></i>Sin prioridad: establézcala para calcular el SLA@(a.PuedeAprobar ? " y poder aprobar el ticket" : a.PuedeAsignar || a.PuedeIniciar ? " y poder asignar o iniciar el trabajo" : "").</p>
@@ -437,8 +441,8 @@
 
         <partial name="_LineaTiempo" model="@FM.Programacion.Servicios.TiempoServicio.ConstruirLineaTiempo(t, Model.Historial)" />
 
-        <div class="border rounded p-3 mb-3">
-            <h2 class="h6">Línea de tiempo</h2>
+        <div class="card admin-surface card-body mb-3">
+            <h2 class="fs-6 mb-2">Línea de tiempo</h2>
             <ul class="list-unstyled small mb-0">
             @* Lo más nuevo arriba. Una fila sin cambio de estado (p. ej. "Ejecución registrada") se titula con su comentario. *@
             @foreach (var h in Model.Historial.OrderByDescending(x => x.FdFecha).ThenByDescending(x => x.FiId))
@@ -463,11 +467,11 @@
             </ul>
         </div>
 
-        <div class="border rounded p-3">
-            <h2 class="h6">Comentarios</h2>
+        <div class="card admin-surface card-body">
+            <h2 class="fs-6 mb-2">Comentarios</h2>
             @foreach (var c in Model.Comentarios)
             {
-                <div class="mb-2 small @(c.FbInterno ? "bg-light p-2 rounded" : "")">
+                <div class="mb-2 small @(c.FbInterno ? "bg-body-secondary p-2 rounded" : "")">
                     <div class="fw-semibold">@(c.FcUsuarioNombre ?? "Usuario") @(c.FbInterno ? "(interno)" : "")</div>
                     <div class="text-muted">@c.FdFecha.ToString("dd/MM/yyyy HH:mm")</div>
                     <div>@c.FcComentario</div>
@@ -486,6 +490,7 @@
             </form>
         </div>
     </div>
+</div>
 </div>
 
 @* Modales *@
@@ -528,7 +533,7 @@
 </div></div></div>
 
 <div class="modal fade" id="modalPrioridad" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
-    <div class="modal-header"><h5 class="modal-title">Establecer prioridad y categoría</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal-header"><h5 class="modal-title">@(t.FiPrioridadId.HasValue ? "Cambiar prioridad y categoría" : "Establecer prioridad y categoría")</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
     <div class="modal-body">
         <p class="small text-muted mb-2">
             Prioridad actual: <strong>@(t.FiPrioridadId.HasValue ? t.FcPrioridadNombre : "Sin asignar")</strong> ·
@@ -754,7 +759,7 @@
         <div id="sapArtError" class="small text-danger mb-2" style="display:none"></div>
         <div class="table-responsive">
             <table class="table table-sm table-bordered align-middle mb-2" id="matGrid">
-                <thead class="table-light">
+                <thead class="custom-header">
                     <tr>
                         <th style="min-width:7rem">Código</th>
                         <th style="min-width:14rem">Material</th>
@@ -783,7 +788,7 @@
 @if (ViewBag.RecordatorioSla is FM.OrigenDatos.Modelos.Tickets.TicketRecordatorioSlaModelo rs && rs.FbVencido && rs.FbAplica)
 {
     var activos = !rs.FbSinRecordatorioSla;
-    <div class="border rounded p-3 mt-3" id="fara-recordatorio-sla">
+    <div class="card admin-surface card-body mt-3" id="fara-recordatorio-sla">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
             <div class="form-check form-switch m-0 d-flex align-items-center gap-2">
                 <input class="form-check-input" type="checkbox" role="switch" id="swRecordatorioSla" style="width:2.6em;height:1.4em"

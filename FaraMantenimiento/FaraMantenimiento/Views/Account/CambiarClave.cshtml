@@ -1,39 +1,69 @@
 @{
     ViewData["Title"] = "Cambiar clave";
     Layout = "_Layout";
+    ViewData["SinTarjeta"] = true;
     var sinClave = ViewBag.SinClave is bool b && b;
 }
-<div class="row justify-content-center">
-    <div class="col-12 col-md-8 col-lg-5">
-        <div class="card">
-            <div class="card-body">
-                <h1 class="h5 mb-1">@(sinClave ? "Crear clave personal" : "Cambiar clave")</h1>
-                <p class="text-muted small mb-4">
+<div class="auth-login auth-login-page">
+    <div class="auth-login-wrapper card border-0">
+        <div class="auth-login-accent" aria-hidden="true"></div>
+        <div class="card-body auth-login-body">
+            <p class="auth-login-meta mb-3">
+                <span class="auth-login-meta__dot" aria-hidden="true"></span>
+                <span>Sistema interno</span>
+            </p>
+            <div class="auth-login-heading mb-4">
+                <h1 class="auth-login-title mb-1" id="clave-title">@(sinClave ? "Crear clave personal" : "Cambiar clave")</h1>
+                <p class="auth-login-lead mb-0">
                     @(sinClave
                         ? "Debe crear su clave personal (primer ingreso o contraseña temporal). Después usará solo esa clave."
                         : "Ingrese su clave actual y la nueva clave.")
                 </p>
-                <form method="post" asp-action="CambiarClave" autocomplete="off">
-                    @Html.AntiForgeryToken()
-                    @if (!sinClave)
-                    {
-                        <div class="mb-3">
-                            <label class="form-label" for="claveActual">Clave actual</label>
-                            <input class="form-control" type="password" id="claveActual" name="claveActual" required autocomplete="current-password" />
-                        </div>
-                    }
-                    <div class="mb-3">
-                        <label class="form-label" for="claveNueva">Nueva clave</label>
-                        <input class="form-control" type="password" id="claveNueva" name="claveNueva" required minlength="8" autocomplete="new-password" />
-                        <div class="form-text">Mínimo 8 caracteres.</div>
-                    </div>
-                    <div class="mb-4">
-                        <label class="form-label" for="claveConfirmacion">Confirmar nueva clave</label>
-                        <input class="form-control" type="password" id="claveConfirmacion" name="claveConfirmacion" required minlength="8" autocomplete="new-password" />
-                    </div>
-                    <button type="submit" class="btn btn-primary w-100" style="min-height:40px;">Guardar clave</button>
-                </form>
             </div>
+            <form method="post" asp-action="CambiarClave" autocomplete="off" data-fara-ocupado aria-labelledby="clave-title">
+                @Html.AntiForgeryToken()
+                @if (!sinClave)
+                {
+                <div class="mb-3">
+                    <label class="auth-login-label" for="claveActual">Clave actual</label>
+                    <div class="auth-login-field auth-login-field--password">
+                        <i class="ti ti-lock auth-login-field__icon" aria-hidden="true"></i>
+                        <input class="form-control auth-login-input" type="password" id="claveActual" name="claveActual" required autocomplete="current-password" />
+                        <button type="button" class="auth-login-eye" data-password-toggle="claveActual"
+                                aria-label="Mostrar contraseña" title="Mostrar contraseña">
+                            <i class="ti ti-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+                }
+                <div class="mb-3">
+                    <label class="auth-login-label" for="claveNueva">Nueva clave</label>
+                    <div class="auth-login-field auth-login-field--password">
+                        <i class="ti ti-key auth-login-field__icon" aria-hidden="true"></i>
+                        <input class="form-control auth-login-input" type="password" id="claveNueva" name="claveNueva" required minlength="8" autocomplete="new-password" aria-describedby="claveNuevaAyuda" />
+                        <button type="button" class="auth-login-eye" data-password-toggle="claveNueva"
+                                aria-label="Mostrar contraseña" title="Mostrar contraseña">
+                            <i class="ti ti-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div class="form-text" id="claveNuevaAyuda">Mínimo 8 caracteres.</div>
+                </div>
+                <div class="mb-4">
+                    <label class="auth-login-label" for="claveConfirmacion">Confirmar nueva clave</label>
+                    <div class="auth-login-field auth-login-field--password">
+                        <i class="ti ti-key auth-login-field__icon" aria-hidden="true"></i>
+                        <input class="form-control auth-login-input" type="password" id="claveConfirmacion" name="claveConfirmacion" required minlength="8" autocomplete="new-password" />
+                        <button type="button" class="auth-login-eye" data-password-toggle="claveConfirmacion"
+                                aria-label="Mostrar contraseña" title="Mostrar contraseña">
+                            <i class="ti ti-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 auth-login-submit">
+                    <i class="ti ti-device-floppy" aria-hidden="true"></i>
+                    <span data-texto-ocupado="Guardando…">Guardar clave</span>
+                </button>
+            </form>
         </div>
     </div>
 </div>

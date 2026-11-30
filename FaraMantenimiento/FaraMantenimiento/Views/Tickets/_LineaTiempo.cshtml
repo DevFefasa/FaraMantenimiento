@@ -1,9 +1,9 @@
 @using FM.Programacion.Servicios
 @model TicketLineaTiempo
 @* Línea de tiempo por etapa. Modelo: TiempoServicio.ConstruirLineaTiempo(Model.Ticket, Model.Historial). *@
-<div class="border rounded p-3 mb-3">
+<div class="card admin-surface mb-3"><div class="card-body">
     <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
-        <h2 class="h6 mb-0">Tiempos por etapa</h2>
+        <h2 class="fs-6 mb-0">Tiempos por etapa</h2>
         <span class="small text-muted">Total: <strong>@TiempoServicio.Duracion(Model.FnHorasTotal)</strong></span>
     </div>
     @if (Model.FbSinHistorial)
@@ -32,4 +32,4 @@
             }
         </ol>
     }
-</div>
+</div></div>

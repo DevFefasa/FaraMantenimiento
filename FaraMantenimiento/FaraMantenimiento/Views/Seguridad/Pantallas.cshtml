@@ -3,70 +3,74 @@
 @{
     ViewData["Title"] = "Permisos (pantallas)";
     ViewData["SeguridadTab"] = "pantallas";
+    ViewData["SinTarjeta"] = true;
 }
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-    <h1 class="h4 mb-0">Permisos (pantallas)</h1>
-    <a class="btn btn-primary" asp-action="Pantalla" data-fara-modal data-fara-titulo="Nueva pantalla" style="min-height:40px">Nueva pantalla</a>
-</div>
-<partial name="_SeguridadNav" />
-
-<div class="table-responsive d-none d-md-block">
-    <table class="table table-striped align-middle" data-fara-tabla>
-        <thead>
-            <tr>
-                <th class="fara-col-accion">Acciones</th>
-                <th>Código</th>
-                <th>Nombre</th>
-                <th>Descripción</th>
-                <th>Orden</th>
-                <th>Estado</th>
-            </tr>
-        </thead>
-        <tbody>
-        @foreach (var p in Model)
-        {
-            var sistema = Pantallas.EsProtegida(p.FcCodigo);
-            <tr>
-                <td class="text-nowrap">
-                    <a class="btn btn-sm btn-outline-primary" asp-action="Pantalla" asp-route-id="@p.FiId"
-                       data-fara-modal data-fara-titulo="Editar pantalla" style="min-height:40px">Editar</a>
-                    <form asp-action="ActivarPantalla" method="post" class="d-inline"
-                          onsubmit="@(sistema && p.FbActivo ? "return confirm('Esta pantalla es del sistema. Desactivarla puede afectar el menú. ¿Continuar?');" : null)">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="id" value="@p.FiId" />
-                        <input type="hidden" name="activo" value="@(!p.FbActivo)" />
-                        <button type="submit" class="btn btn-sm @(p.FbActivo ? "btn-outline-danger" : "btn-outline-success")" style="min-height:40px">
-                            @(p.FbActivo ? "Desactivar" : "Activar")
-                        </button>
-                    </form>
-                </td>
-                <td>@p.FcCodigo</td>
-                <td>@p.FcNombre</td>
-                <td>@p.FcDescripcion</td>
-                <td>@p.FiOrden</td>
-                <td>
-                    @if (p.FbActivo)
-                    {
-                        <span class="fara-badge fara-badge-activo">Activo</span>
-                    }
-                    else
-                    {
-                        <span class="fara-badge fara-badge-inactivo">Inactivo</span>
-                    }
-                </td>
-            </tr>
-        }
-        </tbody>
-    </table>
-</div>
-
-<div class="d-md-none d-flex flex-column gap-3">
-@foreach (var p in Model)
-{
-    <div class="border rounded p-3">
-        <div class="fw-semibold">@p.FcNombre</div>
-        <div class="text-muted small mb-2">@p.FcCodigo</div>
-        <a class="btn btn-sm btn-outline-primary" asp-action="Pantalla" asp-route-id="@p.FiId" style="min-height:40px">Editar</a>
+@* Callers: SeguridadController.Pantallas L194. API: lista + modal Pantalla; ActivarPantalla. Schema: PantallaModelo. Instrucción: "haz la tarea de principio a fin. Edita solo los archivos que te tocan". *@
+<div class="admin-page" data-page="seguridad-pantallas">
+    <div class="admin-page-toolbar">
+        <div class="admin-page-toolbar__title">
+            <h1 class="fs-5 mb-1">Permisos (pantallas)</h1>
+            <p class="text-muted mb-0">Catálogo de pantallas que se asignan a los roles.</p>
+        </div>
+        <div class="admin-page-toolbar__actions">
+            <a class="btn btn-primary btn-sm admin-cta" asp-action="Pantalla" data-fara-modal data-fara-titulo="Nueva pantalla">
+                <i class="ti ti-plus" aria-hidden="true"></i> Nueva pantalla
+            </a>
+        </div>
     </div>
-}
+    <partial name="_SeguridadNav" />
+
+    <div class="card admin-surface">
+        <div class="card-body">
+            <div class="admin-table-wrap">
+                <table class="table table-hover align-middle fara-tabla-movil mb-0" data-fara-tabla>
+                    <thead>
+                        <tr>
+                            <th class="fara-col-accion">Acciones</th>
+                            <th>Código</th>
+                            <th>Nombre</th>
+                            <th>Descripción</th>
+                            <th>Orden</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var p in Model)
+                    {
+                        var sistema = Pantallas.EsProtegida(p.FcCodigo);
+                        <tr>
+                            <td class="fara-col-accion text-nowrap" data-label="Acciones">
+                                <a class="btn btn-sm btn-outline-primary admin-cta" asp-action="Pantalla" asp-route-id="@p.FiId"
+                                   data-fara-modal data-fara-titulo="Editar pantalla">Editar</a>
+                                <form asp-action="ActivarPantalla" method="post" class="d-inline"
+                                      onsubmit="@(sistema && p.FbActivo ? "return confirm('Esta pantalla es del sistema. Desactivarla puede afectar el menú. ¿Continuar?');" : null)">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@p.FiId" />
+                                    <input type="hidden" name="activo" value="@(!p.FbActivo)" />
+                                    <button type="submit" class="btn btn-sm @(p.FbActivo ? "btn-outline-danger" : "btn-outline-success") admin-cta">
+                                        @(p.FbActivo ? "Desactivar" : "Activar")
+                                    </button>
+                                </form>
+                            </td>
+                            <td data-label="Código">@p.FcCodigo</td>
+                            <td data-label="Nombre">@p.FcNombre</td>
+                            <td data-label="Descripción">@p.FcDescripcion</td>
+                            <td data-label="Orden">@p.FiOrden</td>
+                            <td data-label="Estado">
+                                @if (p.FbActivo)
+                                {
+                                    <span class="fara-badge fara-badge-activo">Activo</span>
+                                }
+                                else
+                                {
+                                    <span class="fara-badge fara-badge-inactivo">Inactivo</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 </div>

@@ -3,53 +3,81 @@
     Layout = "_LayoutLogin";
     ViewData["Title"] = "Iniciar sesión";
 }
-<div class="fara-login-page">
-    <div class="fara-login-card">
-        <img src="~/assets/images/FaraFixLogo.png" alt="FaraFix" class="fara-login-logo" asp-append-version="true" />
-        <h1 class="fara-login-titulo h4">Mantenimiento de sucursales</h1>
+<div class="auth-login auth-login-page">
+    <div class="auth-login-wrapper card border-0">
+        <div class="auth-login-accent" aria-hidden="true"></div>
+        <div class="card-body auth-login-body">
+            <p class="auth-login-meta mb-3">
+                <span class="auth-login-meta__dot" aria-hidden="true"></span>
+                <span>Sistema interno</span>
+            </p>
 
-        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
-
-        <form asp-controller="Account" asp-action="Login" method="post" novalidate>
-            @Html.AntiForgeryToken()
-            <input type="hidden" asp-for="ReturnUrl" />
-
-            <div class="mb-3">
-                <label asp-for="Usuario" class="form-label fw-semibold">Usuario</label>
-                <input asp-for="Usuario" class="form-control" autocomplete="username" placeholder="usuario" />
-                <span asp-validation-for="Usuario" class="text-danger small"></span>
+            <div class="auth-login-brand mb-3">
+                <img src="~/assets/images/FaraFixLogo.png" alt="FaraFix" class="auth-brand-logo" asp-append-version="true" />
+                <p class="auth-brand-system">Mantenimiento de sucursales</p>
             </div>
 
-            <div class="mb-3">
-                <label asp-for="Contrasena" class="form-label fw-semibold">Contraseña</label>
-                <input asp-for="Contrasena" class="form-control" type="password" autocomplete="current-password" />
-                <span asp-validation-for="Contrasena" class="text-danger small"></span>
+            <div class="auth-login-heading mb-3">
+                <h1 class="auth-login-title mb-0" id="login-title">Iniciar sesión</h1>
             </div>
 
-            <div class="form-check mb-4">
-                <input asp-for="Recordar" class="form-check-input" />
-                <label asp-for="Recordar" class="form-check-label">Recordarme en este dispositivo</label>
-            </div>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
 
-            <button type="submit" class="btn btn-primary w-100 rounded-pill">Iniciar sesión</button>
-        </form>
+            <form asp-controller="Account" asp-action="Login" method="post" class="auth-login-form" novalidate
+                  data-fara-ocupado aria-labelledby="login-title">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="ReturnUrl" />
 
-        @* PWA (wwwroot/js/pwa-instalar.js): se muestra solo si el navegador permite instalar. *@
-        <section id="faraInstalarAviso" class="fara-instalar-aviso mt-4" hidden aria-labelledby="faraInstalarTitulo">
-            <div class="d-flex align-items-start gap-3">
-                <img src="~/icons/icon-192.png" alt="" width="44" height="44" class="rounded-3 flex-shrink-0" />
-                <div class="flex-grow-1">
-                    <p class="fw-semibold mb-1" id="faraInstalarTitulo">Instalar FaraFix</p>
-                    <p class="small text-muted mb-2" data-fara-instalar-texto>Ábrala desde el escritorio o la pantalla de inicio, como una app.</p>
-                    <div class="d-flex flex-wrap gap-2">
-                        <button type="button" class="btn btn-primary btn-sm rounded-pill d-none" data-fara-instalar>
-                            <i class="ti ti-download me-1"></i>Instalar
+                <div class="mb-3">
+                    <label asp-for="Usuario" class="auth-login-label">Usuario</label>
+                    <div class="auth-login-field">
+                        <i class="ti ti-user auth-login-field__icon" aria-hidden="true"></i>
+                        <input asp-for="Usuario" class="form-control auth-login-input" autocomplete="username" placeholder="usuario" />
+                    </div>
+                    <span asp-validation-for="Usuario" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Contrasena" class="auth-login-label">Contraseña</label>
+                    <div class="auth-login-field auth-login-field--password">
+                        <i class="ti ti-lock auth-login-field__icon" aria-hidden="true"></i>
+                        <input asp-for="Contrasena" class="form-control auth-login-input" type="password" autocomplete="current-password" />
+                        <button type="button" class="auth-login-eye" data-password-toggle="Contrasena"
+                                aria-label="Mostrar contraseña" title="Mostrar contraseña">
+                            <i class="ti ti-eye" aria-hidden="true"></i>
                         </button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" data-fara-instalar-cerrar>Ahora no</button>
+                    </div>
+                    <span asp-validation-for="Contrasena" class="text-danger small"></span>
+                </div>
+
+                <div class="form-check mb-4">
+                    <input asp-for="Recordar" class="form-check-input" />
+                    <label asp-for="Recordar" class="form-check-label">Recordarme en este dispositivo</label>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 auth-login-submit">
+                    <i class="ti ti-login" aria-hidden="true"></i>
+                    <span data-texto-ocupado="Iniciando sesión…">Iniciar sesión</span>
+                </button>
+            </form>
+
+            @* PWA (wwwroot/js/pwa-instalar.js): se muestra solo si el navegador permite instalar. *@
+            <section id="faraInstalarAviso" class="fara-instalar-aviso mt-4" hidden aria-labelledby="faraInstalarTitulo">
+                <div class="d-flex align-items-start gap-3">
+                    <img src="~/icons/icon-192.png" alt="" width="44" height="44" class="rounded-3 flex-shrink-0" />
+                    <div class="flex-grow-1">
+                        <p class="fw-semibold mb-1" id="faraInstalarTitulo">Instalar FaraFix</p>
+                        <p class="small text-muted mb-2" data-fara-instalar-texto>Ábrala desde el escritorio o la pantalla de inicio, como una app.</p>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-primary btn-sm rounded-pill d-none" data-fara-instalar>
+                                <i class="ti ti-download me-1"></i>Instalar
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" data-fara-instalar-cerrar>Ahora no</button>
+                        </div>
                     </div>
                 </div>
-            </div>
-        </section>
+            </section>
+        </div>
     </div>
 </div>
 @section Scripts {

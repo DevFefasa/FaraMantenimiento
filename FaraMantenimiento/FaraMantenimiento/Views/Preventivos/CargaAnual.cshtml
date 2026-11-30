@@ -2,19 +2,25 @@
 @* Callers: PreventivosController.CargaAnual/PreviewAnual/ConfirmarAnual. API: vista previa + confirmar calendario anual. *@
 @{
     ViewData["Title"] = "Carga anual de preventivos";
+    ViewData["SinTarjeta"] = true;
     var combos = Model.Combos;
 }
+@* Callers: PreventivosController.CargaAnual. Conserva PreviewAnual+ConfirmarAnual. Instrucción: "Preventivos: conserva CargaAnual (vista previa y confirmación)". *@
 @Html.AntiForgeryToken()
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div>
-        <h1 class="h4 mb-1">Carga anual de preventivos</h1>
-        <p class="text-muted small mb-0">Se carga una vez al año (en diciembre, antes del 31). El sistema reparte las fechas del año, pasa domingo a lunes y la duración bloquea días seguidos del mismo activo o técnico (sin traslapes durante toda la visita).</p>
+<div class="admin-page" data-page="preventivos-carga-anual">
+<div class="admin-page-toolbar">
+    <div class="admin-page-toolbar__title">
+        <h1 class="fs-5 mb-1">Carga anual de preventivos</h1>
+        <p class="text-muted mb-0">Se carga una vez al año (en diciembre, antes del 31). El sistema reparte las fechas del año, pasa domingo a lunes y la duración bloquea días seguidos del mismo activo o técnico (sin traslapes durante toda la visita).</p>
     </div>
-    <a class="btn btn-outline-secondary" asp-action="Index" style="min-height:40px">Volver a planes</a>
+    <div class="admin-page-toolbar__actions">
+        <a class="btn btn-outline-secondary btn-sm admin-cta" asp-action="Index">Volver a planes</a>
+    </div>
 </div>
 
-<form method="post" asp-action="PreviewAnual" class="row g-3 mb-4" id="formCargaAnual">
+<form method="post" asp-action="PreviewAnual" class="card admin-surface admin-form-card mb-4" id="formCargaAnual">
+<div class="card-body row g-3">
     @Html.AntiForgeryToken()
     <input type="hidden" asp-for="PreviewJson" />
     <div class="col-6 col-md-2">
@@ -139,14 +145,16 @@
         <label class="form-label" asp-for="FcDescripcion">Descripción</label>
         <textarea class="form-control" asp-for="FcDescripcion" rows="2"></textarea>
     </div>
-    <div class="col-12 d-flex flex-wrap gap-2">
-        <button type="submit" class="btn btn-primary" style="min-height:40px">Vista previa del calendario</button>
+    <div class="col-12 d-flex flex-wrap gap-2 admin-form-actions">
+        <button type="submit" class="btn btn-primary btn-sm admin-cta">Vista previa del calendario</button>
     </div>
+</div>
 </form>
 
 @if (Model.Preview.Count > 0)
 {
-    <div class="border rounded p-3 mb-3">
+    <div class="card admin-surface mb-3">
+    <div class="card-body">
         <h2 class="h6">Vista previa — confirme antes de guardar</h2>
         <p class="small text-muted">Domingos pasan a lunes. Si hay traslape de activo o técnico, se mueve al día siguiente.</p>
         <div class="table-responsive">
@@ -183,10 +191,12 @@
             <input type="hidden" name="FiTecnicoId" value="@Model.FiTecnicoId" />
             <input type="hidden" name="FiProveedorId" value="@Model.FiProveedorId" />
             <input type="hidden" name="PreviewJson" value="@Model.PreviewJson" />
-            <button type="submit" class="btn btn-success" style="min-height:40px">Confirmar y guardar planes</button>
+            <button type="submit" class="btn btn-success btn-sm admin-cta">Confirmar y guardar planes</button>
         </form>
     </div>
+    </div>
 }
+</div>
 
 <script type="application/json" id="prev-activos">@Html.Raw(System.Text.Json.JsonSerializer.Serialize((combos?.Activos ?? new List<FM.OrigenDatos.Modelos.Catalogos.CatalogoItemModelo>()).Select(x => new { x.FiId, x.FcNombre, x.FiSucursalId, x.FiCategoriaId })))</script>
 @section Scripts {

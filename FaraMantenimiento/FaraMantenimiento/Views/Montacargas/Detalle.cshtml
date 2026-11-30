@@ -10,28 +10,38 @@
     };
     string Si(bool? b) => b == true ? "Sí" : b == false ? "No" : "—";
 }
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div>
-        <a asp-action="Index" class="small text-decoration-none">← Registros</a>
-        <h1 class="h4 mb-0">@tipoNombre</h1>
-        <div class="small text-muted">Registro #@r.FiId · @r.FdFecha.ToString("dd/MM/yyyy HH:mm")</div>
+@* Callers: MontacargasController.Detalle. Schema: MontacargasDetalleViewModel. Instrucción: "Edita solo los archivos que te tocan". *@
+@{ ViewData["SinTarjeta"] = true; }
+<div class="admin-page" data-page="montacargas-detalle">
+<div class="admin-page-toolbar">
+    <div class="admin-page-toolbar__title">
+        <nav aria-label="Miga de pan">
+            <ol class="breadcrumb mb-1">
+                <li class="breadcrumb-item"><a asp-action="Index">Registros</a></li>
+                <li class="breadcrumb-item active" aria-current="page">@tipoNombre</li>
+            </ol>
+        </nav>
+        <h1 class="fs-5 mb-1">@tipoNombre</h1>
+        <p class="text-muted mb-0">Registro #@r.FiId · @r.FdFecha.ToString("dd/MM/yyyy HH:mm")</p>
     </div>
+    <div class="admin-page-toolbar__actions">
     @if (r.FiTicketId is > 0)
     {
-        <a href="/Tickets/Detalle/@r.FiTicketId" class="btn btn-warning" style="min-height:40px"><i class="ti ti-ticket me-1"></i>Ticket @r.FcTicketNumero</a>
+        <a href="/Tickets/Detalle/@r.FiTicketId" class="btn btn-warning btn-sm admin-cta"><i class="ti ti-ticket me-1"></i>Ticket @r.FcTicketNumero</a>
     }
+    </div>
 </div>
 
-<div class="card mb-3">
+<div class="card admin-surface mb-3">
     <div class="card-body">
         <h2 class="h6 fw-semibold mb-3">Datos generales</h2>
-        <div class="row g-3">
-            <div class="col-6 col-md-4"><strong>Montacargas</strong><div>@r.FcMontacargasNombre</div><div class="small text-muted">@r.FcMontacargasCodigo</div></div>
-            <div class="col-6 col-md-4"><strong>Sucursal</strong><div>@r.FcSucursalNombre</div>@if (!string.IsNullOrEmpty(r.FcUbicacionNombre)) { <div class="small text-muted">@r.FcUbicacionNombre</div> }</div>
-            <div class="col-6 col-md-4"><strong>Operador</strong><div>@r.FcUsuarioNombre</div></div>
-            <div class="col-6 col-md-4"><strong>Turno</strong><div>@MontacargasTipos.Nombre(MontacargasTipos.Turnos, r.FcTurno)</div></div>
-            <div class="col-6 col-md-4"><strong>Horómetro</strong><div>@r.FnHorometro.ToString("0.0") h</div></div>
-        </div>
+        <dl class="admin-detail-grid mb-0">
+            <dt>Montacargas</dt><dd>@r.FcMontacargasNombre <span class="small text-muted">(@r.FcMontacargasCodigo)</span></dd>
+            <dt>Sucursal</dt><dd>@r.FcSucursalNombre @if (!string.IsNullOrEmpty(r.FcUbicacionNombre)) { <span class="small text-muted">· @r.FcUbicacionNombre</span> }</dd>
+            <dt>Operador</dt><dd>@r.FcUsuarioNombre</dd>
+            <dt>Turno</dt><dd>@MontacargasTipos.Nombre(MontacargasTipos.Turnos, r.FcTurno)</dd>
+            <dt>Horómetro</dt><dd>@r.FnHorometro.ToString("0.0") h</dd>
+        </dl>
     </div>
 </div>
 
@@ -41,7 +51,7 @@
     {
         var items = Model.Detalle.Where(d => d.FcGrupo == g.Codigo).OrderBy(d => d.FiOrden).ToList();
         if (items.Count == 0) { continue; }
-        <div class="card mb-3">
+        <div class="card admin-surface mb-3">
             <div class="card-body">
                 <h2 class="h6 fw-semibold mb-2">@g.Nombre</h2>
                 @foreach (var d in items)
@@ -55,7 +65,7 @@
             </div>
         </div>
     }
-    <div class="card mb-3">
+    <div class="card admin-surface mb-3">
         <div class="card-body row g-3">
             <div class="col-12 col-md-4"><strong>¿Encontró anomalía?</strong><div>@Si(r.FbAnomalia)</div></div>
             <div class="col-12 col-md-8"><strong>Resultado</strong><div>@MontacargasTipos.Nombre(MontacargasTipos.Resultados, r.FcResultado)</div></div>
@@ -66,7 +76,7 @@
 }
 else if (r.FcTipo == MontacargasTipos.Anomalia)
 {
-    <div class="card mb-3">
+    <div class="card admin-surface mb-3">
         <div class="card-body row g-3">
             <div class="col-12"><strong>Dónde se presenta</strong>
                 <div class="d-flex flex-wrap gap-2 mt-1">
@@ -83,7 +93,7 @@ else if (r.FcTipo == MontacargasTipos.Anomalia)
 }
 else if (r.FcTipo == MontacargasTipos.Gas)
 {
-    <div class="card mb-3">
+    <div class="card admin-surface mb-3">
         <div class="card-body row g-3">
             <div class="col-6 col-md-4"><strong>Gas suministrado</strong><div>@r.FnLibrasGas?.ToString("0.##") lbs</div></div>
             <div class="col-6 col-md-8"><strong>¿Fuga, olor o daño?</strong><div>@(r.FbCondicionInsegura == true ? "Sí, condición insegura" : "No, todo seguro")</div></div>
@@ -92,7 +102,7 @@ else if (r.FcTipo == MontacargasTipos.Gas)
 }
 else
 {
-    <div class="card mb-3">
+    <div class="card admin-surface mb-3">
         <div class="card-body row g-3">
             <div class="col-12 col-md-4"><strong>Motivo del traslado</strong><div>@r.FcMotivoTrasladoNombre</div></div>
             <div class="col-6 col-md-4"><strong>Origen</strong><div>@r.FcSucursalOrigenNombre</div><div class="small text-muted">@r.FcAreaOrigen</div></div>
@@ -106,7 +116,8 @@ else
 
 @if (!string.IsNullOrWhiteSpace(r.FcObservaciones))
 {
-    <div class="card mb-3">
+    <div class="card admin-surface mb-3">
         <div class="card-body"><strong>Observaciones</strong><div class="text-break" style="white-space:pre-line">@r.FcObservaciones</div></div>
     </div>
 }
+</div>

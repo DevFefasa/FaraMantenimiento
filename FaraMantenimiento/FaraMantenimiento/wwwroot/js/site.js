@@ -208,3 +208,72 @@ document.addEventListener('click', function (e) {
     input.value = input.type === 'date' ? fecha : fecha + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
     input.dispatchEvent(new Event('change', { bubbles: true }));
 });
+
+/* Botón volver arriba (_Layout): aparece al bajar. */
+(function () {
+    'use strict';
+    var btn = document.getElementById('faraVolverArriba');
+    if (!btn) return;
+    function pintar() {
+        var ver = window.scrollY > 320;
+        btn.classList.toggle('is-visible', ver);
+        btn.tabIndex = ver ? 0 : -1;
+        btn.setAttribute('aria-hidden', ver ? 'false' : 'true');
+    }
+    window.addEventListener('scroll', pintar, { passive: true });
+    btn.addEventListener('click', function () {
+        var suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top: 0, behavior: suave ? 'smooth' : 'auto' });
+    });
+    pintar();
+})();
+
+/* Formularios de cuenta (auth-*): ver/ocultar clave y botón ocupado al enviar. */
+(function () {
+    'use strict';
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('[data-password-toggle]') : null;
+        if (!btn) return;
+        var input = document.getElementById(btn.getAttribute('data-password-toggle'));
+        if (!input) return;
+        var ver = input.type === 'password';
+        var texto = ver ? 'Ocultar contraseña' : 'Mostrar contraseña';
+        input.type = ver ? 'text' : 'password';
+        btn.setAttribute('aria-label', texto);
+        btn.title = texto;
+        var icono = btn.querySelector('.ti');
+        if (icono) {
+            icono.classList.toggle('ti-eye', !ver);
+            icono.classList.toggle('ti-eye-off', ver);
+        }
+    });
+
+    // Con error de validación, jquery.validate corta el evento y aquí no llega (o llega con defaultPrevented).
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (!form.matches || !form.matches('form[data-fara-ocupado]') || e.defaultPrevented) return;
+        var $ = window.jQuery;
+        if ($ && $(form).data('validator') && !$(form).valid()) return;
+        var btn = form.querySelector('button[type="submit"]');
+        if (!btn) return;
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        var icono = btn.querySelector('.ti');
+        if (icono) { btn.dataset.icono = icono.className; icono.className = 'ti ti-loader-2 auth-girar'; }
+        var texto = btn.querySelector('[data-texto-ocupado]');
+        if (texto) { btn.dataset.texto = texto.textContent; texto.textContent = texto.getAttribute('data-texto-ocupado'); }
+    });
+
+    // Al volver con "atrás" la página puede salir de la caché con el botón todavía ocupado.
+    window.addEventListener('pageshow', function (e) {
+        if (!e.persisted) return;
+        document.querySelectorAll('form[data-fara-ocupado] button[aria-busy="true"]').forEach(function (btn) {
+            btn.disabled = false;
+            btn.removeAttribute('aria-busy');
+            var icono = btn.querySelector('.ti');
+            if (icono && btn.dataset.icono) icono.className = btn.dataset.icono;
+            var texto = btn.querySelector('[data-texto-ocupado]');
+            if (texto && btn.dataset.texto) texto.textContent = btn.dataset.texto;
+        });
+    });
+})();

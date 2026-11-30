@@ -6,6 +6,7 @@
     var action = ViewBag.FiltroAction as string ?? "Index";
     var controller = ViewBag.FiltroController as string ?? "Reportes";
 }
+@* Callers: Reportes/Index + Dashboard/Index. Schema: ReporteFiltroViewModel. Instrucción: "Reportes: conserva … filtros". *@
 <form method="get" asp-controller="@controller" asp-action="@action" class="row g-2 align-items-end mb-3 fara-form-row">
     @if (!string.IsNullOrEmpty(filtro.Pestana))
     {
@@ -131,7 +132,7 @@
         </select>
     </div>
     <div class="col-12 col-md-3 col-xl-2">
-        <button type="submit" class="btn btn-primary w-100">Aplicar filtros</button>
+        <button type="submit" class="btn btn-primary btn-sm admin-cta w-100">Aplicar filtros</button>
     </div>
 </form>
 

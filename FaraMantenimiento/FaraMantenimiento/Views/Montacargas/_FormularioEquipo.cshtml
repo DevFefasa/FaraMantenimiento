@@ -51,9 +51,10 @@
         <label class="form-label" for="EqModelo">Modelo</label>
         <input class="form-control" id="EqModelo" name="FcModelo" value="@Model.FcModelo" maxlength="80" />
     </div>
-    <div class="col-12 d-flex justify-content-end gap-2">
-        <a asp-action="Equipos" class="btn btn-outline-secondary" data-fara-cancelar>Cancelar</a>
-        <button type="submit" class="btn btn-primary">Guardar</button>
+    <div class="col-12 d-flex flex-wrap justify-content-end gap-2 admin-form-actions">
+        @* Callers: MontacargasController PartialView + FormularioEquipo. Sin toolbar (modal). Instrucción: "A los parciales de modal no les pongas admin-page-toolbar". *@
+        <a asp-action="Equipos" class="btn btn-outline-secondary btn-sm admin-cta" data-fara-cancelar>Cancelar</a>
+        <button type="submit" class="btn btn-primary btn-sm admin-cta"><i class="ti ti-device-floppy" aria-hidden="true"></i> Guardar</button>
     </div>
 </form>
 <script type="application/json" id="mc-ubicaciones">@Html.Raw(System.Text.Json.JsonSerializer.Serialize((combos?.Ubicaciones ?? new()).Select(x => new { x.FiId, x.FcNombre, x.FiSucursalId })))</script>

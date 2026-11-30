@@ -6,6 +6,7 @@
    User instruction: "Calendario: cada ticket del calendario resaltado con el color de SU ESTADO actual... leyenda de colores... Generar ahora... toast" *@
 @{
     ViewData["Title"] = "Calendario preventivo";
+    ViewData["SinTarjeta"] = true;
     var cultura = new System.Globalization.CultureInfo("es-HN");
     var nombreMes = new DateTime(Model.Anio, Model.Mes, 1).ToString("MMMM yyyy", cultura);
     var offset = ((int)Model.Desde.DayOfWeek + 6) % 7;
@@ -25,26 +26,32 @@
 }
 @Html.AntiForgeryToken()
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h4 mb-0 text-capitalize">Calendario · @nombreMes</h1>
-    <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-secondary" asp-action="Index" style="min-height:40px">Planes</a>
-        <button type="button" class="btn btn-outline-primary" id="btnGenerar" style="min-height:40px"
+<div class="admin-page" data-page="preventivos-calendario">
+<div class="admin-page-toolbar">
+    <div class="admin-page-toolbar__title">
+        <h1 class="fs-5 mb-1 text-capitalize">Calendario · @nombreMes</h1>
+        <p class="text-muted mb-0">Vista mensual de mantenimientos programados.</p>
+    </div>
+    <div class="admin-page-toolbar__actions">
+        <a class="btn btn-outline-secondary btn-sm admin-cta" asp-action="Index">Planes</a>
+        <button type="button" class="btn btn-outline-primary btn-sm admin-cta" id="btnGenerar"
                 title="Genera ya los tickets de planes vencidos; también se ejecuta solo cada día">Generar ahora</button>
     </div>
 </div>
 
 <div class="row g-3 mb-3">
     <div class="col-12 col-md-4">
-        <div class="p-3 border rounded-3 bg-light">
-            <div class="text-muted small">Cumplimiento del mes</div>
-            <div class="display-6 fw-semibold">@Model.Cumplimiento.FnPorcentajeCumplimiento.ToString("0.##")%</div>
-            <div class="small">@Model.Cumplimiento.FiEjecutados de @Model.Cumplimiento.FiProgramados ejecutados (VALIDADO/CERRADO)</div>
+        <div class="card admin-metric-card h-100">
+            <div class="card-body">
+                <p class="mb-0 text-muted admin-metric-label">Cumplimiento del mes</p>
+                <p class="mb-0 admin-metric-value fw-semibold display-6">@Model.Cumplimiento.FnPorcentajeCumplimiento.ToString("0.##")%</p>
+                <div class="small text-muted">@Model.Cumplimiento.FiEjecutados de @Model.Cumplimiento.FiProgramados ejecutados (VALIDADO/CERRADO)</div>
+            </div>
         </div>
     </div>
     <div class="col-12 col-md-8 d-flex flex-wrap align-items-end gap-2">
-        <a class="btn btn-outline-secondary" asp-action="Calendario" asp-route-anio="@prevAnio" asp-route-mes="@prevMes" asp-route-sucursalId="@Model.SucursalId" style="min-height:40px">← Anterior</a>
-        <a class="btn btn-outline-secondary" asp-action="Calendario" asp-route-anio="@nextAnio" asp-route-mes="@nextMes" asp-route-sucursalId="@Model.SucursalId" style="min-height:40px">Siguiente →</a>
+        <a class="btn btn-outline-secondary btn-sm admin-cta" asp-action="Calendario" asp-route-anio="@prevAnio" asp-route-mes="@prevMes" asp-route-sucursalId="@Model.SucursalId">← Anterior</a>
+        <a class="btn btn-outline-secondary btn-sm admin-cta" asp-action="Calendario" asp-route-anio="@nextAnio" asp-route-mes="@nextMes" asp-route-sucursalId="@Model.SucursalId">Siguiente →</a>
         <form method="get" class="d-flex flex-wrap gap-2 flex-grow-1">
             <input type="hidden" name="anio" value="@Model.Anio" />
             <input type="hidden" name="mes" value="@Model.Mes" />
@@ -75,7 +82,9 @@
     </div>
 }
 
-<div class="d-none d-md-block table-responsive mb-4">
+<div class="card admin-surface d-none d-md-block mb-4">
+<div class="card-body p-0">
+<div class="table-responsive">
     <table class="table table-bordered mb-0" style="table-layout:fixed">
         <thead>
             <tr class="text-center small">
@@ -90,7 +99,7 @@
             {
                 if (cel.Dia == null)
                 {
-                    <td class="bg-light" style="height:110px;vertical-align:top"></td>
+                    <td class="bg-body-secondary" style="height:110px;vertical-align:top"></td>
                 }
                 else
                 {
@@ -131,6 +140,8 @@
         }
         </tbody>
     </table>
+</div>
+</div>
 </div>
 
 <div class="d-md-none">
@@ -192,6 +203,8 @@
         </table>
     </div>
 }
+
+</div>
 
 @section Scripts {
 <script>

@@ -60,7 +60,6 @@ public sealed class PermisosClaimsTransformation : IClaimsTransformation
                 identidad.AddClaim(new Claim(AppAccess.PermisoClaim, p));
             resultado = new ClaimsPrincipal(identidad);
         }
-
         if (ctx != null) ctx.Items[MarcaRevisado] = resultado;
         return resultado;
     }

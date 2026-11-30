@@ -9,30 +9,40 @@
     var tipo = (string)(ViewData["Tipo"] ?? "");
     var titulo = ViewData["Title"] as string ?? "Catálogo";
     var items = Model as IEnumerable ?? Array.Empty<object>();
+    ViewData["SinTarjeta"] = true;
 }
 @Html.AntiForgeryToken()
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div>
-        <a asp-action="Index" class="small text-decoration-none">← Catálogos</a>
-        <h1 class="h4 mb-0">@titulo</h1>
+<div class="admin-page" data-page="catalogos-entidad">
+    <div class="admin-page-toolbar">
+        <div class="admin-page-toolbar__title">
+            <nav aria-label="Miga de pan">
+                <ol class="breadcrumb mb-1">
+                    <li class="breadcrumb-item"><a asp-action="Index">Catálogos</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">@titulo</li>
+                </ol>
+            </nav>
+            <h1 class="fs-5 mb-1">@titulo</h1>
+            <p class="text-muted mb-0">Consulta y administra este catálogo.</p>
+        </div>
+        <div class="admin-page-toolbar__actions">
+            @if (tipo == "activos" || tipo == "presupuestosanuales")
+            {
+                var plantillaAction = tipo == "activos" ? "PlantillaActivos" : "PlantillaPresupuestosAnuales";
+                <a class="btn btn-outline-secondary btn-sm admin-cta" asp-action="@plantillaAction">Plantilla Excel</a>
+                <label class="btn btn-outline-primary btn-sm admin-cta mb-0" style="cursor:pointer">Cargar Excel<input type="file" id="fileExcel" accept=".xlsx,.xls" class="d-none" /></label>
+            }
+            @if (tipo != "estados")
+            {
+                <a class="btn btn-primary btn-sm admin-cta" asp-action="Crear" asp-route-tipo="@tipo"
+                   data-fara-modal data-fara-titulo="Nuevo · @titulo"><i class="ti ti-plus" aria-hidden="true"></i> Nuevo</a>
+            }
+        </div>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-        @if (tipo == "activos" || tipo == "presupuestosanuales")
-        {
-            var plantillaAction = tipo == "activos" ? "PlantillaActivos" : "PlantillaPresupuestosAnuales";
-            <a class="btn btn-outline-secondary" asp-action="@plantillaAction" style="min-height:40px">Plantilla Excel</a>
-            <label class="btn btn-outline-primary mb-0" style="min-height:40px;cursor:pointer">Cargar Excel<input type="file" id="fileExcel" accept=".xlsx,.xls" class="d-none" /></label>
-        }
-        @if (tipo != "estados")
-        {
-            <a class="btn btn-primary" asp-action="Crear" asp-route-tipo="@tipo"
-               data-fara-modal data-fara-titulo="Nuevo · @titulo" style="min-height:40px">Nuevo</a>
-        }
-    </div>
-</div>
 
-<div class="table-responsive">
-<table class="table table-hover align-middle fara-tabla-movil" data-fara-tabla>
+<div class="card admin-surface">
+<div class="card-body">
+<div class="admin-table-wrap">
+<table class="table table-hover align-middle fara-tabla-movil mb-0" data-fara-tabla>
 <thead><tr>
 <th class="fara-col-accion">Acciones</th>
 @switch (tipo) {
@@ -62,10 +72,10 @@
     int id = (int)row.FiId;
 <tr>
 <td class="fara-col-accion" data-label="Acciones">
-    <a class="btn btn-sm btn-outline-primary" asp-action="Editar" asp-route-tipo="@tipo" asp-route-id="@id"
-       data-fara-modal data-fara-titulo="Editar · @titulo" style="min-height:40px">Editar</a>
-    <button type="button" class="btn btn-sm @(activo ? "btn-outline-danger" : "btn-outline-success") btn-activar"
-            data-id="@id" data-activo="@(activo ? "false" : "true")" style="min-height:40px">
+    <a class="btn btn-sm btn-outline-primary admin-cta" asp-action="Editar" asp-route-tipo="@tipo" asp-route-id="@id"
+       data-fara-modal data-fara-titulo="Editar · @titulo">Editar</a>
+    <button type="button" class="btn btn-sm @(activo ? "btn-outline-danger" : "btn-outline-success") admin-cta btn-activar"
+            data-id="@id" data-activo="@(activo ? "false" : "true")">
         @(activo ? "Desactivar" : "Activar")
     </button>
 </td>
@@ -157,6 +167,9 @@
 }
 </tbody>
 </table>
+</div>
+</div>
+</div>
 </div>
 
 @section Scripts {

@@ -21,24 +21,26 @@
     var totales = ViewBag.Totales as ActivoHojaVidaTotalesModelo;
     var hayDatos = esUbicacion ? ubicacion != null : activo != null;
 }
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div>
-        <h1 class="h3 mb-0">@(esUbicacion ? "Hoja de vida de la ubicación" : "Hoja de vida del activo")</h1>
+@* Callers: ReportesController.HojaVida. Schema: ActivoHojaVidaModelo|UbicacionHojaVidaModelo. Instrucción: "Reportes: conserva pestañas, filtros, gráficos y exportaciones". *@
+<div class="admin-page" data-page="reportes-hoja-vida">
+<div class="admin-page-toolbar">
+    <div class="admin-page-toolbar__title">
+        <h1 class="fs-5 mb-1">@(esUbicacion ? "Hoja de vida de la ubicación" : "Hoja de vida del activo")</h1>
         <p class="text-muted mb-0">Historial, reincidencias y costos (presupuestos + materiales)</p>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-secondary" asp-action="Index" asp-route-Pestana="mtbf">Volver a reportes</a>
+    <div class="admin-page-toolbar__actions">
+        <a class="btn btn-outline-secondary btn-sm admin-cta" asp-action="Index" asp-route-Pestana="mtbf">Volver a reportes</a>
         @if (hayDatos)
         {
             if (esUbicacion && ubicacionId is > 0)
             {
-                <a class="btn btn-outline-danger" asp-action="ExportarHojaVidaPdf" asp-route-vista="ubicacion" asp-route-ubicacionId="@ubicacionId">
+                <a class="btn btn-outline-danger btn-sm admin-cta" asp-action="ExportarHojaVidaPdf" asp-route-vista="ubicacion" asp-route-ubicacionId="@ubicacionId">
                     <i class="ti ti-file-type-pdf"></i> Exportar PDF
                 </a>
             }
             else if (!esUbicacion && activoId is > 0)
             {
-                <a class="btn btn-outline-danger" asp-action="ExportarHojaVidaPdf" asp-route-vista="activo" asp-route-id="@activoId">
+                <a class="btn btn-outline-danger btn-sm admin-cta" asp-action="ExportarHojaVidaPdf" asp-route-vista="activo" asp-route-id="@activoId">
                     <i class="ti ti-file-type-pdf"></i> Exportar PDF
                 </a>
             }
@@ -46,7 +48,7 @@
     </div>
 </div>
 
-<form method="get" asp-action="HojaVida" class="card mb-3">
+<form method="get" asp-action="HojaVida" class="card admin-surface mb-3">
     <div class="card-body row g-3 align-items-end">
         <div class="col-md-3">
             <label class="form-label" for="vistaSelect">Vista</label>
@@ -104,52 +106,52 @@
             </div>
         }
         <div class="col-md-3">
-            <button type="submit" class="btn btn-primary w-100">Consultar</button>
+            <button type="submit" class="btn btn-primary btn-sm admin-cta w-100">Consultar</button>
         </div>
     </div>
 </form>
 
 @if (!hayDatos)
 {
-    <div class="alert alert-light border">Seleccione @(esUbicacion ? "una ubicación" : "un activo") para ver su hoja de vida.</div>
+    <div class="alert alert-secondary border">Seleccione @(esUbicacion ? "una ubicación" : "un activo") para ver su hoja de vida.</div>
 }
 else
 {
     <div class="row g-3 mb-3">
         <div class="col-lg-6">
-            <div class="card h-100">
+            <div class="card admin-surface h-100">
                 <div class="card-body">
                     @if (esUbicacion && ubicacion != null)
                     {
                         <h2 class="h6 text-primary">Datos de la ubicación</h2>
-                        <dl class="row mb-0 small">
-                            <dt class="col-sm-4">Código</dt><dd class="col-sm-8">@ubicacion.FcCodigo</dd>
-                            <dt class="col-sm-4">Nombre</dt><dd class="col-sm-8">@ubicacion.FcNombre</dd>
-                            <dt class="col-sm-4">Sucursal</dt><dd class="col-sm-8">@ubicacion.FcSucursalNombre</dd>
-                            <dt class="col-sm-4">Edificio</dt><dd class="col-sm-8">@(ubicacion.FcEdificioNombre ?? "-")</dd>
-                            <dt class="col-sm-4">Activos</dt><dd class="col-sm-8">@ubicacion.FiActivos</dd>
+                        <dl class="admin-detail-grid mb-0">
+                            <dt>Código</dt><dd>@ubicacion.FcCodigo</dd>
+                            <dt>Nombre</dt><dd>@ubicacion.FcNombre</dd>
+                            <dt>Sucursal</dt><dd>@ubicacion.FcSucursalNombre</dd>
+                            <dt>Edificio</dt><dd>@(ubicacion.FcEdificioNombre ?? "-")</dd>
+                            <dt>Activos</dt><dd>@ubicacion.FiActivos</dd>
                         </dl>
                     }
                     else if (activo != null)
                     {
                         <h2 class="h6 text-primary">Datos del activo</h2>
-                        <dl class="row mb-0 small">
-                            <dt class="col-sm-4">Código</dt><dd class="col-sm-8">@activo.FcCodigo</dd>
-                            <dt class="col-sm-4">Nombre</dt><dd class="col-sm-8">@activo.FcNombre</dd>
-                            <dt class="col-sm-4">Sucursal</dt><dd class="col-sm-8">@activo.FcSucursalNombre</dd>
-                            <dt class="col-sm-4">Ubicación</dt><dd class="col-sm-8">@(activo.FcUbicacionNombre ?? "-")</dd>
-                            <dt class="col-sm-4">Categoría</dt><dd class="col-sm-8">@(activo.FcCategoriaNombre ?? "-")</dd>
-                            <dt class="col-sm-4">Marca</dt><dd class="col-sm-8">@(activo.FcMarca ?? "-")</dd>
-                            <dt class="col-sm-4">Modelo</dt><dd class="col-sm-8">@(activo.FcModelo ?? "-")</dd>
-                            <dt class="col-sm-4">Serie</dt><dd class="col-sm-8">@(activo.FcSerie ?? "-")</dd>
-                            <dt class="col-sm-4">Instalación</dt><dd class="col-sm-8">@ExportacionServicio.FormatoFecha(activo.FdFechaInstalacion)</dd>
+                        <dl class="admin-detail-grid mb-0">
+                            <dt>Código</dt><dd>@activo.FcCodigo</dd>
+                            <dt>Nombre</dt><dd>@activo.FcNombre</dd>
+                            <dt>Sucursal</dt><dd>@activo.FcSucursalNombre</dd>
+                            <dt>Ubicación</dt><dd>@(activo.FcUbicacionNombre ?? "-")</dd>
+                            <dt>Categoría</dt><dd>@(activo.FcCategoriaNombre ?? "-")</dd>
+                            <dt>Marca</dt><dd>@(activo.FcMarca ?? "-")</dd>
+                            <dt>Modelo</dt><dd>@(activo.FcModelo ?? "-")</dd>
+                            <dt>Serie</dt><dd>@(activo.FcSerie ?? "-")</dd>
+                            <dt>Instalación</dt><dd>@ExportacionServicio.FormatoFecha(activo.FdFechaInstalacion)</dd>
                         </dl>
                     }
                 </div>
             </div>
         </div>
         <div class="col-lg-6">
-            <div class="card h-100">
+            <div class="card admin-surface h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <h2 class="h6 text-primary mb-0">Totales</h2>
@@ -181,11 +183,11 @@ else
         </div>
     </div>
 
-    <div class="card">
+    <div class="card admin-surface">
         <div class="card-body">
             <h2 class="h6">Historial de tickets</h2>
-            <div class="table-responsive">
-                <table class="table table-sm fara-tabla-movil" data-fara-tabla>
+            <div class="admin-table-wrap">
+                <table class="table table-sm fara-tabla-movil mb-0" data-fara-tabla>
                     <thead class="custom-header">
                         <tr>
                             <th>Número</th><th>Fecha</th>
@@ -235,3 +237,4 @@ else
         </div>
     </div>
 }
+</div>

@@ -1,14 +1,15 @@
 @*
   Callers: Views/Shared/_Layout.cshtml (<partial name="_Alertas" />).
   No existe partial de alertas (Grep sin _Alertas).
-  Lee TempData["Exito"] / TempData["Error"] (string).
+  Lee TempData["Exito"] / TempData["Error"] / TempData["Info"] (string). Info = aviso con ícono de información (no es error).
   Instrucción: "Partial _Alertas para TempData[\"Exito\"]/[\"Error\"] con SweetAlert"
 *@
 @{
     var exito = TempData["Exito"] as string;
     var error = TempData["Error"] as string;
+    var info = TempData["Info"] as string;
 }
-@if (!string.IsNullOrWhiteSpace(exito) || !string.IsNullOrWhiteSpace(error))
+@if (!string.IsNullOrWhiteSpace(exito) || !string.IsNullOrWhiteSpace(error) || !string.IsNullOrWhiteSpace(info))
 {
     <script>
         document.addEventListener('DOMContentLoaded', function () {
@@ -26,6 +27,17 @@
                     icon: 'error',
                     title: 'Atención',
                     text: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(error)),
+                    confirmButtonText: 'Aceptar'
+                });
+                </text>
+            }
+            @if (!string.IsNullOrWhiteSpace(info))
+            {
+                <text>
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Atención',
+                    text: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(info)),
                     confirmButtonText: 'Aceptar'
                 });
                 </text>

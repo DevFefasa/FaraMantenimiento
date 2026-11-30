@@ -1,16 +1,29 @@
 @model List<FM.OrigenDatos.Modelos.Montacargas.MontacargasModelo>
 @* Callers: MontacargasController.Equipos (MONTACARGAS_GESTION). Crear/Editar: modal en PC, página en teléfono. *@
+@* Callers: MontacargasController.Equipos. Modal Crear/EditarEquipo via data-fara-modal. Schema: List MontacargasModelo. Instrucción: "Edita solo los archivos que te tocan". *@
 @Html.AntiForgeryToken()
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div>
-        <a asp-action="Index" class="small text-decoration-none">← Registros</a>
-        <h1 class="h4 mb-0">Montacargas · equipos</h1>
+@{ ViewData["SinTarjeta"] = true; }
+<div class="admin-page" data-page="montacargas-equipos">
+<div class="admin-page-toolbar">
+    <div class="admin-page-toolbar__title">
+        <nav aria-label="Miga de pan">
+            <ol class="breadcrumb mb-1">
+                <li class="breadcrumb-item"><a asp-action="Index">Registros</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Equipos</li>
+            </ol>
+        </nav>
+        <h1 class="fs-5 mb-1">Montacargas · equipos</h1>
+        <p class="text-muted mb-0">Catálogo de montacargas por sucursal.</p>
     </div>
-    <a class="btn btn-primary" asp-action="CrearEquipo" data-fara-modal data-fara-titulo="Nuevo montacargas" style="min-height:40px">Nuevo</a>
+    <div class="admin-page-toolbar__actions">
+        <a class="btn btn-primary btn-sm admin-cta" asp-action="CrearEquipo" data-fara-modal data-fara-titulo="Nuevo montacargas"><i class="ti ti-plus" aria-hidden="true"></i> Nuevo</a>
+    </div>
 </div>
 
-<div class="table-responsive">
-<table class="table table-hover align-middle fara-tabla-movil" data-fara-tabla>
+<div class="card admin-surface">
+<div class="card-body">
+<div class="admin-table-wrap">
+<table class="table table-hover align-middle fara-tabla-movil mb-0" data-fara-tabla>
     <thead><tr>
         <th class="fara-col-accion">Acciones</th>
         <th>Código</th><th>Nombre</th><th>Sucursal</th><th>Bodega / área</th><th>Horómetro</th><th>Última inspección</th><th>Estado</th>
@@ -24,14 +37,14 @@
     {
         <tr>
             <td class="fara-col-accion" data-label="Acciones">
-                <a class="btn btn-sm btn-outline-primary" asp-action="EditarEquipo" asp-route-id="@e.FiId" data-fara-modal data-fara-titulo="Editar montacargas">Editar</a>
+                <a class="btn btn-sm btn-outline-primary admin-cta" asp-action="EditarEquipo" asp-route-id="@e.FiId" data-fara-modal data-fara-titulo="Editar montacargas">Editar</a>
                 @if (e.FbActivo)
                 {
-                    <button type="button" class="btn btn-sm btn-outline-danger btn-activar-mc" data-id="@e.FiId" data-activo="false">Desactivar</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger admin-cta btn-activar-mc" data-id="@e.FiId" data-activo="false">Desactivar</button>
                 }
                 else
                 {
-                    <button type="button" class="btn btn-sm btn-outline-success btn-activar-mc" data-id="@e.FiId" data-activo="true">Activar</button>
+                    <button type="button" class="btn btn-sm btn-outline-success admin-cta btn-activar-mc" data-id="@e.FiId" data-activo="true">Activar</button>
                 }
             </td>
             <td data-label="Código">@e.FcCodigo</td>
@@ -52,6 +65,9 @@
     }
     </tbody>
 </table>
+</div>
+</div>
+</div>
 </div>
 
 @section Scripts {

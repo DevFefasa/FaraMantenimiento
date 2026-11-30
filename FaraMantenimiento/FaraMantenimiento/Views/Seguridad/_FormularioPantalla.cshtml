@@ -25,8 +25,9 @@
         <label class="form-label">Orden</label>
         <input name="fiOrden" type="number" class="form-control" value="@Model.FiOrden" />
     </div>
-    <div class="col-12 d-flex flex-wrap gap-2">
-        <button type="submit" class="btn btn-primary" style="min-height:40px">Guardar</button>
-        <a asp-action="Pantallas" class="btn btn-outline-secondary" data-fara-cancelar style="min-height:40px">Cancelar</a>
+    <div class="col-12 d-flex flex-wrap gap-2 admin-form-actions">
+        @* Callers: SeguridadController.Pantalla PartialView L219 + Pantalla.cshtml. API: POST Pantalla. Schema: PantallaModelo. Instrucción: "Edita solo los archivos que te tocan". *@
+        <button type="submit" class="btn btn-primary btn-sm admin-cta"><i class="ti ti-device-floppy" aria-hidden="true"></i> Guardar</button>
+        <a asp-action="Pantallas" class="btn btn-outline-secondary btn-sm admin-cta" data-fara-cancelar>Cancelar</a>
     </div>
 </form>

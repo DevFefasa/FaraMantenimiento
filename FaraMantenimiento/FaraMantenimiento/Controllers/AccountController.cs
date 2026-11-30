@@ -73,7 +73,7 @@ public class AccountController : Controller
         // Clave maestra / temporal: debe crear o cambiar su clave.
         if (debeCrearClave)
         {
-            TempData["Error"] = "Debe crear o cambiar su clave personal antes de continuar.";
+            TempData["Info"] = "Debe crear o cambiar su clave personal antes de continuar.";
             return RedirectToAction(nameof(CambiarClave));
         }
 
@@ -92,7 +92,7 @@ public class AccountController : Controller
         var sinClave = await _seguridad.UsuarioLocalSinClaveAsync(nombre, ct);
         if (!User.HasClaim(AppAccess.EsLocalClaim, "1") && !debe && !sinClave)
         {
-            TempData["Error"] = "Los usuarios de dominio cambian su clave en Active Directory.";
+            TempData["Info"] = "Los usuarios de dominio cambian su clave en Active Directory.";
             return RedirectToAction("Index", "Home");
         }
         ViewData["Title"] = "Cambiar clave";

@@ -4,41 +4,57 @@
    User instruction: "Quitar el div #msgBox / alertas fijas" *@
 @{
     ViewData["Title"] = "Catálogos";
-    var cards = new (string Tipo, string Titulo, string Desc)[]
+    ViewData["SinTarjeta"] = true;
+    var cards = new (string Tipo, string Titulo, string Desc, string Icono)[]
     {
-        ("regiones", "Regiones", "Regiones geográficas"),
-        ("sucursales", "Sucursales", "Sucursales físicas"),
-        ("areas", "Áreas", "Áreas organizacionales"),
-        ("departamentos", "Departamentos", "Departamentos por área"),
-        ("edificios", "Edificios", "Tienda, bodega, oficina, fábrica, apartamento"),
-        ("ubicaciones", "Ubicaciones", "Ubicaciones internas por edificio"),
-        ("activos", "Activos", "Equipos e infraestructura + Excel"),
-        ("tipos", "Tipos de mantenimiento", "Correctivo, preventivo, emergencia…"),
-        ("categorias", "Categorías", "Eléctrico, plomería, etc."),
-        ("prioridades", "Prioridades", "Horas SLA de respuesta y solución"),
-        ("estados", "Estados", "Nombre, color y orden (código fijo)"),
-        ("motivos", "Motivos de espera", "Motivos al pausar un ticket"),
-        ("medidas", "Medidas", "Unidad, caja, bolsa... de los materiales"),
-        ("proveedores", "Proveedores", "Proveedores externos"),
-        ("tecnicos", "Técnicos", "Técnicos internos"),
-        ("parametros", "Parámetros", "DIAS_CIERRE_AUTOMATICO, MONEDA…"),
-        ("aprobaciones", "Niveles de aprobación", "Quién aprueba presupuestos y hasta qué monto"),
-        ("motivosrechazo", "Motivos de rechazo", "Motivos al rechazar un ticket (van en el correo al solicitante)"),
-        ("contables", "Categorías contables", "OPEX, CAPEX sostenimiento, CAPEX crecimiento"),
-        ("presupuestosanuales", "Presupuesto anual", "Monto aprobado por año, sucursal y categoría + Excel")
+        ("regiones", "Regiones", "Regiones geográficas", "ti-map"),
+        ("sucursales", "Sucursales", "Sucursales físicas", "ti-building-store"),
+        ("areas", "Áreas", "Áreas organizacionales", "ti-layout-grid"),
+        ("departamentos", "Departamentos", "Departamentos por área", "ti-hierarchy-2"),
+        ("edificios", "Edificios", "Tienda, bodega, oficina, fábrica, apartamento", "ti-building"),
+        ("ubicaciones", "Ubicaciones", "Ubicaciones internas por edificio", "ti-map-pin"),
+        ("activos", "Activos", "Equipos e infraestructura + Excel", "ti-device-desktop"),
+        ("tipos", "Tipos de mantenimiento", "Correctivo, preventivo, emergencia…", "ti-tools"),
+        ("categorias", "Categorías", "Eléctrico, plomería, etc.", "ti-category"),
+        ("prioridades", "Prioridades", "Horas SLA de respuesta y solución", "ti-flag"),
+        ("estados", "Estados", "Nombre, color y orden (código fijo)", "ti-circle-dot"),
+        ("motivos", "Motivos de espera", "Motivos al pausar un ticket", "ti-hourglass"),
+        ("medidas", "Medidas", "Unidad, caja, bolsa... de los materiales", "ti-ruler"),
+        ("proveedores", "Proveedores", "Proveedores externos", "ti-truck"),
+        ("tecnicos", "Técnicos", "Técnicos internos", "ti-user-cog"),
+        ("parametros", "Parámetros", "DIAS_CIERRE_AUTOMATICO, MONEDA…", "ti-settings"),
+        ("aprobaciones", "Niveles de aprobación", "Quién aprueba presupuestos y hasta qué monto", "ti-checkbox"),
+        ("motivosrechazo", "Motivos de rechazo", "Motivos al rechazar un ticket (van en el correo al solicitante)", "ti-thumb-down"),
+        ("contables", "Categorías contables", "OPEX, CAPEX sostenimiento, CAPEX crecimiento", "ti-report-money"),
+        ("presupuestosanuales", "Presupuesto anual", "Monto aprobado por año, sucursal y categoría + Excel", "ti-coin")
     };
 }
-<h1 class="h4 mb-3">Catálogos</h1>
-<div class="row g-3">
-@foreach (var c in cards)
-{
-    <div class="col-12 col-sm-6 col-lg-4">
-        <a asp-action="Entidad" asp-route-tipo="@c.Tipo" class="text-decoration-none text-reset d-block h-100">
-            <div class="border rounded-3 p-3 h-100" style="min-height:110px">
-                <div class="fw-semibold mb-1">@c.Titulo</div>
-                <div class="small text-muted">@c.Desc</div>
-            </div>
-        </a>
+<div class="admin-page" data-page="catalogos-index">
+    <div class="admin-page-toolbar">
+        <div class="admin-page-toolbar__title">
+            <h1 class="fs-5 mb-1">Catálogos</h1>
+            <p class="text-muted mb-0">Mantén actualizados los datos maestros del sistema.</p>
+        </div>
     </div>
-}
+
+    <div class="row g-3">
+    @foreach (var c in cards)
+    {
+        <div class="col-12 col-sm-6 col-lg-4">
+            <a asp-action="Entidad" asp-route-tipo="@c.Tipo" class="text-decoration-none text-reset d-block h-100">
+                <div class="card admin-surface h-100">
+                    <div class="card-body d-flex align-items-start gap-3">
+                        <span class="admin-metric-icon bg-primary-subtle text-primary flex-shrink-0" aria-hidden="true">
+                            <i class="ti @c.Icono"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <div class="fw-semibold mb-1">@c.Titulo</div>
+                            <div class="small text-muted">@c.Desc</div>
+                        </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+    }
+    </div>
 </div>

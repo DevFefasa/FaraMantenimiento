@@ -6,86 +6,113 @@
     ViewBag.FiltroAction = "Index";
     var resumen = ViewBag.Resumen as ReporteResumenModelo ?? new ReporteResumenModelo();
 }
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div>
-        <h1 class="h3 mb-0">Dashboard</h1>
+<div class="admin-page">
+<div class="admin-page-toolbar">
+    <div class="admin-page-toolbar__title">
+        <h1 class="fs-5 mb-1">Dashboard</h1>
         <p class="text-muted mb-0">Tablero de indicadores de mantenimiento</p>
     </div>
 </div>
 
-<partial name="~/Views/Reportes/_Filtros.cshtml" />
+<div class="card admin-surface"><div class="card-body">
+    <partial name="~/Views/Reportes/_Filtros.cshtml" />
+</div></div>
 
-<div class="row g-3 mb-3">
+<div class="row g-3 mb-3" aria-label="Indicadores">
+    @* Callers: DashboardController. Instrucción: responsive 375/768/1366. *@
     <div class="col-6 col-lg-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">Recibidos</div>
-            @* Callers: DashboardController. Instrucción: responsive 375/768/1366. *@
-            <div class="h3 fw-semibold mb-0 text-primary">@resumen.FiRecibidos</div>
+        <div class="card admin-metric-card h-100"><div class="card-body d-flex align-items-center gap-2 gap-md-3 p-2 p-md-3">
+            <span class="admin-metric-icon bg-primary-subtle text-primary"><i class="ti ti-inbox" aria-hidden="true"></i></span>
+            <div class="min-w-0">
+                <p class="mb-0 text-muted admin-metric-label">Recibidos</p>
+                <p class="mb-0 admin-metric-value fw-semibold">@resumen.FiRecibidos</p>
+            </div>
         </div></div>
     </div>
     <div class="col-6 col-lg-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">Abiertos / backlog</div>
-            <div class="h3 fw-semibold mb-0" style="color:#c49200">@resumen.FiBacklog</div>
+        <div class="card admin-metric-card h-100"><div class="card-body d-flex align-items-center gap-2 gap-md-3 p-2 p-md-3">
+            <span class="admin-metric-icon bg-warning-subtle text-warning"><i class="ti ti-clock" aria-hidden="true"></i></span>
+            <div class="min-w-0">
+                <p class="mb-0 text-muted admin-metric-label">Abiertos / backlog</p>
+                <p class="mb-0 admin-metric-value fw-semibold">@resumen.FiBacklog</p>
+            </div>
         </div></div>
     </div>
     <div class="col-6 col-lg-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">Cerrados</div>
-            <div class="h3 fw-semibold mb-0 text-primary">@resumen.FiCerrados</div>
+        <div class="card admin-metric-card h-100"><div class="card-body d-flex align-items-center gap-2 gap-md-3 p-2 p-md-3">
+            <span class="admin-metric-icon bg-success-subtle text-success"><i class="ti ti-circle-check" aria-hidden="true"></i></span>
+            <div class="min-w-0">
+                <p class="mb-0 text-muted admin-metric-label">Cerrados</p>
+                <p class="mb-0 admin-metric-value fw-semibold">@resumen.FiCerrados</p>
+            </div>
         </div></div>
     </div>
     <div class="col-6 col-lg-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">% SLA solución</div>
-            <div class="h3 fw-semibold mb-0 text-primary">@(resumen.FnPctSlaSolucion?.ToString("0.#") ?? "-")%</div>
+        <div class="card admin-metric-card h-100"><div class="card-body d-flex align-items-center gap-2 gap-md-3 p-2 p-md-3">
+            <span class="admin-metric-icon bg-primary-subtle text-primary"><i class="ti ti-target" aria-hidden="true"></i></span>
+            <div class="min-w-0">
+                <p class="mb-0 text-muted admin-metric-label">% SLA solución</p>
+                <p class="mb-0 admin-metric-value fw-semibold">@(resumen.FnPctSlaSolucion?.ToString("0.#") ?? "-")%</p>
+            </div>
         </div></div>
     </div>
     <div class="col-6 col-lg-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">MTTR (h)</div>
-            <div class="h3 fw-semibold mb-0">@(resumen.FnHorasSolucionPromedio?.ToString("0.##") ?? "-")</div>
+        <div class="card admin-metric-card h-100"><div class="card-body d-flex align-items-center gap-2 gap-md-3 p-2 p-md-3">
+            <span class="admin-metric-icon bg-secondary-subtle text-body"><i class="ti ti-tool" aria-hidden="true"></i></span>
+            <div class="min-w-0">
+                <p class="mb-0 text-muted admin-metric-label">MTTR (h)</p>
+                <p class="mb-0 admin-metric-value fw-semibold">@(resumen.FnHorasSolucionPromedio?.ToString("0.##") ?? "-")</p>
+            </div>
         </div></div>
     </div>
     <div class="col-6 col-lg-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">Resp. promedio (h)</div>
-            <div class="h3 fw-semibold mb-0">@(resumen.FnHorasRespuestaPromedio?.ToString("0.##") ?? "-")</div>
+        <div class="card admin-metric-card h-100"><div class="card-body d-flex align-items-center gap-2 gap-md-3 p-2 p-md-3">
+            <span class="admin-metric-icon bg-secondary-subtle text-body"><i class="ti ti-clock-hour-4" aria-hidden="true"></i></span>
+            <div class="min-w-0">
+                <p class="mb-0 text-muted admin-metric-label">Resp. promedio (h)</p>
+                <p class="mb-0 admin-metric-value fw-semibold">@(resumen.FnHorasRespuestaPromedio?.ToString("0.##") ?? "-")</p>
+            </div>
         </div></div>
     </div>
     <div class="col-6 col-lg-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">Reincidentes</div>
-            <div class="h3 fw-semibold mb-0 text-danger">@resumen.FiReincidentes</div>
+        <div class="card admin-metric-card h-100"><div class="card-body d-flex align-items-center gap-2 gap-md-3 p-2 p-md-3">
+            <span class="admin-metric-icon bg-danger-subtle text-danger"><i class="ti ti-refresh" aria-hidden="true"></i></span>
+            <div class="min-w-0">
+                <p class="mb-0 text-muted admin-metric-label">Reincidentes</p>
+                <p class="mb-0 admin-metric-value fw-semibold">@resumen.FiReincidentes</p>
+            </div>
         </div></div>
     </div>
     <div class="col-6 col-lg-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">Satisfacción</div>
-            <div class="h3 fw-semibold mb-0">@(resumen.FnSatisfaccionPromedio?.ToString("0.##") ?? "-") / 5</div>
-            @if (User.HasClaim("permiso", "REPORTES"))
-            {
-                <a href="/Reportes?Pestana=satisfaccion" class="small stretched-link text-decoration-none">Ver encuestas y comentarios</a>
-            }
+        <div class="card admin-metric-card h-100"><div class="card-body d-flex align-items-center gap-2 gap-md-3 p-2 p-md-3">
+            <span class="admin-metric-icon bg-warning-subtle text-warning"><i class="ti ti-star" aria-hidden="true"></i></span>
+            <div class="min-w-0">
+                <p class="mb-0 text-muted admin-metric-label">Satisfacción</p>
+                <p class="mb-0 admin-metric-value fw-semibold">@(resumen.FnSatisfaccionPromedio?.ToString("0.##") ?? "-") <small class="fs-4 text-muted">/ 5</small></p>
+                @if (User.HasClaim("permiso", "REPORTES"))
+                {
+                    <a href="/Reportes?Pestana=satisfaccion" class="small stretched-link text-decoration-none">Ver encuestas y comentarios</a>
+                }
+            </div>
         </div></div>
     </div>
 </div>
 
 <div class="row g-3">
     <div class="col-12 col-xl-7">
-        <div class="card h-100"><div class="card-body">
+        <div class="card admin-surface h-100"><div class="card-body">
             <h2 class="h5 mb-3">Tendencia mensual</h2>
             <div id="chartTendencia" style="min-height:280px"></div>
         </div></div>
     </div>
     <div class="col-12 col-md-6 col-xl-5">
-        <div class="card h-100"><div class="card-body">
+        <div class="card admin-surface h-100"><div class="card-body">
             <h2 class="h5 mb-3">Cumplimiento SLA</h2>
             <div id="chartSla" style="min-height:280px"></div>
         </div></div>
     </div>
     <div class="col-12 col-md-6 col-xl-5">
-        <div class="card h-100"><div class="card-body">
+        <div class="card admin-surface h-100"><div class="card-body">
             <h2 class="h5 mb-3">Preventivo vs correctivo</h2>
             <div id="chartTipo" style="min-height:280px"></div>
         </div></div>
@@ -95,52 +122,93 @@
         @await Component.InvokeAsync("ProximosProgramados", new { sucursalId = (ViewBag.Filtro as FaraMantenimiento.Models.ReporteFiltroViewModel)?.FiSucursalId })
     </div>
 </div>
+</div>
 
 @section Scripts {
 <script src="~/assets/libs/apexcharts/dist/apexcharts.min.js" asp-append-version="true"></script>
 <script>
 (function () {
-  const verde = '#1B5E35', rojo = '#C41E1E', gris = '#6E6E6E', amarillo = '#F5C400';
+  // Colores del tema activo: los de marca salen de las variables --fara-* (fara-identidad.css).
+  function paleta() {
+    const raiz = document.documentElement, css = getComputedStyle(raiz);
+    const v = n => css.getPropertyValue(n).trim();
+    const oscuro = raiz.getAttribute('data-bs-theme') === 'dark';
+    return {
+      oscuro,
+      verde: v('--fara-verde-texto'), rojo: v('--fara-rojo-texto'), gris: v('--fara-gris'),
+      amarillo: v('--fara-amarillo'), azul: v('--fara-azul-texto'),
+      morado: oscuro ? '#b794f6' : '#6610f2', turquesa: oscuro ? '#22d3ee' : '#20c997',
+      borde: v('--fara-borde'), superficie: v('--fara-superficie'),
+      // Texto sobre las series: en oscuro son claras; en claro solo el amarillo y el turquesa lo son.
+      sobreClaro: '#17201a', sobreSerie: oscuro ? '#17201a' : '#fff'
+    };
+  }
   const tendencia = @Html.Raw(ViewBag.TendenciaJson ?? "[]");
   const sla = @Html.Raw(ViewBag.SlaJson ?? "[]");
   const tipo = @Html.Raw(ViewBag.TipoJson ?? "[]");
 
-  if (document.querySelector('#chartTendencia')) {
-    new ApexCharts(document.querySelector('#chartTendencia'), {
-      chart: { type: 'area', height: 280, toolbar: { show: false }, fontFamily: 'Poppins, Arial, sans-serif' },
-      colors: [verde, gris],
-      stroke: { curve: 'smooth', width: 2 },
+  let graficos = [];
+
+  function dibujar(animar) {
+    graficos.forEach(g => g.destroy());
+    graficos = [];
+    const p = paleta();
+
+    function crear(selector, tipoGrafico, opciones) {
+      const el = document.querySelector(selector);
+      if (!el) return;
+      const g = new ApexCharts(el, Object.assign({
+        chart: {
+          type: tipoGrafico, height: 280, toolbar: { show: false }, fontFamily: 'Poppins, Arial, sans-serif',
+          background: 'transparent', foreColor: p.gris, animations: { enabled: animar }
+        },
+        theme: { mode: p.oscuro ? 'dark' : 'light' },
+        grid: { borderColor: p.borde },
+        tooltip: { theme: p.oscuro ? 'dark' : 'light' }
+      }, opciones));
+      graficos.push(g);
+      g.render();
+    }
+
+    crear('#chartTendencia', 'area', {
+      colors: [p.verde, p.gris],
+      stroke: { curve: 'smooth', width: 2, dashArray: [0, 5] },
       dataLabels: { enabled: false },
       series: [
         { name: 'Recibidos', data: tendencia.map(x => x.recibidos) },
         { name: 'Cerrados', data: tendencia.map(x => x.cerrados) }
       ],
       xaxis: { categories: tendencia.map(x => x.periodo) },
-      fill: { type: 'gradient', gradient: { opacityFrom: 0.35, opacityTo: 0.05 } }
-    }).render();
-  }
+      fill: { type: 'gradient', gradient: { shade: p.oscuro ? 'dark' : 'light', opacityFrom: 0.35, opacityTo: 0.05 } }
+    });
 
-  if (document.querySelector('#chartSla')) {
-    new ApexCharts(document.querySelector('#chartSla'), {
-      chart: { type: 'bar', height: 280, toolbar: { show: false }, fontFamily: 'Poppins, Arial, sans-serif' },
-      colors: [verde],
+    crear('#chartSla', 'bar', {
+      colors: [p.verde],
       plotOptions: { bar: { borderRadius: 6, columnWidth: '45%' } },
-      dataLabels: { enabled: true, formatter: v => v + '%' },
+      dataLabels: { enabled: true, formatter: v => v + '%', style: { colors: [p.sobreSerie] } },
       series: [{ name: '% SLA solución', data: sla.map(x => x.pct) }],
       xaxis: { categories: sla.map(x => x.nombre) },
       yaxis: { max: 100 }
-    }).render();
-  }
+    });
 
-  if (document.querySelector('#chartTipo')) {
-    new ApexCharts(document.querySelector('#chartTipo'), {
-      chart: { type: 'donut', height: 280, fontFamily: 'Poppins, Arial, sans-serif' },
-      colors: [verde, rojo, amarillo, gris, '#0d6efd', '#6610f2', '#20c997'],
+    crear('#chartTipo', 'donut', {
+      colors: [p.verde, p.rojo, p.amarillo, p.gris, p.azul, p.morado, p.turquesa],
       labels: tipo.map(x => x.nombre),
       series: tipo.map(x => x.tickets),
+      dataLabels: {
+        style: { colors: [p.sobreSerie, p.sobreSerie, p.sobreClaro, p.sobreSerie, p.sobreSerie, p.sobreSerie, p.sobreClaro] },
+        dropShadow: { enabled: false }
+      },
+      stroke: { colors: [p.superficie] },
+      tooltip: { theme: p.oscuro ? 'dark' : 'light', fillSeriesColor: false },
       legend: { position: 'bottom' }
-    }).render();
+    });
   }
+
+  dibujar(true);
+  // Al cambiar el tema se vuelven a dibujar con los colores nuevos, sin animación.
+  new MutationObserver(() => dibujar(false))
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
 })();
 </script>
 }

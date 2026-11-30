@@ -2,6 +2,7 @@
 @* Callers: DashboardController.Calendario. Schema: sp_ticket_calendario (mig 112).
    Reunión 2026-11-16: calendario general con la cantidad de tickets por día; clic en el día muestra sus tickets. *@
 @{
+    ViewData["SinTarjeta"] = true;
     var cultura = new System.Globalization.CultureInfo("es-HN");
     int anio = ViewBag.Anio, mes = ViewBag.Mes;
     DateTime desde = ViewBag.Desde, hasta = ViewBag.Hasta;
@@ -25,14 +26,19 @@
     string ColorSeguro(string? c) => !string.IsNullOrWhiteSpace(c) && System.Text.RegularExpressions.Regex.IsMatch(c, "^#[0-9A-Fa-f]{3,8}$") ? c : "#6c757d";
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h4 mb-0">Calendario de tickets · @(char.ToUpper(nombreMes[0]) + nombreMes[1..])</h1>
-    <div class="small text-muted">@totalMes ticket@(totalMes == 1 ? "" : "s") en el mes</div>
+<div class="admin-page">
+<div class="admin-page-toolbar">
+    <div class="admin-page-toolbar__title">
+        <h1 class="fs-5 mb-1">Calendario de tickets · @(char.ToUpper(nombreMes[0]) + nombreMes[1..])</h1>
+        <p class="text-muted mb-0">@totalMes ticket@(totalMes == 1 ? "" : "s") en el mes</p>
+    </div>
 </div>
 
+<div class="card admin-surface">
+<div class="card-body">
 <form method="get" class="d-flex flex-wrap gap-2 align-items-center mb-3">
-    <a class="btn btn-outline-secondary" href="?anio=@prevAnio&mes=@prevMes&sucursalId=@sucursalId&base=@baseFecha" style="min-height:40px">← Anterior</a>
-    <a class="btn btn-outline-secondary" href="?anio=@nextAnio&mes=@nextMes&sucursalId=@sucursalId&base=@baseFecha" style="min-height:40px">Siguiente →</a>
+    <a class="btn btn-outline-secondary" href="?anio=@prevAnio&mes=@prevMes&sucursalId=@sucursalId&base=@baseFecha" style="min-height:40px"><i class="ti ti-chevron-left" aria-hidden="true"></i>Anterior</a>
+    <a class="btn btn-outline-secondary" href="?anio=@nextAnio&mes=@nextMes&sucursalId=@sucursalId&base=@baseFecha" style="min-height:40px">Siguiente<i class="ti ti-chevron-right" aria-hidden="true"></i></a>
     <input type="hidden" name="anio" value="@anio" />
     <input type="hidden" name="mes" value="@mes" />
     <div style="width:240px;max-width:100%">
@@ -59,7 +65,7 @@
     <span>Toque un día para ver sus tickets.</span>
 </div>
 
-<div class="fara-cal mb-4">
+<div class="fara-cal">
     <div class="fara-cal-cab">Lun</div><div class="fara-cal-cab">Mar</div><div class="fara-cal-cab">Mié</div><div class="fara-cal-cab">Jue</div><div class="fara-cal-cab">Vie</div><div class="fara-cal-cab">Sáb</div><div class="fara-cal-cab">Dom</div>
     @foreach (var f in celdas)
     {
@@ -84,7 +90,10 @@
     }
 </div>
 
-<div id="detalleDia" class="card d-none">
+</div>
+</div>
+
+<div id="detalleDia" class="card admin-surface d-none">
     <div class="card-body">
         <h2 class="h6 mb-3" id="detalleTitulo"></h2>
         <div id="detalleLista"></div>
@@ -111,6 +120,7 @@
         </div>
     </template>
 }
+</div>
 
 @section Scripts {
 <script>

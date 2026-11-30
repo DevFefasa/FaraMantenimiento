@@ -3,39 +3,150 @@
     var rol = (FM.OrigenDatos.Modelos.Seguridad.RolModelo)ViewBag.Rol;
     ViewData["Title"] = $"Permisos · {rol.FcNombre}";
     ViewData["SeguridadTab"] = "roles";
+    ViewData["SinTarjeta"] = true;
     var esAdmin = string.Equals(rol.FcCodigo, "ADMIN", StringComparison.OrdinalIgnoreCase);
+    var total = Model.Count();
+    var asignados = Model.Count(p => p.FbAsignado || (esAdmin && string.Equals(p.FcCodigo, "SEGURIDAD", StringComparison.OrdinalIgnoreCase)));
 }
-<partial name="_SeguridadNav" />
-<h1 class="h4 mb-3">Permisos de @rol.FcNombre (@rol.FcCodigo)</h1>
-@if (esAdmin)
-{
-    <p class="text-muted small">El rol ADMIN debe conservar el permiso SEGURIDAD.</p>
-}
-<form method="post" asp-action="RolPermisos">
-    @Html.AntiForgeryToken()
-    <input type="hidden" name="id" value="@rol.FiId" />
-    <div class="row g-2 mb-3">
-    @foreach (var p in Model)
-    {
-        var forzarSeguridad = esAdmin && string.Equals(p.FcCodigo, "SEGURIDAD", StringComparison.OrdinalIgnoreCase);
-        <div class="col-12 col-md-6">
-            <div class="form-check border rounded p-3">
-                <input class="form-check-input" type="checkbox" name="pantallas" value="@p.FcCodigo" id="p_@p.FcCodigo"
-                       @(p.FbAsignado || forzarSeguridad ? "checked" : null) @(forzarSeguridad ? "onclick=\"return false;\"" : null) />
-                @if (forzarSeguridad)
-                {
-                    <input type="hidden" name="pantallas" value="SEGURIDAD" />
-                }
-                <label class="form-check-label" for="p_@p.FcCodigo">
-                    <strong>@p.FcNombre</strong>
-                    <span class="text-muted small d-block">@p.FcCodigo</span>
-                </label>
-            </div>
+@* Callers: SeguridadController.RolPermisos L177. API: POST pantallas[]. Schema: PantallaModelo+RolModelo. Instrucción: "RolPermisos: usa el diseño de matriz admin-prm". *@
+<div class="admin-page" data-page="seguridad-rol-permisos">
+    <partial name="_SeguridadNav" />
+
+    <div class="admin-page-toolbar">
+        <div class="admin-page-toolbar__title">
+            <nav aria-label="Miga de pan">
+                <ol class="breadcrumb mb-1">
+                    <li class="breadcrumb-item"><a asp-action="Roles">Roles</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Permisos</li>
+                </ol>
+            </nav>
+            <h1 class="fs-5 mb-1">Permisos de @rol.FcNombre</h1>
+            <p class="text-muted mb-0">Marca las pantallas que debe tener el rol (@rol.FcCodigo).</p>
         </div>
+    </div>
+
+    @if (esAdmin)
+    {
+        <p class="text-muted small">El rol ADMIN debe conservar el permiso SEGURIDAD.</p>
     }
-    </div>
-    <div class="d-flex flex-wrap gap-2">
-        <button type="submit" class="btn btn-primary" style="min-height:40px">Guardar permisos</button>
-        <a asp-action="Roles" class="btn btn-outline-secondary" style="min-height:40px">Volver</a>
-    </div>
-</form>
+
+    <form method="post" asp-action="RolPermisos" class="admin-prm" id="form-rol-permisos">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="id" value="@rol.FiId" />
+        <div class="admin-prm__layout">
+            <aside class="admin-prm__sidebar card admin-surface" aria-labelledby="prm-rol-heading">
+                <div class="card-body admin-prm__sidebar-body">
+                    <p class="admin-prm__eyebrow">Rol</p>
+                    <h2 class="admin-prm__panel-title" id="prm-rol-heading">@rol.FcNombre</h2>
+                    <span class="admin-prm__role-chip">@rol.FcCodigo</span>
+                    <p class="admin-prm__hint">Al guardar se sincroniza la selección de pantallas para este rol.</p>
+                    <div class="admin-prm__actions">
+                        <button type="submit" class="btn btn-primary admin-cta admin-prm__btn-save d-inline-flex align-items-center justify-content-center gap-1">
+                            <i class="ti ti-device-floppy" aria-hidden="true"></i>
+                            <span>Guardar permisos</span>
+                        </button>
+                        <a asp-action="Roles" class="btn btn-outline-secondary admin-cta admin-prm__btn-cancel d-inline-flex align-items-center justify-content-center gap-1">
+                            <i class="ti ti-x" aria-hidden="true"></i>
+                            <span>Cancelar</span>
+                        </a>
+                    </div>
+                </div>
+            </aside>
+
+            <section class="admin-prm__main card admin-surface" aria-labelledby="prm-main-heading">
+                <div class="card-body">
+                    <div class="admin-prm__main-head">
+                        <div>
+                            <h2 class="admin-prm__panel-title mb-1" id="prm-main-heading">Pantallas del rol</h2>
+                            <p class="text-muted small mb-0">Busca y marca los permisos que aplican.</p>
+                        </div>
+                        <span class="admin-prm__counter" id="prm-counter" aria-live="polite">@asignados de @total</span>
+                    </div>
+
+                    <div class="admin-prm__toolbar">
+                        <label class="visually-hidden" for="prm-search">Buscar permisos</label>
+                        <div class="admin-prm__search">
+                            <i class="ti ti-search" aria-hidden="true"></i>
+                            <input id="prm-search" type="search" class="form-control" placeholder="Buscar por nombre o código…" autocomplete="off" />
+                        </div>
+                        <div class="admin-prm__toolbar-actions">
+                            <button type="button" class="btn btn-outline-secondary btn-sm admin-cta" id="prm-mark-visible">Marcar visibles</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm admin-cta" id="prm-clear">Limpiar</button>
+                        </div>
+                    </div>
+
+                    <div class="admin-prm__groups">
+                        <div class="admin-prm__group">
+                            <div class="admin-prm__items">
+                            @foreach (var p in Model)
+                            {
+                                var forzarSeguridad = esAdmin && string.Equals(p.FcCodigo, "SEGURIDAD", StringComparison.OrdinalIgnoreCase);
+                                <div class="admin-prm__item @(forzarSeguridad ? "admin-prm__item--locked" : "")"
+                                     data-nombre="@p.FcNombre" data-codigo="@p.FcCodigo">
+                                    <input class="form-check-input admin-prm__check" type="checkbox" name="pantallas" value="@p.FcCodigo" id="p_@p.FcCodigo"
+                                           @(p.FbAsignado || forzarSeguridad ? "checked" : null) @(forzarSeguridad ? "onclick=\"return false;\"" : null) />
+                                    @if (forzarSeguridad)
+                                    {
+                                        <input type="hidden" name="pantallas" value="SEGURIDAD" />
+                                        <span class="admin-prm__lock-badge" title="Obligatorio para ADMIN"><i class="ti ti-lock" aria-hidden="true"></i></span>
+                                    }
+                                    <label class="admin-prm__item-body" for="p_@p.FcCodigo">
+                                        <span class="admin-prm__item-name">@p.FcNombre</span>
+                                        <span class="admin-prm__item-code">@p.FcCodigo</span>
+                                    </label>
+                                </div>
+                            }
+                            </div>
+                        </div>
+                    </div>
+                    <div id="prm-empty" class="admin-prm__empty text-muted d-none">No hay permisos que coincidan con la búsqueda.</div>
+                </div>
+            </section>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var search = document.getElementById('prm-search');
+    var counter = document.getElementById('prm-counter');
+    var empty = document.getElementById('prm-empty');
+    var items = Array.prototype.slice.call(document.querySelectorAll('.admin-prm__item'));
+    var checks = function () { return document.querySelectorAll('.admin-prm__check:not([onclick])'); };
+
+    function actualizarContador() {
+        var total = items.length;
+        var n = document.querySelectorAll('.admin-prm__check:checked').length;
+        if (counter) counter.textContent = n + ' de ' + total;
+    }
+
+    function filtrar() {
+        var q = (search.value || '').trim().toLowerCase();
+        var visibles = 0;
+        items.forEach(function (el) {
+            var ok = !q || (el.getAttribute('data-nombre') || '').toLowerCase().indexOf(q) >= 0
+                || (el.getAttribute('data-codigo') || '').toLowerCase().indexOf(q) >= 0;
+            el.classList.toggle('is-filtered-out', !ok);
+            if (ok) visibles++;
+        });
+        if (empty) empty.classList.toggle('d-none', visibles > 0);
+    }
+
+    if (search) search.addEventListener('input', filtrar);
+    document.getElementById('prm-mark-visible')?.addEventListener('click', function () {
+        items.forEach(function (el) {
+            if (el.classList.contains('is-filtered-out')) return;
+            var c = el.querySelector('.admin-prm__check');
+            if (c && !c.getAttribute('onclick')) c.checked = true;
+        });
+        actualizarContador();
+    });
+    document.getElementById('prm-clear')?.addEventListener('click', function () {
+        checks().forEach(function (c) { c.checked = false; });
+        actualizarContador();
+    });
+    document.getElementById('form-rol-permisos')?.addEventListener('change', actualizarContador);
+})();
+</script>
+}

@@ -6,18 +6,24 @@
    User instruction: "PREVENTIVOS: el usuario no puede hacer el CRUD... Desactivar rojo, badge... toast... Quitar los div .alert de Index y Calendario" *@
 @{
     ViewData["Title"] = "Planes preventivos";
+    ViewData["SinTarjeta"] = true;
     var combos = Model.Combos;
 }
+@* Callers: PreventivosController.Index. Schema: PreventivoListaViewModel. Instrucción: "Preventivos: conserva CargaAnual… calendario y Generar ahora". *@
 @Html.AntiForgeryToken()
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h4 mb-0">Planes preventivos</h1>
-    <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-secondary" asp-action="Calendario" style="min-height:40px">Calendario</a>
-        <a class="btn btn-outline-primary" asp-action="CargaAnual" style="min-height:40px" title="Carga del plan anual (diciembre)">Carga anual</a>
-        <button type="button" class="btn btn-outline-primary" id="btnGenerar" style="min-height:40px"
+<div class="admin-page" data-page="preventivos-index">
+<div class="admin-page-toolbar">
+    <div class="admin-page-toolbar__title">
+        <h1 class="fs-5 mb-1">Planes preventivos</h1>
+        <p class="text-muted mb-0">Programa y genera mantenimientos preventivos.</p>
+    </div>
+    <div class="admin-page-toolbar__actions">
+        <a class="btn btn-outline-secondary btn-sm admin-cta" asp-action="Calendario">Calendario</a>
+        <a class="btn btn-outline-primary btn-sm admin-cta" asp-action="CargaAnual" title="Carga del plan anual (diciembre)">Carga anual</a>
+        <button type="button" class="btn btn-outline-primary btn-sm admin-cta" id="btnGenerar"
                 title="Genera ya los tickets de planes vencidos; también se ejecuta solo cada día">Generar ahora</button>
-        <a class="btn btn-primary" asp-action="Crear" data-fara-modal data-fara-titulo="Nuevo plan" style="min-height:40px">Nuevo plan</a>
+        <a class="btn btn-primary btn-sm admin-cta" asp-action="Crear" data-fara-modal data-fara-titulo="Nuevo plan"><i class="ti ti-plus" aria-hidden="true"></i> Nuevo plan</a>
     </div>
 </div>
 
@@ -37,8 +43,10 @@
     </div>
 </form>
 
-<div class="table-responsive">
-    <table class="table table-hover align-middle fara-tabla-movil" data-fara-tabla>
+<div class="card admin-surface">
+<div class="card-body">
+<div class="admin-table-wrap">
+    <table class="table table-hover align-middle fara-tabla-movil mb-0" data-fara-tabla>
         <thead>
             <tr>
                 <th class="fara-col-accion">Acciones</th>
@@ -62,10 +70,10 @@
             {
                 <tr>
                     <td class="fara-col-accion" data-label="Acciones">
-                        <a class="btn btn-sm btn-outline-primary" asp-action="Editar" asp-route-id="@p.FiId"
-                           data-fara-modal data-fara-titulo="Editar plan" style="min-height:40px">Editar</a>
-                        <button type="button" class="btn btn-sm @(p.FbActivo ? "btn-outline-danger" : "btn-outline-success") btn-activar"
-                                data-id="@p.FiId" data-activo="@(p.FbActivo ? "false" : "true")" style="min-height:40px">
+                        <a class="btn btn-sm btn-outline-primary admin-cta" asp-action="Editar" asp-route-id="@p.FiId"
+                           data-fara-modal data-fara-titulo="Editar plan">Editar</a>
+                        <button type="button" class="btn btn-sm @(p.FbActivo ? "btn-outline-danger" : "btn-outline-success") admin-cta btn-activar"
+                                data-id="@p.FiId" data-activo="@(p.FbActivo ? "false" : "true")">
                             @(p.FbActivo ? "Desactivar" : "Activar")
                         </button>
                     </td>
@@ -86,6 +94,9 @@
         }
         </tbody>
     </table>
+</div>
+</div>
+</div>
 </div>
 
 @section Scripts {

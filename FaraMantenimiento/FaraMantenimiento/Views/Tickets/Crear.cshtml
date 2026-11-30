@@ -8,11 +8,21 @@
     ViewData["MaxCount"] = ViewData["MaxCount"] ?? 10;
     ViewData["Accept"] = ViewData["Accept"] as string ?? "image/*";
     var puedeCatalogos = User.HasClaim("permiso", "CATALOGOS");
+    ViewData["SinTarjeta"] = true;
 }
-<h1 class="h4 mb-3">Nuevo ticket</h1>
+<div class="admin-page" data-page="tickets-crear">
+<div class="admin-page-toolbar">
+    <div class="admin-page-toolbar__title">
+        <h1 class="fs-5 mb-1">Nuevo ticket</h1>
+        <p class="text-muted mb-0">El ticket se crea como <strong>correctivo</strong>. La prioridad la asigna Mantenimiento al evaluarlo.</p>
+    </div>
+    <div class="admin-page-toolbar__actions">
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm admin-cta" style="min-height:40px">Volver</a>
+    </div>
+</div>
 <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
-<p class="text-muted small mb-3">El ticket se crea como <strong>correctivo</strong>. La prioridad la asigna Mantenimiento al evaluarlo.</p>
 
+<div class="card admin-surface admin-form-card"><div class="card-body">
 <form asp-action="Crear" method="post" enctype="multipart/form-data" class="row g-3" id="formCrearTicket">
     @Html.AntiForgeryToken()
 
@@ -86,11 +96,13 @@
     <div class="col-12">
         <partial name="_AdjuntosInput" />
     </div>
-    <div class="col-12 d-flex flex-wrap gap-2">
-        <button type="submit" class="btn btn-primary" style="min-height:40px">Crear ticket</button>
-        <a asp-action="Index" class="btn btn-outline-secondary" style="min-height:40px">Cancelar</a>
+    <div class="col-12 admin-form-actions">
+        <button type="submit" class="btn btn-primary btn-sm admin-cta" style="min-height:40px">Crear ticket</button>
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm admin-cta" style="min-height:40px">Cancelar</a>
     </div>
 </form>
+</div></div>
+</div>
 
 @section Scripts {
 <script>

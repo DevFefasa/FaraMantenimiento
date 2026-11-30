@@ -17,10 +17,19 @@
         [MontacargasTipos.Recepcion] = "ti-truck-loading"
     };
 }
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div>
-        <a asp-action="Index" class="small text-decoration-none">← Registros</a>
-        <h1 class="h4 mb-0">Control operativo de montacargas</h1>
+@* Callers: MontacargasController.Nuevo. Conserva montacargas.js/ids/fotos. Instrucción: "Montacargas/Nuevo se llena en el teléfono: botones grandes; conserva montacargas.js, ids y fotos". *@
+@{ ViewData["SinTarjeta"] = true; }
+<div class="admin-page" data-page="montacargas-nuevo">
+<div class="admin-page-toolbar">
+    <div class="admin-page-toolbar__title">
+        <nav aria-label="Miga de pan">
+            <ol class="breadcrumb mb-1">
+                <li class="breadcrumb-item"><a asp-action="Index">Registros</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Nuevo</li>
+            </ol>
+        </nav>
+        <h1 class="fs-5 mb-1">Control operativo de montacargas</h1>
+        <p class="text-muted mb-0">Inspección, anomalías, gas y traslados.</p>
     </div>
 </div>
 
@@ -33,7 +42,7 @@
     @Html.AntiForgeryToken()
 
     @* ============ Datos generales ============ *@
-    <div class="card mb-3">
+    <div class="card admin-surface mb-3">
         <div class="card-body">
             <h2 class="h6 fw-semibold mb-3">Datos generales</h2>
             <div class="row g-3">
@@ -101,7 +110,7 @@
             var items = Grupo(g.Codigo).ToList();
             if (items.Count == 0) { continue; }
             var obligatorio = items.Any(i => i.FbObligatorio);
-            <div class="card mb-3">
+            <div class="card admin-surface mb-3">
                 <div class="card-body">
                     <h2 class="h6 fw-semibold mb-3">@g.Nombre @if (obligatorio) { <span class="text-danger">*</span> } else { <span class="small text-muted fw-normal">(opcional)</span> }</h2>
                     @foreach (var it in items)
@@ -122,7 +131,7 @@
                 </div>
             </div>
         }
-        <div class="card mb-3">
+        <div class="card admin-surface mb-3">
             <div class="card-body row g-3">
                 <div class="col-12">
                     <label class="form-label d-block">¿Encontró algún problema o anomalía? <span class="text-danger">*</span></label>
@@ -158,7 +167,7 @@
 
     @* ============ Anomalía ============ *@
     <div class="fara-mc-seccion d-none" data-tipo="@MontacargasTipos.Anomalia">
-        <div class="card mb-3">
+        <div class="card admin-surface mb-3">
             <div class="card-body row g-3">
                 <p class="small text-muted mb-0">Complete esta sección cuando se presente una falla o anomalía durante la operación del montacargas.</p>
                 <div class="col-12">
@@ -192,7 +201,7 @@
 
     @* ============ Gas LPG ============ *@
     <div class="fara-mc-seccion d-none" data-tipo="@MontacargasTipos.Gas">
-        <div class="card mb-3">
+        <div class="card admin-surface mb-3">
             <div class="card-body row g-3">
                 <p class="small text-muted mb-0">Registre la cantidad real suministrada en libras. El horómetro de arriba es el de <strong>antes</strong> del abastecimiento.</p>
                 <div class="col-12 col-sm-6">
@@ -215,7 +224,7 @@
 
     @* ============ Salida / Recepción (mismos campos) ============ *@
     <div class="fara-mc-seccion d-none" data-tipo="@MontacargasTipos.Salida @MontacargasTipos.Recepcion">
-        <div class="card mb-3">
+        <div class="card admin-surface mb-3">
             <div class="card-body row g-3">
                 <div class="col-12">
                     <label class="form-label d-block">Motivo del traslado <span class="text-danger">*</span></label>
@@ -280,7 +289,7 @@
 
     @* ============ Común: observaciones + fotos ============ *@
     <div class="fara-mc-seccion d-none" data-tipo="@string.Join(' ', MontacargasTipos.Todos.Select(t => t.Codigo))">
-        <div class="card mb-3">
+        <div class="card admin-surface mb-3">
             <div class="card-body row g-3">
                 <div class="col-12">
                     <label class="form-label" for="FcObservaciones">Observaciones</label>
@@ -303,11 +312,12 @@
         </div>
 
         <div class="fara-mc-acciones">
-            <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
-            <button type="submit" class="btn btn-primary" id="btnGuardarMc"><i class="ti ti-device-floppy me-1"></i>Guardar registro</button>
+            <a asp-action="Index" class="btn btn-outline-secondary admin-cta">Cancelar</a>
+            <button type="submit" class="btn btn-primary admin-cta" id="btnGuardarMc"><i class="ti ti-device-floppy me-1"></i>Guardar registro</button>
         </div>
     </div>
 </form>
+</div>
 
 @section Scripts {
     <script src="~/js/montacargas.js" asp-append-version="true"></script>

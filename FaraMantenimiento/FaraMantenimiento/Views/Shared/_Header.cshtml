@@ -1,4 +1,4 @@
-@* Barra superior: menú, campana de alertas SLA (dropdown) y perfil (dropdown con Cambiar clave y Cerrar sesión). *@
+@* Barra superior: menú, tema claro/oscuro (fara-tema.js), campana de alertas SLA (dropdown) y perfil (dropdown con Cambiar clave y Cerrar sesión). *@
 @using System.Security.Claims
 @using FaraMantenimiento.Helpers
 @{
@@ -28,11 +28,20 @@
             </ul>
 
             <div class="d-flex align-items-center justify-content-between flex-grow-1 min-w-0 ms-2">
+                <a asp-controller="Home" asp-action="Index" class="d-inline-flex align-items-center d-md-none min-w-0" aria-label="FaraFix, ir al inicio">
+                    <img src="~/assets/images/FaraFixLogo.png" alt="" class="fara-topbar-logo" asp-append-version="true" />
+                </a>
                 <span class="fw-semibold d-none d-md-inline text-primary">FaraFix</span>
 
                 @if (User.Identity?.IsAuthenticated == true)
                 {
-                    <ul class="navbar-nav flex-row ms-auto align-items-center justify-content-center flex-shrink-0 gap-2">
+                    <ul class="navbar-nav flex-row ms-auto align-items-center justify-content-center flex-shrink-0 gap-1 gap-sm-2">
+                        <li class="nav-item">
+                            <button type="button" class="fara-tema-btn" data-fara-tema-cambiar aria-label="Cambiar a tema oscuro">
+                                <i class="ti ti-moon" aria-hidden="true"></i>
+                            </button>
+                        </li>
+
                         @await Component.InvokeAsync("AlertasSla")
 
                         <li class="nav-item dropdown">

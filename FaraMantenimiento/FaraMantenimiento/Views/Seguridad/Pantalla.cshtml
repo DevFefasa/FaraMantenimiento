@@ -1,6 +1,22 @@
 @model FM.OrigenDatos.Modelos.Seguridad.PantallaModelo
 @{
     ViewData["Title"] = Model.FiId > 0 ? "Editar pantalla" : "Nueva pantalla";
+    ViewData["SinTarjeta"] = true;
 }
-<h1 class="h4 mb-3">@ViewData["Title"]</h1>
-<partial name="_FormularioPantalla" model="Model" />
+@* Callers: SeguridadController.Pantalla GET página L220. Modal: _FormularioPantalla. Instrucción: "Edita solo los archivos que te tocan". *@
+<div class="admin-page" data-page="seguridad-pantalla">
+    <div class="admin-page-toolbar">
+        <div class="admin-page-toolbar__title">
+            <h1 class="fs-5 mb-1">@ViewData["Title"]</h1>
+            <p class="text-muted mb-0">Datos de la pantalla / permiso.</p>
+        </div>
+        <div class="admin-page-toolbar__actions">
+            <a asp-action="Pantallas" class="btn btn-outline-secondary btn-sm admin-cta">Volver</a>
+        </div>
+    </div>
+    <div class="card admin-surface admin-form-card">
+        <div class="card-body p-3 p-md-4">
+            <partial name="_FormularioPantalla" model="Model" />
+        </div>
+    </div>
+</div>

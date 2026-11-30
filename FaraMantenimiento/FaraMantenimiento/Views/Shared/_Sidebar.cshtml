@@ -1,11 +1,20 @@
 @*
   Callers: Views/Shared/_Layout.cshtml (<partial name="_Sidebar" />).
   Visibilidad por claim "permiso" (pantallas / rolpermiso), no por nombre de rol en código.
-  Montacargas: es un módulo aparte, no se muestra en el menú de FaraFix.
+  Montacargas: es un módulo aparte; solo aparece para quien únicamente tiene ese módulo (rol MONTACARGAS).
 *@
+@using System.Security.Claims
+@using FaraMantenimiento.Helpers
 @using FM.Programacion.Constantes
 @{
     bool Tiene(string pantalla) => User.HasClaim(Pantallas.ClaimType, pantalla);
+    var nombrePerfil = User.FindFirst(AppAccess.NombreClaim)?.Value
+        ?? User.FindFirst(ClaimTypes.GivenName)?.Value
+        ?? User.Identity?.Name
+        ?? "";
+    var rolPerfil = User.FindFirst(ClaimTypes.Role)?.Value;
+    var inicialesPerfil = string.Concat(nombrePerfil.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpperInvariant(p[0])));
+    if (string.IsNullOrEmpty(inicialesPerfil)) inicialesPerfil = "?";
 }
 <aside class="left-sidebar with-vertical">
     <div class="brand-logo d-flex align-items-center justify-content-between">
@@ -19,7 +28,7 @@
         </a>
     </div>
     <div class="scroll-sidebar" data-simplebar>
-        <nav class="sidebar-nav">
+        <nav class="sidebar-nav" aria-label="Navegación principal">
             <ul id="sidebarnav" class="mb-0">
                 <li class="nav-small-cap">
                     <i class="ti ti-dots nav-small-cap-icon fs-5"></i>
@@ -42,6 +51,18 @@
                                 <i class="ti ti-calendar-stats fs-6"></i>
                             </span>
                             <span class="hide-menu ps-1">Calendario de tickets</span>
+                        </a>
+                    </li>
+                }
+                @* Montacargas no va en el menú general; solo se muestra a quien únicamente tiene ese módulo (rol MONTACARGAS). *@
+                @if (FaraMantenimiento.Controllers.HomeController.SoloMontacargas(User))
+                {
+                    <li class="sidebar-item">
+                        <a class="sidebar-link primary-hover-bg" href="/Montacargas" aria-expanded="false">
+                            <span class="aside-icon p-2 bg-primary-subtle rounded-1">
+                                <i class="ti ti-forklift fs-6"></i>
+                            </span>
+                            <span class="hide-menu ps-1">Montacargas</span>
                         </a>
                     </li>
                 }
@@ -190,6 +211,25 @@
                 }
             </ul>
         </nav>
+    </div>
+
+    <div class="fixed-profile">
+        <div class="fara-sb-perfil">
+            <span class="fara-avatar" aria-hidden="true">@inicialesPerfil</span>
+            <div class="min-w-0 flex-grow-1">
+                <div class="fara-sb-nombre text-truncate" title="@nombrePerfil">@nombrePerfil</div>
+                @if (!string.IsNullOrWhiteSpace(rolPerfil))
+                {
+                    <div class="fara-sb-rol text-truncate" title="@rolPerfil">@rolPerfil</div>
+                }
+            </div>
+            <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="fara-sb-salir" aria-label="Cerrar sesión" title="Cerrar sesión">
+                    <i class="ti ti-logout" aria-hidden="true"></i>
+                </button>
+            </form>
+        </div>
     </div>
 </aside>
 <div class="dark-transparent sidebartoggler"></div>

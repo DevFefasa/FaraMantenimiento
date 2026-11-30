@@ -1,12 +1,24 @@
 ﻿@{
     ViewData["Title"] = "Acceso denegado";
     Layout = "_Layout";
+    ViewData["SinTarjeta"] = true;
 }
-<div class="text-center py-4">
-    <i class="ti ti-lock-access text-danger" style="font-size:3rem;"></i>
-    <h1 class="h4 mt-3 mb-2">Acceso denegado</h1>
-    <p class="text-muted mb-4">
-        Su rol (@(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "sin rol")) no tiene permiso para esta función.
-    </p>
-    <a class="btn btn-primary" asp-controller="Home" asp-action="Index">Volver al inicio</a>
+<div class="auth-login auth-login-page">
+    <div class="auth-login-wrapper card border-0">
+        <div class="auth-login-accent" aria-hidden="true"></div>
+        <div class="card-body auth-login-body text-center">
+            <p class="auth-login-meta mb-3">
+                <span class="auth-login-meta__dot" aria-hidden="true"></span>
+                <span>Sistema interno</span>
+            </p>
+            <i class="ti ti-lock-access auth-denied-icon mb-3" aria-hidden="true"></i>
+            <h1 class="auth-login-title mb-2">Acceso denegado</h1>
+            <p class="text-muted mb-4">
+                Su rol (@(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "sin rol")) no tiene permiso para esta función.
+            </p>
+            <a class="btn btn-primary w-100 auth-login-submit" asp-controller="Home" asp-action="Index">
+                <i class="ti ti-home" aria-hidden="true"></i><span>Volver al inicio</span>
+            </a>
+        </div>
+    </div>
 </div>

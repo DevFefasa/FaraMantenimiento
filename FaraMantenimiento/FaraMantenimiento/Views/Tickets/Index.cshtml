@@ -2,6 +2,7 @@
 @using FaraMantenimiento.Controllers
 @{
     ViewData["Title"] = "Tickets";
+    ViewData["SinTarjeta"] = true;
     var combos = Model.Combos;
     var vista = Model.Modo;
     var estadoSel = (ViewBag.Estado as string ?? "").ToUpperInvariant();
@@ -28,15 +29,19 @@
         .ToList();
     var filtrosAtender = new[] { ("", "Abiertos"), ("ASIGNADO", "Asignados"), ("EN_PROCESO", "En proceso"), ("EN_ESPERA", "En espera"), ("RESUELTO", "Resueltos") };
 }
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h4 mb-0">Tickets</h1>
-    <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-success" href="@urlExportar" style="min-height:40px">
-            <i class="ti ti-file-spreadsheet me-1"></i>Exportar Excel
+<div class="admin-page" data-page="tickets-lista">
+<div class="admin-page-toolbar">
+    <div class="admin-page-toolbar__title">
+        <h1 class="fs-5 mb-1">Tickets</h1>
+        <p class="text-muted mb-0">@Model.Titulo</p>
+    </div>
+    <div class="admin-page-toolbar__actions">
+        <a class="btn btn-outline-success btn-sm admin-cta d-inline-flex align-items-center gap-1" href="@urlExportar" style="min-height:40px">
+            <i class="ti ti-file-spreadsheet" aria-hidden="true"></i><span>Exportar Excel</span>
         </a>
         @if (User.HasClaim("permiso", "TICKET_CREAR"))
         {
-            <a class="btn btn-primary" asp-action="Crear" style="min-height:40px"><i class="ti ti-plus me-1"></i>Nuevo ticket</a>
+            <a class="btn btn-primary btn-sm admin-cta d-inline-flex align-items-center gap-1" asp-action="Crear" style="min-height:40px"><i class="ti ti-plus" aria-hidden="true"></i><span>Nuevo ticket</span></a>
         }
     </div>
 </div>
@@ -66,8 +71,6 @@
         if (activa) tira.scrollLeft = activa.offsetLeft - tira.offsetLeft - 16;
     })();
 </script>
-<h2 class="h6 text-muted mb-3">@Model.Titulo</h2>
-
 @if (vista == "atender")
 {
     <div class="d-flex flex-wrap gap-2 mb-3">
@@ -84,7 +87,8 @@
    Instrucción: «revisa a 375px, 768px y 1366px… Index… Corrige problemas de diseño/responsive solo en las vistas». *@
 @if (Model.Modo == "todos" && combos != null)
 {
-    <form method="get" class="row g-2 mb-3 fara-filtros-tickets">
+    <div class="card admin-surface mb-3"><div class="card-body py-3">
+    <form method="get" class="row g-2 fara-filtros-tickets">
         <input type="hidden" name="vista" value="todos" />
         <div class="col-12 col-md-3">
             <label class="form-label d-md-none">Buscar</label>
@@ -145,15 +149,17 @@
             <button class="btn btn-outline-primary w-100" style="min-height:40px">Filtrar</button>
         </div>
     </form>
+    </div></div>
 }
 
-<div class="d-flex flex-wrap gap-3 small text-muted mb-2" aria-label="Significado del SLA">
+<div class="d-flex flex-wrap gap-3 small text-muted mb-2 px-1" aria-label="Significado del SLA">
     <span><span class="fara-semaforo fara-semaforo-verde me-1"></span>En tiempo</span>
     <span><span class="fara-semaforo fara-semaforo-amarillo me-1"></span>Por vencer</span>
     <span><span class="fara-semaforo fara-semaforo-rojo me-1"></span>Vencido</span>
     <span><span class="fara-semaforo fara-semaforo-gris me-1"></span>Cerrado</span>
 </div>
-<div class="table-responsive">
+<div class="card admin-surface"><div class="card-body">
+<div class="table-responsive admin-table-wrap">
     <table class="table table-hover align-middle fara-tabla-movil" data-fara-tabla>
         <thead class="custom-header">
             <tr>
@@ -161,7 +167,7 @@
                 <th class="text-center">SLA</th>
                 <th class="text-center">Número</th>
                 <th class="text-center">Creado</th>
-                <th class="text-center">Días abierto</th>
+                <th class="text-center">Tiempo transcurrido</th>
                 <th class="text-center">Cierre</th>
                 <th class="text-center">Sucursal</th>
                 <th class="text-center">Estado</th>
@@ -182,8 +188,19 @@
                     @if (t.FbReincidencia) { <span class="fara-badge" style="--fara-badge-color:#d97706">Reincidencia</span> }
                 </td>
                 <td data-label="Creado" class="text-md-center">@t.FdFechaIngreso.ToString("dd/MM/yyyy HH:mm")</td>
-                <td data-label="Días abierto" class="text-md-center">
-                    @if (t.FiDiasAbierto.HasValue) { @t.FiDiasAbierto.Value }
+                @{
+                    // Tiempo transcurrido desde la creación: en vivo si sigue abierto; fijo hasta el cierre si ya cerró.
+                    DateTime? hastaTt = t.FiDiasAbierto.HasValue ? null : t.FdCerrado;
+                    var segTt = (t.FiDiasAbierto.HasValue || hastaTt.HasValue)
+                        ? (long)Math.Max(0, ((hastaTt ?? DateTime.Now) - t.FdFechaIngreso).TotalSeconds) : -1;
+                }
+                <td data-label="Tiempo transcurrido" class="text-md-center text-nowrap" data-orden="@segTt">
+                    @if (segTt >= 0)
+                    {
+                        <span class="js-transcurrido" data-desde="@t.FdFechaIngreso.ToString("yyyy-MM-ddTHH:mm:ss")"
+                              data-hasta="@(hastaTt?.ToString("yyyy-MM-ddTHH:mm:ss"))"
+                              title="@(hastaTt.HasValue ? "Desde la creación hasta el cierre" : "Desde la creación (en curso)")">…</span>
+                    }
                     else { <span class="text-muted">—</span> }
                 </td>
                 <td data-label="Cierre" class="text-md-center">
@@ -228,3 +245,10 @@
         </tbody>
     </table>
 </div>
+</div></div>
+</div>
+
+@section Scripts {
+    <script>document.body.setAttribute('data-ahora', '@DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss")');</script>
+    <script src="~/js/tiempo-transcurrido.js" asp-append-version="true"></script>
+}

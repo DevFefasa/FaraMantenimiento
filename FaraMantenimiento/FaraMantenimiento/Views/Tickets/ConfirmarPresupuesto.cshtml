@@ -1,6 +1,7 @@
 @model FaraMantenimiento.ViewModels.Tickets.ConfirmarPresupuestoViewModel
 @{
     ViewData["Title"] = "Confirmar presupuesto";
+    ViewData["SinTarjeta"] = true;
     var d = Model.Datos;
     var ok = Model.Cabecera.FbSucces && d != null && string.Equals(d.FcEstadoToken, "OK", StringComparison.OrdinalIgnoreCase);
     var accion = (d?.FcAccion ?? "").ToUpperInvariant();
@@ -15,13 +16,19 @@
         y llama a la misma lógica de /Tickets/DecidirPresupuesto".
 *@
 
+<div class="admin-page">
 <div class="row justify-content-center">
-    <div class="col-12 col-md-8 col-lg-6">
-        <h1 class="h4 mb-3">@(esAprobar ? "Aprobar" : accion == "RECHAZAR" ? "Rechazar" : "Confirmar") presupuesto</h1>
+    <div class="col-12 col-md-10 col-lg-7 col-xl-6">
+        <div class="admin-page-toolbar">
+            <div class="admin-page-toolbar__title">
+                <h1 class="fs-5 mb-1">@(esAprobar ? "Aprobar" : accion == "RECHAZAR" ? "Rechazar" : "Confirmar") presupuesto</h1>
+                <p class="text-muted mb-0">Revise los datos y confirme su decisión.</p>
+            </div>
+        </div>
 
         @if (!ok)
         {
-            <div class="border rounded p-3 mb-3">
+            <div class="card admin-surface mb-3"><div class="card-body">
                 <p class="mb-2">@(string.IsNullOrWhiteSpace(Model.Cabecera.FcMensaje) ? "Este enlace no es válido." : Model.Cabecera.FcMensaje)</p>
                 @if (d != null)
                 {
@@ -32,50 +39,53 @@
                     </p>
                     @if (d.FiTicketId > 0)
                     {
-                        <a class="btn btn-outline-primary mt-3" style="min-height:40px" href="/Tickets/Detalle/@d.FiTicketId">Ver ticket</a>
+                        <a class="btn btn-outline-primary btn-sm admin-cta mt-3" style="min-height:40px" href="/Tickets/Detalle/@d.FiTicketId">Ver ticket</a>
                     }
                 }
                 else
                 {
-                    <a class="btn btn-outline-primary mt-3" style="min-height:40px" asp-action="Index">Ir a tickets</a>
+                    <a class="btn btn-outline-primary btn-sm admin-cta mt-3" style="min-height:40px" asp-action="Index">Ir a tickets</a>
                 }
-            </div>
+            </div></div>
         }
         else
         {
-            <div class="border rounded p-3 mb-3">
-                <p class="mb-2">Confirme la decisión. <strong>No se aplica hasta que pulse el botón.</strong></p>
-                <dl class="row mb-0 small">
-                    <dt class="col-4">Ticket</dt><dd class="col-8">@d!.FcTicketNumero</dd>
-                    <dt class="col-4">Proveedor</dt><dd class="col-8">@(d.FcProveedorNombre ?? "—")</dd>
-                    <dt class="col-4">Monto</dt><dd class="col-8">@Lps(d.FnMonto)</dd>
-                    <dt class="col-4">Nivel</dt><dd class="col-8">@(d.FcNivelNombre ?? d.FiNivel.ToString())</dd>
-                    <dt class="col-4">Acción</dt>
-                    <dd class="col-8">
-                        <span class="fara-badge" style="--fara-badge-color:@(esAprobar ? "#16a34a" : "#dc2626")">@(esAprobar ? "Aprobar" : "Rechazar")</span>
-                    </dd>
-                    <dt class="col-4">Vence</dt><dd class="col-8">@d.FdVence.ToString("dd/MM/yyyy HH:mm")</dd>
+            <div class="card admin-surface mb-3"><div class="card-body">
+                <p class="mb-3">Confirme la decisión. <strong>No se aplica hasta que pulse el botón.</strong></p>
+                <dl class="admin-detail-grid mb-0">
+                    <div><dt>Ticket</dt><dd>@d!.FcTicketNumero</dd></div>
+                    <div><dt>Proveedor</dt><dd>@(d.FcProveedorNombre ?? "—")</dd></div>
+                    <div><dt>Monto</dt><dd>@Lps(d.FnMonto)</dd></div>
+                    <div><dt>Nivel</dt><dd>@(d.FcNivelNombre ?? d.FiNivel.ToString())</dd></div>
+                    <div>
+                        <dt>Acción</dt>
+                        <dd><span class="fara-badge" style="--fara-badge-color:@(esAprobar ? "#16a34a" : "#dc2626")">@(esAprobar ? "Aprobar" : "Rechazar")</span></dd>
+                    </div>
+                    <div><dt>Vence</dt><dd>@d.FdVence.ToString("dd/MM/yyyy HH:mm")</dd></div>
                 </dl>
                 @if (!string.IsNullOrWhiteSpace(d.FcPresupuestoDescripcion))
                 {
-                    <p class="small text-muted mt-2 mb-0">@d.FcPresupuestoDescripcion</p>
+                    <p class="small text-muted mt-3 mb-0">@d.FcPresupuestoDescripcion</p>
                 }
-            </div>
+            </div></div>
 
-            <form method="post" asp-action="ConfirmarPresupuesto" class="border rounded p-3">
+            <div class="card admin-surface admin-form-card"><div class="card-body">
+            <form method="post" asp-action="ConfirmarPresupuesto">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="token" value="@Model.Token" />
                 <div class="mb-3">
                     <label class="form-label" for="comentario">Comentario @(esAprobar ? "(opcional)" : "(obligatorio al rechazar)")</label>
                     <textarea class="form-control" id="comentario" name="comentario" rows="3" maxlength="500">@Model.Comentario</textarea>
                 </div>
-                <div class="d-flex flex-wrap gap-2">
-                    <button type="submit" class="btn @(esAprobar ? "btn-success" : "btn-danger")" style="min-height:40px">
+                <div class="admin-form-actions">
+                    <button type="submit" class="btn btn-sm admin-cta @(esAprobar ? "btn-success" : "btn-danger")" style="min-height:40px">
                         @(esAprobar ? "Confirmar aprobación" : "Confirmar rechazo")
                     </button>
-                    <a class="btn btn-outline-secondary" style="min-height:40px" href="/Tickets/Detalle/@d.FiTicketId">Cancelar</a>
+                    <a class="btn btn-outline-secondary btn-sm admin-cta" style="min-height:40px" href="/Tickets/Detalle/@d.FiTicketId">Cancelar</a>
                 </div>
             </form>
+            </div></div>
         }
     </div>
+</div>
 </div>
