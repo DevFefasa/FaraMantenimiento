@@ -39,7 +39,37 @@ public class CorreoTicketModelo
     public string? FcUltimoComentario { get; set; }
 }
 
-/// <summary>Destinatario por grupo: SOLICITANTE, RESPONSABLE, JEFATURA, MANTENIMIENTO.</summary>
+/// <summary>
+/// Datos de la solicitud de montacargas para las plantillas (sp_correo_montacargas_datos, 2.º result set; mig 158).
+/// Callers: CorreoServicio.EncolarMontacargas*Async, PlantillaCorreo.Montacargas*.
+/// </summary>
+public class CorreoMontacargasModelo
+{
+    public int FiId { get; set; }
+    public string FcNumero { get; set; } = "";
+    public string? FcEstadoCodigo { get; set; }
+    public string? FcEstadoNombre { get; set; }
+    public string? FcEstadoColor { get; set; }
+    public string? FcPrioridad { get; set; }
+    public string? FcMotivo { get; set; }
+    public DateTime FdCreado { get; set; }
+    public string? FcMontacargasNombre { get; set; }
+    public string? FcMontacargasCodigo { get; set; }
+    public string? FcSucursalNombre { get; set; }
+    public int FiOperadorId { get; set; }
+    public string? FcOperadorNombre { get; set; }
+    public int FiRegistroId { get; set; }
+    public string? FcRegistroTipo { get; set; }
+    public DateTime? FdFechaRegistro { get; set; }
+    public string? FcResultado { get; set; }
+    public string? FcPuedeOperar { get; set; }
+    public string? FcUltimoComentario { get; set; }
+    public int? FiUltimoUsuarioId { get; set; }
+    public string? FcUltimoUsuarioNombre { get; set; }
+    public DateTime? FdUltimoCambio { get; set; }
+}
+
+/// <summary>Destinatario por grupo: SOLICITANTE, RESPONSABLE, JEFATURA, MANTENIMIENTO (montacargas: REVISOR, GERENTE, OPERADOR).</summary>
 /// Callers: sp_ticket_presupuesto_aprobadores_listar (mig 140 + fiUsuarioId); CorreoServicio.EncolarPresupuestoAprobadoresAsync.
 /// User: "ligado al aprobador y al nivel" (tokens de presupuesto desde el correo).
 public class CorreoDestinatarioModelo

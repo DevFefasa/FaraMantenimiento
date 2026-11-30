@@ -48,6 +48,11 @@ public class CorreoRepositorio
         int fiTicketId, CancellationToken ct = default) =>
         _sp.EjecutarDosAsync<CorreoTicketModelo, CorreoDestinatarioModelo>("sp_correo_ticket_datos", new { p_fiTicketId = fiTicketId }, ct);
 
+    /// <summary>Solicitud de montacargas + destinatarios REVISOR/GERENTE/OPERADOR (mig 158).</summary>
+    public Task<(RespuestaSp Cabecera, List<CorreoMontacargasModelo> Solicitud, List<CorreoDestinatarioModelo> Destinatarios)> MontacargasDatosAsync(
+        int fiSolicitudId, CancellationToken ct = default) =>
+        _sp.EjecutarDosAsync<CorreoMontacargasModelo, CorreoDestinatarioModelo>("sp_correo_montacargas_datos", new { p_fiSolicitudId = fiSolicitudId }, ct);
+
     public Task<RespuestaSp<CorreoSlaAlertaModelo>> SlaAlertasPendientesAsync(int limite, CancellationToken ct = default) =>
         _sp.EjecutarAsync<CorreoSlaAlertaModelo>("sp_correo_sla_alertas_pendientes", new { p_fiLimite = limite }, ct);
 

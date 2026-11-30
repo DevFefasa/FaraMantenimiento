@@ -1,9 +1,7 @@
 @model FaraMantenimiento.ViewModels.Montacargas.MontacargasSolicitudViewModel
 @using FM.Programacion.Servicios
-@* Callers: MontacargasController.Solicitud (enlaces desde Solicitudes, Index y Detalle); el cambio de estado hace POST a SolicitudEstado.
-   Datos: MontacargasSolicitudViewModel (solicitud + bitácora = sp_montacargas_solicitud_obtener; registro y fotos del registro).
-   Solo MONTACARGAS_REVISION ve los botones de estado; JS: wwwroot/js/montacargas-solicitud.js.
-   Instrucción: "Lee … mc.md y haz esa tarea completa. Sin comandos de terminal, solo herramientas de archivos." *@
+@* Callers: MontacargasController.Solicitud (enlaces desde Solicitudes, Index y Detalle); POST SolicitudEstado.
+   Datos: MontacargasSolicitudViewModel. Botones si PuedeRevisar; EN_REVISION = «Aprobar». JS: montacargas-solicitud.js. *@
 @{
     var s = Model.Solicitud;
     var r = Model.Registro;
@@ -12,8 +10,11 @@
     static string NombrePrioridad(string p) => p switch { "CRITICA" => "Crítica", "ALTA" => "Alta", "MEDIA" => "Media", "BAJA" => "Baja", _ => p };
     static string ClaseBoton(string codigo) => codigo switch
     {
-        "RESUELTA" => "btn-success", "RECHAZADA" => "btn-outline-danger", "EN_TALLER" => "btn-info", _ => "btn-primary"
+        "RESUELTA" => "btn-success", "RECHAZADA" => "btn-outline-danger", "EN_TALLER" => "btn-info",
+        "EN_REVISION" => "btn-primary", _ => "btn-primary"
     };
+    static string TextoBoton(string codigo, string nombre) =>
+        codigo == MontacargasSolicitudEstados.EnRevision ? "Aprobar" : $"Pasar a «{nombre}»";
     var tipoNombre = MontacargasTipos.Nombre(MontacargasTipos.Todos, s.FcTipo);
     var zonas = Model.Detalle.Where(d => d.FcGrupo == MontacargasTipos.GrupoZona).OrderBy(d => d.FiOrden).ToList();
     var malos = Model.Detalle.Where(d => d.FcValor == "MALO" && d.FcGrupo != MontacargasTipos.GrupoZona).OrderBy(d => d.FiOrden).ToList();
@@ -47,13 +48,13 @@
             <dt>Sucursal</dt><dd>@s.FcSucursalNombre</dd>
             <dt>Operador</dt><dd>@s.FcOperadorNombre</dd>
             <dt>Creada</dt><dd>@s.FdCreado.ToString("dd/MM/yyyy HH:mm")</dd>
-            <dt>Última revisión</dt>
+            <dt>Último encargado</dt>
             <dd>
                 @if (!string.IsNullOrEmpty(s.FcRevisadoPorNombre))
                 {
                     @($"{s.FcRevisadoPorNombre} · {s.FdRevisado:dd/MM/yyyy HH:mm}")
                 }
-                else { <span class="text-muted">Sin revisar</span> }
+                else { <span class="text-muted">Sin encargado</span> }
             </dd>
         </dl>
     </div>
@@ -128,10 +129,11 @@
                 <div class="d-flex flex-wrap gap-2">
                     @foreach (var t in Model.Transiciones)
                     {
+                        var etiqueta = TextoBoton(t.FcCodigo, t.FcNombre);
                         <button type="button" class="btn @ClaseBoton(t.FcCodigo) admin-cta"
-                                data-mc-estado="@t.FcCodigo" data-mc-nombre="@t.FcNombre"
+                                data-mc-estado="@t.FcCodigo" data-mc-nombre="@(t.FcCodigo == MontacargasSolicitudEstados.EnRevision ? "Aprobada" : t.FcNombre)"
                                 data-mc-comentario="@(MontacargasSolicitudEstados.RequiereComentario(t.FcCodigo) ? "1" : "0")">
-                            Pasar a «@t.FcNombre»
+                            @etiqueta
                         </button>
                     }
                 </div>

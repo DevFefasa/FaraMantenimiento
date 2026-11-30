@@ -1,0 +1,103 @@
+@model IEnumerable<FM.OrigenDatos.Modelos.Seguridad.UsuarioModelo>
+@* Callers: MontacargasController.Usuarios (MONTACARGAS_USUARIOS).
+   Lista operadores/encargados; modal Usuario; ActivarUsuario y RestablecerClave con data-fara-confirmar. *@
+@{
+    ViewData["Title"] = "Usuarios de montacargas";
+    ViewData["SinTarjeta"] = true;
+    var puedeGestion = ViewBag.PuedeGestion == true;
+}
+<div class="admin-page" data-page="montacargas-usuarios">
+    <div class="admin-page-toolbar">
+        <div class="admin-page-toolbar__title">
+            <nav aria-label="Miga de pan">
+                <ol class="breadcrumb mb-1">
+                    <li class="breadcrumb-item"><a asp-action="Index">Registros</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Usuarios</li>
+                </ol>
+            </nav>
+            <h1 class="fs-5 mb-1">Usuarios de montacargas</h1>
+            <p class="text-muted mb-0">Operadores y encargados por sucursal.</p>
+        </div>
+        <div class="admin-page-toolbar__actions">
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm admin-cta"><i class="ti ti-list me-1"></i>Registros</a>
+            @if (puedeGestion)
+            {
+                <a asp-action="Equipos" class="btn btn-outline-secondary btn-sm admin-cta"><i class="ti ti-forklift me-1"></i>Equipos</a>
+            }
+            <a class="btn btn-primary btn-sm admin-cta" asp-action="Usuario" data-fara-modal data-fara-titulo="Nuevo usuario">
+                <i class="ti ti-user-plus" aria-hidden="true"></i> Nuevo usuario
+            </a>
+        </div>
+    </div>
+
+    <div class="card admin-surface">
+        <div class="card-body">
+            <div class="admin-table-wrap">
+                <table class="table table-hover align-middle fara-tabla-movil mb-0" data-fara-tabla>
+                    <thead>
+                        <tr>
+                            <th class="fara-col-accion">Acciones</th>
+                            <th>Usuario</th>
+                            <th>Usuario AD</th>
+                            <th>Nombre</th>
+                            <th>Rol</th>
+                            <th>Sucursal</th>
+                            <th>Correo</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr><td colspan="8" class="text-muted">No hay usuarios de montacargas.</td></tr>
+                    }
+                    @foreach (var u in Model)
+                    {
+                        <tr>
+                            <td class="fara-col-accion text-nowrap" data-label="Acciones">
+                                <a class="btn btn-sm btn-outline-primary admin-cta" asp-action="Usuario" asp-route-id="@u.FiId"
+                                   data-fara-modal data-fara-titulo="Editar usuario">Editar</a>
+                                <form asp-action="ActivarUsuario" method="post" class="d-inline"
+                                      data-fara-confirmar="@(u.FbActivo ? "Se desactivará este usuario y no podrá entrar." : "Se activará este usuario.")">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@u.FiId" />
+                                    <input type="hidden" name="activo" value="@(!u.FbActivo)" />
+                                    <button type="submit" class="btn btn-sm @(u.FbActivo ? "btn-outline-danger" : "btn-outline-success") admin-cta">
+                                        @(u.FbActivo ? "Desactivar" : "Activar")
+                                    </button>
+                                </form>
+                                <form asp-action="RestablecerClave" method="post" class="d-inline"
+                                      data-fara-confirmar="Se generará una contraseña nueva y se enviará por correo. El usuario deberá cambiarla al entrar.">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@u.FiId" />
+                                    <button type="submit" class="btn btn-sm btn-outline-warning admin-cta"
+                                            @(string.IsNullOrWhiteSpace(u.FcCorreo) ? "disabled" : null)
+                                            title="@(string.IsNullOrWhiteSpace(u.FcCorreo) ? "El usuario no tiene correo" : "Restablecer contraseña")">
+                                        Restablecer contraseña
+                                    </button>
+                                </form>
+                            </td>
+                            <td data-label="Usuario">@u.FcUsuario</td>
+                            <td data-label="Usuario AD">@(u.FcActiveDirectory ?? "—")</td>
+                            <td data-label="Nombre">@u.FcNombre</td>
+                            <td data-label="Rol">@(u.FcRolNombre ?? "—")</td>
+                            <td data-label="Sucursal">@(u.FcSucursalNombre ?? "—")</td>
+                            <td data-label="Correo">@(u.FcCorreo ?? "—")</td>
+                            <td data-label="Estado">
+                                @if (u.FbActivo)
+                                {
+                                    <span class="fara-badge fara-badge-activo">Activo</span>
+                                }
+                                else
+                                {
+                                    <span class="fara-badge fara-badge-inactivo">Inactivo</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

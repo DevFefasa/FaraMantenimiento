@@ -1,0 +1,83 @@
+@model FaraMantenimiento.ViewModels.Montacargas.MontacargasUsuarioViewModel
+@* Callers: MontacargasController.Usuario (PartialView si EsModal) + Usuario.cshtml.
+   POST GuardarUsuario. Roles y sucursales vienen en el ViewModel. Contraseña solo al crear. *@
+@{
+    var esNuevo = Model.FiId is null or <= 0;
+    var roles = Model.Roles ?? new List<FM.OrigenDatos.Modelos.Seguridad.RolModelo>();
+    var sucursales = Model.Sucursales ?? new List<FM.OrigenDatos.Modelos.Catalogos.CatalogoItemModelo>();
+}
+<form method="post" asp-action="GuardarUsuario" class="row g-3" id="formMcUsuario">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="FiId" value="@Model.FiId" />
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="mcFcUsuario">Usuario</label>
+        <input id="mcFcUsuario" name="FcUsuario" class="form-control" value="@Model.FcUsuario" required maxlength="100" autocomplete="username" />
+    </div>
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="mcFcActiveDirectory">Usuario de Active Directory</label>
+        <input id="mcFcActiveDirectory" name="FcActiveDirectory" class="form-control" value="@Model.FcActiveDirectory" maxlength="100" autocomplete="off" />
+        <div class="form-text">Con este usuario podrá entrar usando su contraseña de dominio.</div>
+    </div>
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="mcFcNombre">Nombre</label>
+        <input id="mcFcNombre" name="FcNombre" class="form-control" value="@Model.FcNombre" required maxlength="150" />
+    </div>
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="mcFcCorreo">Correo</label>
+        <input id="mcFcCorreo" name="FcCorreo" type="email" class="form-control" value="@Model.FcCorreo" maxlength="150" />
+        @if (esNuevo)
+        {
+            <div class="form-text">Obligatorio si deja la contraseña vacía (se genera y se encola el correo).</div>
+        }
+    </div>
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="mcFcTelefono">Teléfono</label>
+        <input id="mcFcTelefono" name="FcTelefono" class="form-control" value="@Model.FcTelefono" maxlength="40" />
+    </div>
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="mcFiRolId">Rol</label>
+        <select id="mcFiRolId" name="FiRolId" class="form-select" required>
+            <option value="">Seleccione...</option>
+            @foreach (var r in roles)
+            {
+                if (r.FiId == Model.FiRolId)
+                {
+                    <option value="@r.FiId" selected>@r.FcNombre</option>
+                }
+                else
+                {
+                    <option value="@r.FiId">@r.FcNombre</option>
+                }
+            }
+        </select>
+    </div>
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="mcFiSucursalId">Sucursal</label>
+        <select id="mcFiSucursalId" name="FiSucursalId" class="form-select" required>
+            <option value="">Seleccione...</option>
+            @foreach (var s in sucursales)
+            {
+                if (Model.FiSucursalId == s.FiId)
+                {
+                    <option value="@s.FiId" selected>@s.FcNombre</option>
+                }
+                else
+                {
+                    <option value="@s.FiId">@s.FcNombre</option>
+                }
+            }
+        </select>
+    </div>
+    @if (esNuevo)
+    {
+        <div class="col-12 col-md-6">
+            <label class="form-label" for="mcContrasenaNueva">Contraseña</label>
+            <input id="mcContrasenaNueva" name="ContrasenaNueva" type="password" class="form-control" autocomplete="new-password" />
+            <div class="form-text">Si queda vacía se genera una aleatoria y se encola el correo de bienvenida (mín. 8 caracteres si la escribe).</div>
+        </div>
+    }
+    <div class="col-12 d-flex flex-wrap gap-2 admin-form-actions">
+        <button type="submit" class="btn btn-primary btn-sm admin-cta"><i class="ti ti-device-floppy" aria-hidden="true"></i> Guardar</button>
+        <a asp-action="Usuarios" class="btn btn-outline-secondary btn-sm admin-cta" data-fara-cancelar>Cancelar</a>
+    </div>
+</form>

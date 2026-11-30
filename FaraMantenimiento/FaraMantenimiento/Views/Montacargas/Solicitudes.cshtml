@@ -25,6 +25,14 @@
     </div>
     <div class="admin-page-toolbar__actions">
         <a asp-action="Index" class="btn btn-outline-secondary btn-sm admin-cta"><i class="ti ti-list me-1"></i>Registros</a>
+        @if (ViewBag.PuedeGestion == true)
+        {
+            <a asp-action="Equipos" class="btn btn-outline-secondary btn-sm admin-cta"><i class="ti ti-forklift me-1"></i>Equipos</a>
+        }
+        @if (ViewBag.PuedeUsuarios == true)
+        {
+            <a asp-action="Usuarios" class="btn btn-outline-secondary btn-sm admin-cta"><i class="ti ti-users me-1"></i>Usuarios</a>
+        }
     </div>
 </div>
 
@@ -83,7 +91,7 @@
 <table class="table table-hover align-middle fara-tabla-movil mb-0" data-fara-tabla data-por-pagina="25">
     <thead><tr>
         <th class="fara-col-accion">Acciones</th>
-        <th>Solicitud</th><th>Fecha</th><th>Montacargas</th><th>Sucursal</th><th>Operador</th><th>Tipo</th><th>Prioridad</th><th>Estado</th><th>Motivo</th><th>Revisó</th>
+        <th>Solicitud</th><th>Fecha</th><th>Montacargas</th><th>Sucursal</th><th>Operador</th><th>Tipo</th><th>Prioridad</th><th>Estado</th><th>Motivo</th><th>Encargado</th>
     </tr></thead>
     <tbody>
     @if (m.Solicitudes.Count == 0)
@@ -103,7 +111,7 @@
             <td data-label="Prioridad"><span class="fara-badge" style="--fara-badge-color:@ColorPrioridad(s.FcPrioridad)">@NombrePrioridad(s.FcPrioridad)</span></td>
             <td data-label="Estado"><span class="fara-badge" style="--fara-badge-color:@s.FcEstadoColor">@s.FcEstadoNombre</span></td>
             <td data-label="Motivo" class="text-break">@s.FcMotivo</td>
-            <td data-label="Revisó">
+            <td data-label="Encargado">
                 @if (!string.IsNullOrEmpty(s.FcRevisadoPorNombre)) { @s.FcRevisadoPorNombre } else { <span class="text-muted">—</span> }
             </td>
         </tr>

@@ -12,7 +12,7 @@ public class HomeController : Controller
     [HttpGet]
     public IActionResult Index()
     {
-        // Rol solo de montacargas (mig 151): no tiene nada más en FaraFix, va directo a su módulo.
+        // Rol solo de montacargas (operador, encargado o gerente; mig 151/157): no tiene nada más en FaraFix, va directo a su módulo.
         if (SoloMontacargas(User))
             return RedirectToAction("Index", "Montacargas");
         return View();
@@ -28,6 +28,7 @@ public class HomeController : Controller
     {
         var permisos = user.Claims.Where(c => c.Type == Pantallas.ClaimType).Select(c => c.Value).ToList();
         return permisos.Count > 0 && permisos.All(p =>
-            p == Pantallas.Montacargas || p == Pantallas.MontacargasGestion || p == Pantallas.MontacargasRevision);
+            p == Pantallas.Montacargas || p == Pantallas.MontacargasGestion || p == Pantallas.MontacargasRevision
+            || p == Pantallas.MontacargasUsuarios);
     }
 }

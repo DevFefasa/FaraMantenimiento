@@ -33,6 +33,17 @@ public static class EventosCorreo
     public const string ReporteMensual = "REPORTE_MENSUAL";
     // Callers: CorreoServicio.EncolarMaterialesComprasAsync. User: "lo envía por correo a la dirección de compras"
     public const string MaterialesCompras = "MATERIALES_COMPRAS";
+    // Mig 158. Callers: CorreoServicio.EncolarMontacargas*Async. fcTipo máx. 50 caracteres.
+    public const string MontacargasSolicitud = "MONTACARGAS_SOLICITUD";
+    public const string MontacargasEstado = "MONTACARGAS_ESTADO";
+}
+
+/// <summary>Grupos de destinatarios de sp_correo_montacargas_datos (mig 158).</summary>
+public static class GruposCorreoMontacargas
+{
+    public const string Revisor = "REVISOR";
+    public const string Gerente = "GERENTE";
+    public const string Operador = "OPERADOR";
 }
 
 /// <summary>Grupos de destinatarios que devuelve sp_correo_ticket_datos.</summary>
@@ -296,6 +307,165 @@ public static class PlantillaCorreo
         if (!string.IsNullOrWhiteSpace(url)) texto.AppendLine().AppendLine($"{boton}: {url}");
         texto.AppendLine().AppendLine("Mensaje automático; no responda a este correo.");
 
+        return new CorreoRender(asunto, html, texto.ToString());
+    }
+
+    // ================= Montacargas (mig 158) =================
+
+    /// <summary>Enlace a la solicitud de montacargas. Vacío si no hay UrlBase (el correo sale sin botón).</summary>
+    public static string UrlMontacargasSolicitud(string? urlBase, int fiSolicitudId) =>
+        string.IsNullOrWhiteSpace(urlBase) ? "" : $"{urlBase.TrimEnd('/')}/Montacargas/Solicitud/{fiSolicitudId}";
+
+    public static bool EsPrioridadCritica(string? prioridad) =>
+        string.Equals((prioridad ?? "").Trim(), "CRITICA", StringComparison.OrdinalIgnoreCase);
+
+    private static string PrioridadMc(string? p) => (p ?? "").Trim().ToUpperInvariant() switch
+    {
+        "CRITICA" => "Crítica",
+        "ALTA" => "Alta",
+        "MEDIA" => "Media",
+        "BAJA" => "Baja",
+        var otra => otra
+    };
+
+    private static string ResultadoMc(string? r) => (r ?? "").Trim().ToUpperInvariant() switch
+    {
+        "SIN_FALLA" => "Sin falla",
+        "CON_FALLA" => "Con falla",
+        "NO_SEGURO" => "No seguro",
+        var otro => otro
+    };
+
+    private static string PuedeOperarMc(string? p) => (p ?? "").Trim().ToUpperInvariant() switch
+    {
+        "SI" => "Sí",
+        "REVISION" => "Solo tras revisión",
+        "NO" => "No",
+        var otro => otro
+    };
+
+    /// <summary>Texto de una línea (sin saltos) para asuntos y texto plano.</summary>
+    private static string UnaLinea(string? s) =>
+        (s ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
+
+    private static string EquipoMc(CorreoMontacargasModelo s)
+    {
+        var nombre = UnaLinea(s.FcMontacargasNombre);
+        var codigo = UnaLinea(s.FcMontacargasCodigo);
+        if (nombre.Length == 0) return codigo.Length == 0 ? "—" : codigo;
+        return codigo.Length == 0 ? nombre : $"{nombre} ({codigo})";
+    }
+
+    /// <summary>
+    /// Solicitud nueva de montacargas para revisores y gerente. Prioridad CRITICA: asunto "URGENTE · montacargas no seguro" y aviso rojo.
+    /// Callers: CorreoServicio.EncolarMontacargasSolicitudAsync. User: "aviso rojo en el cuerpo".
+    /// </summary>
+    public static CorreoRender MontacargasSolicitud(string? nombreDestinatario, CorreoMontacargasModelo s, string? urlBase)
+    {
+        var url = UrlMontacargasSolicitud(urlBase, s.FiId);
+        var saludo = string.IsNullOrWhiteSpace(nombreDestinatario) ? "Hola," : $"Hola {UnaLinea(nombreDestinatario)},";
+        var critica = EsPrioridadCritica(s.FcPrioridad);
+        var equipo = EquipoMc(s);
+        const string aviso = "Este montacargas se reportó como no seguro. No debe operarse hasta que sea revisado.";
+
+        var tituloTexto = critica ? "URGENTE · montacargas no seguro" : "Nueva solicitud de montacargas";
+        var tituloHtml = critica
+            ? "URGENTE · " + Acento("montacargas no seguro", rojo: true)
+            : "Nueva " + Acento("solicitud") + " de montacargas";
+        var etiqueta = critica ? "Urgente" : "Solicitud de montacargas";
+        var intro = critica
+            ? "Un operador reportó un montacargas que no es seguro operar. Requiere revisión inmediata."
+            : "Un operador reportó una falla en un montacargas y se generó una solicitud para su revisión.";
+        var asunto = critica
+            ? $"URGENTE · montacargas no seguro · {UnaLinea(s.FcMontacargasCodigo)} · {s.FcNumero}"
+            : $"Solicitud {s.FcNumero} de montacargas · {UnaLinea(s.FcSucursalNombre)}";
+
+        var contenido = new StringBuilder();
+        contenido.Append(Parrafo(Codificar(saludo)));
+        if (critica) contenido.Append(CajaTexto("Urgente · montacargas no seguro", aviso, rojo: true));
+        contenido
+            .Append(Parrafo(Codificar(intro)))
+            .Append(FilaCajas(CajaDato("Solicitud", s.FcNumero), CajaDato("Estado", s.FcEstadoNombre)))
+            .Append(FilaCajas(CajaDato("Montacargas", equipo), CajaDato("Sucursal", s.FcSucursalNombre)))
+            .Append(FilaCajas(CajaDato("Prioridad", PrioridadMc(s.FcPrioridad), critica), CajaDato("Operador", s.FcOperadorNombre)))
+            .Append(FilaCajas(CajaDato("Resultado de la inspección", ResultadoMc(s.FcResultado), string.Equals(s.FcResultado, "NO_SEGURO", StringComparison.OrdinalIgnoreCase)),
+                CajaDato("¿Puede operar?", PuedeOperarMc(s.FcPuedeOperar), string.Equals(s.FcPuedeOperar, "NO", StringComparison.OrdinalIgnoreCase))))
+            .Append(CajaDato("Fecha del registro", Fecha(s.FdFechaRegistro)))
+            .Append(CajaTexto("Motivo", s.FcMotivo, critica))
+            .Append(Boton("Ver solicitud", url))
+            .Append(EnlaceAlterno(url));
+        var html = PlantillaBase(asunto, $"{tituloTexto} · {s.FcNumero}", etiqueta, tituloHtml, contenido.ToString(), Firma);
+
+        var texto = new StringBuilder()
+            .AppendLine("FARA MANTENIMIENTO · FEFASA").AppendLine()
+            .AppendLine(tituloTexto.ToUpperInvariant()).AppendLine()
+            .AppendLine(saludo);
+        if (critica) texto.AppendLine().AppendLine($"URGENTE: {aviso}");
+        texto.AppendLine(intro).AppendLine()
+            .AppendLine($"Solicitud: {s.FcNumero}")
+            .AppendLine($"Estado: {UnaLinea(s.FcEstadoNombre)}")
+            .AppendLine($"Montacargas: {equipo}")
+            .AppendLine($"Sucursal: {UnaLinea(s.FcSucursalNombre)}")
+            .AppendLine($"Prioridad: {PrioridadMc(s.FcPrioridad)}")
+            .AppendLine($"Operador: {UnaLinea(s.FcOperadorNombre)}")
+            .AppendLine($"Resultado de la inspección: {ResultadoMc(s.FcResultado)}")
+            .AppendLine($"¿Puede operar?: {PuedeOperarMc(s.FcPuedeOperar)}")
+            .AppendLine($"Fecha del registro: {Fecha(s.FdFechaRegistro)}")
+            .AppendLine($"Motivo: {s.FcMotivo}");
+        if (!string.IsNullOrWhiteSpace(url)) texto.AppendLine().AppendLine($"Ver solicitud: {url}");
+        texto.AppendLine().AppendLine("Mensaje automático; no responda a este correo.");
+        return new CorreoRender(asunto, html, texto.ToString());
+    }
+
+    /// <summary>
+    /// Cambio de estado de una solicitud de montacargas, para el operador que la originó: estado nuevo, quién lo cambió y comentario.
+    /// Callers: CorreoServicio.EncolarMontacargasEstadoAsync.
+    /// </summary>
+    public static CorreoRender MontacargasEstado(string? nombreDestinatario, CorreoMontacargasModelo s, string? urlBase)
+    {
+        var url = UrlMontacargasSolicitud(urlBase, s.FiId);
+        var saludo = string.IsNullOrWhiteSpace(nombreDestinatario) ? "Hola," : $"Hola {UnaLinea(nombreDestinatario)},";
+        var codigo = (s.FcEstadoCodigo ?? "").Trim().ToUpperInvariant();
+        var estado = string.IsNullOrWhiteSpace(s.FcEstadoNombre) ? "Actualizada" : UnaLinea(s.FcEstadoNombre);
+        var rechazada = codigo == "RECHAZADA";
+        var equipo = EquipoMc(s);
+
+        var intro = codigo switch
+        {
+            "EN_REVISION" => "Su solicitud de montacargas fue aprobada.",
+            "EN_TALLER" => "El montacargas pasó a taller para su reparación.",
+            "RESUELTA" => "La solicitud de montacargas fue resuelta.",
+            "RECHAZADA" => "La solicitud de montacargas no fue aceptada. Revise el comentario a continuación.",
+            _ => "Cambió el estado de su solicitud de montacargas."
+        };
+        var tituloTexto = $"Su solicitud está: {estado}";
+        var tituloHtml = "Su solicitud está " + Acento(estado, rojo: rechazada);
+        var asunto = $"Solicitud {s.FcNumero} de montacargas: {estado}";
+
+        var contenido = new StringBuilder()
+            .Append(Parrafo(Codificar(saludo)))
+            .Append(Parrafo(Codificar(intro)))
+            .Append(FilaCajas(CajaDato("Solicitud", s.FcNumero), CajaDato("Estado nuevo", estado, rechazada)))
+            .Append(FilaCajas(CajaDato("Montacargas", equipo), CajaDato("Sucursal", s.FcSucursalNombre)))
+            .Append(CajaDato("Cambiado por", s.FcUltimoUsuarioNombre))
+            .Append(CajaTexto("Comentario", s.FcUltimoComentario, rechazada))
+            .Append(Boton("Ver solicitud", url))
+            .Append(EnlaceAlterno(url))
+            .ToString();
+        var html = PlantillaBase(asunto, $"{tituloTexto} · {s.FcNumero}", "Solicitud de montacargas", tituloHtml, contenido, Firma);
+
+        var texto = new StringBuilder()
+            .AppendLine("FARA MANTENIMIENTO · FEFASA").AppendLine()
+            .AppendLine(tituloTexto.ToUpperInvariant()).AppendLine()
+            .AppendLine(saludo).AppendLine(intro).AppendLine()
+            .AppendLine($"Solicitud: {s.FcNumero}")
+            .AppendLine($"Estado nuevo: {estado}")
+            .AppendLine($"Montacargas: {equipo}")
+            .AppendLine($"Sucursal: {UnaLinea(s.FcSucursalNombre)}")
+            .AppendLine($"Cambiado por: {(string.IsNullOrWhiteSpace(s.FcUltimoUsuarioNombre) ? "—" : UnaLinea(s.FcUltimoUsuarioNombre))}")
+            .AppendLine($"Comentario: {(string.IsNullOrWhiteSpace(s.FcUltimoComentario) ? "Sin detalle adicional." : s.FcUltimoComentario)}");
+        if (!string.IsNullOrWhiteSpace(url)) texto.AppendLine().AppendLine($"Ver solicitud: {url}");
+        texto.AppendLine().AppendLine("Mensaje automático; no responda a este correo.");
         return new CorreoRender(asunto, html, texto.ToString());
     }
 

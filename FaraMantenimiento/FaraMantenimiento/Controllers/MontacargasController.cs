@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using FaraMantenimiento.Helpers;
 using FaraMantenimiento.ViewModels.Montacargas;
+using FM.OrigenDatos.Conexion;
+using FM.OrigenDatos.Modelos.Catalogos;
 using FM.OrigenDatos.Modelos.Montacargas;
 using FM.Programacion.Constantes;
 using FM.Programacion.Servicios;
@@ -12,11 +14,15 @@ namespace FaraMantenimiento.Controllers;
 // Callers: UI /Montacargas (menú Montacargas)
 // API: Index (registros), Nuevo (GET/POST), Detalle, Equipos, CrearEquipo, EditarEquipo, GuardarEquipo, ActivarEquipo
 // Fotos: Foto (descarga validada por registro). Solicitudes (mig 155): Solicitudes, Solicitud, SolicitudEstado.
-// Permisos: MONTACARGAS (llenar y ver los propios); MONTACARGAS_GESTION (ver todos y administrar equipos);
-//           MONTACARGAS_REVISION (ver todas las solicitudes y cambiar su estado).
+// Permisos (mig 157): MONTACARGAS (llenar y ver los propios); MONTACARGAS_REVISION (encargado: registros y solicitudes de su
+//           sucursal, o todas si no tiene sucursal; cambia el estado); MONTACARGAS_GESTION (gerente: todas las sucursales y equipos);
+//           MONTACARGAS_USUARIOS (gerente: crea y administra operadores y encargados).
+// El alcance (qué registros/solicitudes ve) lo calcula y valida CADA SP en la BD con el id del usuario en sesión (se pasa
+// siempre); aquí no se filtra por dueño ni se confía en nada que mande el navegador. 404 del SP => NotFound(); 403 => Forbid().
+// Usuarios: Usuarios, Usuario (GET), GuardarUsuario, ActivarUsuario, RestablecerClave.
 
 [Authorize]
-[RequierePermiso(Pantallas.Montacargas, Pantallas.MontacargasGestion, Pantallas.MontacargasRevision)]
+[RequierePermiso(Pantallas.Montacargas, Pantallas.MontacargasGestion, Pantallas.MontacargasRevision, Pantallas.MontacargasUsuarios)]
 public class MontacargasController : Controller
 {
     private readonly MontacargasServicio _montacargas;
@@ -32,9 +38,39 @@ public class MontacargasController : Controller
 
     private int UsuarioId => AppAccess.UsuarioId(User) ?? 0;
     private string? RolCodigo => User.FindFirstValue(ClaimTypes.Role);
-    private bool EsGestion => AppAccess.TienePermiso(User, Pantallas.MontacargasGestion);
-    private bool EsRevision => AppAccess.TienePermiso(User, Pantallas.MontacargasRevision);
+    private string? Ip => HttpContext.Connection.RemoteIpAddress?.ToString();
     private string NombreUsuario => User.FindFirstValue(AppAccess.NombreClaim) ?? User.Identity?.Name ?? "";
+
+    /// <summary>Para el menú y las vistas: botones/enlaces de Equipos y Usuarios. El control real está en cada acción y en los SP.</summary>
+    public override void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context)
+    {
+        ViewBag.PuedeUsuarios = AppAccess.TienePermiso(User, Pantallas.MontacargasUsuarios);
+        ViewBag.PuedeGestion = AppAccess.TienePermiso(User, Pantallas.MontacargasGestion);
+        base.OnActionExecuting(context);
+    }
+
+    /// <summary>Alcance del usuario en sesión (lo calcula la BD). Sin acceso: 401/403 => Forbid().</summary>
+    private async Task<(MontacargasAlcanceModelo? Alcance, IActionResult? Error)> ObtenerAlcanceAsync(CancellationToken ct)
+    {
+        var r = await _montacargas.AlcanceAsync(UsuarioId, ct);
+        if (r.FbSucces && r.Datos.FirstOrDefault() is { } a) return (a, null);
+        return (null, r.FiCodigo is 401 or 403 ? Forbid() : StatusCode(StatusCodes.Status500InternalServerError));
+    }
+
+    /// <summary>Respuesta de un SP de lectura: 404 => NotFound(); 401/403 => Forbid(); otro fallo => null (lo maneja el llamador).</summary>
+    private IActionResult? ErrorDeLectura(RespuestaSp cab)
+    {
+        if (cab.FbSucces) return null;
+        return cab.FiCodigo switch
+        {
+            404 => NotFound(),
+            401 or 403 => Forbid(),
+            _ => null
+        };
+    }
+
+    private static List<CatalogoItemModelo> SucursalesDelAlcance(List<CatalogoItemModelo> todas, MontacargasAlcanceModelo a) =>
+        a.FiSucursalId is > 0 ? todas.Where(s => s.FiId == a.FiSucursalId).ToList() : todas;
 
     // ================= Registros =================
 
@@ -42,17 +78,23 @@ public class MontacargasController : Controller
     public async Task<IActionResult> Index(DateTime? desde, DateTime? hasta, int? sucursalId, int? montacargasId, string? tipo, CancellationToken ct)
     {
         ViewData["Title"] = "Registros de montacargas";
+        var (alcance, errAlcance) = await ObtenerAlcanceAsync(ct);
+        if (alcance == null) return errAlcance!;
+
         var d = desde ?? DateTime.Today.AddDays(-30);
         var h = hasta ?? DateTime.Today;
-        var resp = await _montacargas.RegistroListarAsync(d, h, sucursalId, montacargasId, tipo, EsGestion ? null : UsuarioId, ct);
+        // Con alcance por sucursal, el filtro de sucursal es la suya (el SP igualmente solo devuelve lo de su alcance).
+        var suc = alcance.FiSucursalId ?? sucursalId;
+        var resp = await _montacargas.RegistroListarAsync(d, h, suc, montacargasId, tipo, UsuarioId, ct);
+        if (ErrorDeLectura(resp) is { } err) return err;
         var (_, combos) = await _catalogos.ObtenerCombosAsync(ct);
         var vm = new MontacargasListaViewModel
         {
-            Desde = d, Hasta = h, SucursalId = sucursalId, MontacargasId = montacargasId, Tipo = tipo,
-            VeTodos = EsGestion,
+            Desde = d, Hasta = h, SucursalId = suc, MontacargasId = montacargasId, Tipo = tipo,
+            VeTodos = alcance.FcNivel != "PROPIOS",
             Registros = resp.FbSucces ? resp.Datos : new(),
-            Equipos = (await _montacargas.ListarAsync(null, soloActivos: true, ct)).Datos,
-            Sucursales = combos.Sucursales
+            Equipos = (await _montacargas.ListarAsync(alcance.FiSucursalId, soloActivos: true, ct)).Datos,
+            Sucursales = SucursalesDelAlcance(combos.Sucursales, alcance)
         };
         if (!resp.FbSucces) TempData["Error"] = resp.FcMensaje;
         return View(vm);
@@ -132,29 +174,30 @@ public class MontacargasController : Controller
     [HttpGet]
     public async Task<IActionResult> Detalle(int id, CancellationToken ct)
     {
-        var r = await _montacargas.RegistroObtenerAsync(id, ct);
+        // El SP valida el alcance con el usuario en sesión: fuera de alcance => 404 (NotFound), sin permiso => 403 (Forbid).
+        var r = await _montacargas.RegistroObtenerAsync(id, UsuarioId, ct);
+        if (ErrorDeLectura(r.Cabecera) is { } err) return err;
         if (!r.Cabecera.FbSucces || r.Registro == null)
         {
             TempData["Error"] = r.Cabecera.FcMensaje;
             return RedirectToAction(nameof(Index));
         }
-        if (!EsGestion && !EsRevision && r.Registro.FiUsuarioId != UsuarioId) return Forbid();
         ViewData["Title"] = $"Registro de montacargas #{id}";
         return View(new MontacargasDetalleViewModel
         {
             Registro = r.Registro,
             Detalle = r.Detalle,
             Fotos = await _montacargas.FotosAsync(id, ct),
-            Solicitud = await _montacargas.SolicitudPorRegistroAsync(id, ct)
+            Solicitud = await _montacargas.SolicitudPorRegistroAsync(id, UsuarioId, ct)
         });
     }
 
-    /// <summary>Descarga/visualiza una foto o video del registro. Valida que el adjunto sea de MONTACARGAS y que el
-    /// usuario pueda ver ese registro (dueño, gestión o revisión). No abre la descarga de adjuntos de tickets.</summary>
+    /// <summary>Descarga/visualiza una foto o video del registro. Valida que el adjunto sea de MONTACARGAS y, con
+    /// sp_montacargas_registro_acceso, que el usuario en sesión pueda ver ese registro. No abre adjuntos de tickets.</summary>
     [HttpGet]
     public async Task<IActionResult> Foto(int id, CancellationToken ct)
     {
-        var (cab, adj, ruta) = await _montacargas.FotoParaDescargaAsync(id, UsuarioId, EsGestion, EsRevision, ct);
+        var (cab, adj, ruta) = await _montacargas.FotoParaDescargaAsync(id, UsuarioId, ct);
         if (cab.FiCodigo is 401 or 403) return Forbid();
         if (!cab.FbSucces || adj == null || ruta == null) return NotFound();
         return PhysicalFile(ruta, AdjuntoServicio.MimeDescarga(adj), adj.FcNombreOriginal);
@@ -166,17 +209,21 @@ public class MontacargasController : Controller
     public async Task<IActionResult> Solicitudes(int? estadoId, int? sucursalId, int? montacargasId, DateTime? desde, DateTime? hasta, CancellationToken ct)
     {
         ViewData["Title"] = "Montacargas · solicitudes";
-        var veTodas = EsRevision;
-        var resp = await _montacargas.SolicitudListarAsync(estadoId, sucursalId, montacargasId, desde, hasta, veTodas ? null : UsuarioId, ct);
+        var (alcance, errAlcance) = await ObtenerAlcanceAsync(ct);
+        if (alcance == null) return errAlcance!;
+
+        var suc = alcance.FiSucursalId ?? sucursalId;
+        var resp = await _montacargas.SolicitudListarAsync(estadoId, suc, montacargasId, desde, hasta, UsuarioId, ct);
+        if (ErrorDeLectura(resp) is { } err) return err;
         var (_, combos) = await _catalogos.ObtenerCombosAsync(ct);
         var vm = new MontacargasSolicitudesViewModel
         {
-            EstadoId = estadoId, SucursalId = sucursalId, MontacargasId = montacargasId, Desde = desde, Hasta = hasta,
-            VeTodas = veTodas,
+            EstadoId = estadoId, SucursalId = suc, MontacargasId = montacargasId, Desde = desde, Hasta = hasta,
+            VeTodas = alcance.FcNivel != "PROPIOS",
             Solicitudes = resp.FbSucces ? resp.Datos : new(),
             Estados = await _montacargas.EstadosAsync(ct),
-            Equipos = (await _montacargas.ListarAsync(null, soloActivos: false, ct)).Datos,
-            Sucursales = combos.Sucursales
+            Equipos = (await _montacargas.ListarAsync(alcance.FiSucursalId, soloActivos: false, ct)).Datos,
+            Sucursales = SucursalesDelAlcance(combos.Sucursales, alcance)
         };
         if (!resp.FbSucces) TempData["Error"] = resp.FcMensaje;
         return View(vm);
@@ -185,20 +232,28 @@ public class MontacargasController : Controller
     [HttpGet]
     public async Task<IActionResult> Solicitud(int id, CancellationToken ct)
     {
-        var r = await _montacargas.SolicitudObtenerAsync(id, ct);
+        var (alcance, errAlcance) = await ObtenerAlcanceAsync(ct);
+        if (alcance == null) return errAlcance!;
+
+        // El SP valida el alcance con el usuario en sesión: fuera de alcance => 404, sin permiso => 403.
+        var r = await _montacargas.SolicitudObtenerAsync(id, UsuarioId, ct);
+        if (ErrorDeLectura(r.Cabecera) is { } err) return err;
         if (!r.Cabecera.FbSucces || r.Solicitud == null)
         {
             TempData["Error"] = r.Cabecera.FcMensaje;
             return RedirectToAction(nameof(Solicitudes));
         }
-        if (!EsRevision && r.Solicitud.FiOperadorId != UsuarioId) return Forbid();
 
-        var reg = await _montacargas.RegistroObtenerAsync(r.Solicitud.FiRegistroId, ct);
-        var puedeRevisar = EsRevision;
+        var reg = await _montacargas.RegistroObtenerAsync(r.Solicitud.FiRegistroId, UsuarioId, ct);
+        var puedeRevisar = alcance.FbPuedeRevisar;
         var transiciones = new List<MontacargasEstadoModelo>();
         if (puedeRevisar)
         {
             var siguientes = MontacargasSolicitudEstados.Siguientes(r.Solicitud.FcEstadoCodigo);
+            // Nadie aprueba su propia solicitud, salvo ADMIN y MONTACARGAS_ADMIN (fbAutoAprobar). El SP lo vuelve a validar.
+            var esPropia = r.Solicitud.FiOperadorId == UsuarioId || r.Solicitud.FiCreadoPor == UsuarioId;
+            if (esPropia && !alcance.FbAutoAprobar)
+                siguientes = siguientes.Where(c => c != MontacargasSolicitudEstados.EnRevision).ToList();
             var estados = await _montacargas.EstadosAsync(ct);
             transiciones = siguientes
                 .Select(c => estados.FirstOrDefault(x => string.Equals(x.FcCodigo, c, StringComparison.OrdinalIgnoreCase)))
@@ -219,10 +274,12 @@ public class MontacargasController : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    [RequierePermiso(Pantallas.MontacargasRevision)]
+    [RequierePermiso(Pantallas.MontacargasRevision, Pantallas.MontacargasGestion)]
     public async Task<IActionResult> SolicitudEstado(int id, string? estado, string? comentario, CancellationToken ct)
     {
-        var resp = await _montacargas.SolicitudEstadoAsync(id, estado, comentario, UsuarioId, EsRevision, ct);
+        // El SP valida permiso, alcance por sucursal, transición y "no aprobar la propia".
+        var resp = await _montacargas.SolicitudEstadoAsync(id, estado, comentario, UsuarioId, ct);
+        if (resp.FiCodigo == 404) return NotFound();
         TempData[resp.FbSucces ? "Exito" : "Error"] = resp.FcMensaje;
         return RedirectToAction(nameof(Solicitud), new { id });
     }
@@ -236,6 +293,93 @@ public class MontacargasController : Controller
         vm.OperadorNombre = NombreUsuario;
         ViewData["MaxMb"] = _tickets.MaxMbAdjunto;
         ViewData["MaxCount"] = _tickets.MaxAdjuntosPorSubida;
+    }
+
+    // ================= Usuarios del módulo (mig 157) =================
+    // Solo operadores (MONTACARGAS) y encargados (MONTACARGAS_REVISOR). Los SP validan permiso, rol actual del usuario y roles
+    // asignables en la BD. La contraseña nunca vuelve en una respuesta ni en una vista.
+
+    /// <summary>Misma convención que SeguridadController: modal => Json(resp); si no, TempData + redirect.</summary>
+    private IActionResult RespuestaUsuarios(RespuestaSp resp, string redirectAction, object? routeValues = null)
+    {
+        if (Request.EsModal()) return Json(resp);
+        TempData[resp.FbSucces ? "Exito" : "Error"] = resp.FcMensaje;
+        return RedirectToAction(redirectAction, routeValues);
+    }
+
+    [HttpGet]
+    [RequierePermiso(Pantallas.MontacargasUsuarios)]
+    public async Task<IActionResult> Usuarios(CancellationToken ct)
+    {
+        ViewData["Title"] = "Montacargas · usuarios";
+        var r = await _montacargas.UsuariosListarAsync(UsuarioId, ct);
+        if (r.FiCodigo is 401 or 403) return Forbid();
+        if (!r.FbSucces) TempData["Error"] = r.FcMensaje;
+        return View(r.FbSucces ? r.Datos : new List<FM.OrigenDatos.Modelos.Seguridad.UsuarioModelo>());
+    }
+
+    [HttpGet]
+    [RequierePermiso(Pantallas.MontacargasUsuarios)]
+    public async Task<IActionResult> Usuario(int? id, CancellationToken ct)
+    {
+        var roles = await _montacargas.UsuarioRolesAsync(UsuarioId, ct);
+        if (roles.FiCodigo is 401 or 403) return Forbid();
+        var (_, combos) = await _catalogos.ObtenerCombosAsync(ct);
+        var vm = new MontacargasUsuarioViewModel
+        {
+            Roles = roles.FbSucces ? roles.Datos : new(),
+            Sucursales = combos.Sucursales
+        };
+        if (id is > 0)
+        {
+            var r = await _montacargas.UsuarioObtenerAsync(id.Value, UsuarioId, ct);
+            if (ErrorDeLectura(r) is { } err) return err;
+            if (!r.FbSucces || r.Datos.FirstOrDefault() is not { } u)
+            {
+                TempData["Error"] = r.FcMensaje;
+                return RedirectToAction(nameof(Usuarios));
+            }
+            vm.FiId = u.FiId;
+            vm.FcUsuario = u.FcUsuario;
+            vm.FcActiveDirectory = u.FcActiveDirectory;
+            vm.FcNombre = u.FcNombre;
+            vm.FcCorreo = u.FcCorreo;
+            vm.FcTelefono = u.FcTelefono;
+            vm.FiRolId = u.FiRolId;
+            vm.FiSucursalId = u.FiSucursalId;
+        }
+        ViewData["Title"] = id is > 0 ? "Editar usuario" : "Nuevo usuario";
+        return Request.EsModal() ? PartialView("_FormularioUsuario", vm) : View("Usuario", vm);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [RequierePermiso(Pantallas.MontacargasUsuarios)]
+    public async Task<IActionResult> GuardarUsuario(MontacargasUsuarioViewModel vm, CancellationToken ct)
+    {
+        var resp = await _montacargas.UsuarioGuardarAsync(vm.FiId, vm.FcUsuario, vm.FcActiveDirectory, vm.FcNombre, vm.FcCorreo,
+            vm.FcTelefono, vm.FiRolId, vm.FiSucursalId, vm.ContrasenaNueva, Ip, UsuarioId, ct);
+        if (!resp.FbSucces && !Request.EsModal())
+        {
+            TempData["Error"] = resp.FcMensaje;
+            return RedirectToAction(nameof(Usuario), new { id = vm.FiId });
+        }
+        return RespuestaUsuarios(resp, nameof(Usuarios));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [RequierePermiso(Pantallas.MontacargasUsuarios)]
+    public async Task<IActionResult> ActivarUsuario(int id, bool activo, CancellationToken ct)
+    {
+        var resp = await _montacargas.UsuarioActivarAsync(id, activo, Ip, UsuarioId, ct);
+        return RespuestaUsuarios(resp, nameof(Usuarios));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [RequierePermiso(Pantallas.MontacargasUsuarios)]
+    public async Task<IActionResult> RestablecerClave(int id, CancellationToken ct)
+    {
+        var resp = await _montacargas.UsuarioRestablecerClaveAsync(id, Ip, UsuarioId, ct);
+        return RespuestaUsuarios(resp, nameof(Usuarios));
     }
 
     // ================= Equipos =================

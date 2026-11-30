@@ -30,10 +30,6 @@
     {
         <a asp-action="Solicitud" asp-route-id="@solBtn.FiId" class="btn btn-warning btn-sm admin-cta"><i class="ti ti-clipboard-check me-1"></i>Solicitud @solBtn.FcNumero</a>
     }
-    @if (r.FiTicketId is > 0)
-    {
-        <a href="/Tickets/Detalle/@r.FiTicketId" class="btn btn-warning btn-sm admin-cta"><i class="ti ti-ticket me-1"></i>Ticket @r.FcTicketNumero</a>
-    }
     </div>
 </div>
 

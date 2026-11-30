@@ -3,7 +3,9 @@ using System.Text;
 using FM.OrigenDatos.Conexion;
 using FM.OrigenDatos.Modelos.Adjunto;
 using FM.OrigenDatos.Modelos.Montacargas;
+using FM.OrigenDatos.Modelos.Seguridad;
 using FM.OrigenDatos.Repositorios;
+using FM.Programacion.Servicios.Correo;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
@@ -109,17 +111,30 @@ public class MontacargasServicio
     private readonly TicketServicio _tickets;
     private readonly CatalogoServicio _catalogos;
     private readonly AdjuntoServicio _adjuntos;
+    private readonly CorreoServicio _correos;
+    private readonly CorreoPendienteServicio _correosBienvenida;
     private readonly ILogger<MontacargasServicio> _log;
 
+    // CorreoServicio y CorreoPendienteServicio no dependen de MontacargasServicio: sin dependencia circular.
     public MontacargasServicio(MontacargasRepositorio repo, TicketServicio tickets, CatalogoServicio catalogos,
-        AdjuntoServicio adjuntos, ILogger<MontacargasServicio> log)
+        AdjuntoServicio adjuntos, CorreoServicio correos, CorreoPendienteServicio correosBienvenida,
+        ILogger<MontacargasServicio> log)
     {
         _repo = repo;
         _tickets = tickets;
         _catalogos = catalogos;
         _adjuntos = adjuntos;
+        _correos = correos;
+        _correosBienvenida = correosBienvenida;
         _log = log;
     }
+
+    // ================= Alcance (mig 157) =================
+
+    /// <summary>Alcance del usuario en sesión calculado por la BD (nivel, sucursal, permisos de revisar/gestionar/usuarios).
+    /// 401/403 en la cabecera si no tiene acceso al módulo.</summary>
+    public Task<RespuestaSp<MontacargasAlcanceModelo>> AlcanceAsync(int fiUsuarioId, CancellationToken ct = default) =>
+        _repo.AlcanceAsync(fiUsuarioId, ct);
 
     // ================= Equipos =================
 
@@ -154,12 +169,14 @@ public class MontacargasServicio
 
     // ================= Registros =================
 
+    /// <summary>fiUsuarioId = usuario en sesión (siempre). El SP decide qué registros ve (todas / su sucursal / solo los suyos).</summary>
     public Task<RespuestaSp<MontacargasRegistroListaModelo>> RegistroListarAsync(DateTime? desde, DateTime? hasta, int? fiSucursalId,
-        int? fiMontacargasId, string? fcTipo, int? fiUsuarioId, CancellationToken ct = default) =>
+        int? fiMontacargasId, string? fcTipo, int fiUsuarioId, CancellationToken ct = default) =>
         _repo.RegistroListarAsync(desde, hasta, fiSucursalId, fiMontacargasId, fcTipo, fiUsuarioId, ct);
 
-    public Task<MontacargasRegistroObtenerResultado> RegistroObtenerAsync(int fiId, CancellationToken ct = default) =>
-        _repo.RegistroObtenerAsync(fiId, ct);
+    /// <summary>Fuera de alcance: cabecera 404 (el SP no revela si existe).</summary>
+    public Task<MontacargasRegistroObtenerResultado> RegistroObtenerAsync(int fiId, int fiUsuarioId, CancellationToken ct = default) =>
+        _repo.RegistroObtenerAsync(fiId, fiUsuarioId, ct);
 
     public async Task<MontacargasGuardarResultado> RegistroGuardarAsync(MontacargasRegistroEntrada e, IList<IFormFile>? fotos,
         int fiUsuarioId, string? rol, CancellationToken ct = default)
@@ -206,6 +223,10 @@ public class MontacargasServicio
                     {
                         res.SolicitudId = IdDe(s.FjData, "solicitud");
                         res.SolicitudNumero = TextoDe(s.FjData, "numero");
+                        // Correo a encargados y gerente: solo si la solicitud se creó ahora (creada = 1) y ya están las fotos.
+                        // CancellationToken.None: no se pierde el aviso si el usuario cierra la página. Nunca lanza excepción.
+                        if (res.SolicitudId is > 0 && IdDe(s.FjData, "creada") == 1)
+                            await _correos.EncolarMontacargasSolicitudAsync(res.SolicitudId.Value, fiUsuarioId, CancellationToken.None);
                     }
                     else
                         res.Aviso = Unir(res.Aviso, $"El registro se guardó, pero no se pudo crear la solicitud: {s.FcMensaje}");
@@ -404,10 +425,10 @@ public class MontacargasServicio
         return r.FbSucces ? r.Datos : new();
     }
 
-    /// <summary>Adjunto para descargar: solo de la entidad MONTACARGAS y solo si el usuario puede ver ESE registro
-    /// (dueño, MONTACARGAS_GESTION o MONTACARGAS_REVISION). 403 = sin permiso; 404 = no existe.</summary>
+    /// <summary>Adjunto para descargar: solo de la entidad MONTACARGAS y solo si el SP confirma (sp_montacargas_registro_acceso)
+    /// que el usuario en sesión puede ver ESE registro. 403 = adjunto de otra entidad; 404 = no existe o fuera de alcance.</summary>
     public async Task<(RespuestaSp Cabecera, AdjuntoModelo? Adjunto, string? RutaFisica)> FotoParaDescargaAsync(
-        int fiAdjuntoId, int fiUsuarioId, bool esGestion, bool esRevision, CancellationToken ct = default)
+        int fiAdjuntoId, int fiUsuarioId, CancellationToken ct = default)
     {
         var (cab, adj) = await _adjuntos.ObtenerAsync(fiAdjuntoId, ct);
         if (!cab.FbSucces || adj == null) return (cab, null, null);
@@ -415,10 +436,8 @@ public class MontacargasServicio
         if (!string.Equals(adj.FcEntidad, AdjuntoServicio.EntidadMontacargas, StringComparison.OrdinalIgnoreCase))
             return (Error(403, "No tiene permiso para ver este archivo"), null, null);
 
-        var reg = await _repo.RegistroObtenerAsync(adj.FiEntidadId, ct);
-        if (!reg.Cabecera.FbSucces || reg.Registro == null) return (Error(404, "El registro del archivo no existe"), null, null);
-        if (!esGestion && !esRevision && reg.Registro.FiUsuarioId != fiUsuarioId)
-            return (Error(403, "No tiene permiso para ver este archivo"), null, null);
+        var acceso = await _repo.RegistroAccesoAsync(adj.FiEntidadId, fiUsuarioId, ct);
+        if (!acceso.FbSucces) return (acceso, null, null);
 
         return await _adjuntos.ObtenerParaDescargaAsync(fiAdjuntoId, ct);
     }
@@ -431,32 +450,136 @@ public class MontacargasServicio
         return r.FbSucces ? r.Datos : new();
     }
 
-    /// <summary>fiUsuarioId != null: solo las solicitudes de los registros de ese operador.</summary>
+    /// <summary>fiUsuarioId = usuario en sesión (siempre): el SP decide qué solicitudes ve (todas / su sucursal / las suyas).</summary>
     public Task<RespuestaSp<MontacargasSolicitudModelo>> SolicitudListarAsync(int? fiEstadoId, int? fiSucursalId, int? fiMontacargasId,
-        DateTime? desde, DateTime? hasta, int? fiUsuarioId, CancellationToken ct = default) =>
+        DateTime? desde, DateTime? hasta, int fiUsuarioId, CancellationToken ct = default) =>
         _repo.SolicitudListarAsync(fiEstadoId, fiSucursalId, fiMontacargasId, desde, hasta, fiUsuarioId, ct);
 
-    public Task<MontacargasSolicitudObtenerResultado> SolicitudObtenerAsync(int fiId, CancellationToken ct = default) =>
-        _repo.SolicitudObtenerAsync(fiId, ct);
+    /// <summary>Fuera de alcance: cabecera 404.</summary>
+    public Task<MontacargasSolicitudObtenerResultado> SolicitudObtenerAsync(int fiId, int fiUsuarioId, CancellationToken ct = default) =>
+        _repo.SolicitudObtenerAsync(fiId, fiUsuarioId, ct);
 
-    public async Task<MontacargasSolicitudModelo?> SolicitudPorRegistroAsync(int fiRegistroId, CancellationToken ct = default)
+    public async Task<MontacargasSolicitudModelo?> SolicitudPorRegistroAsync(int fiRegistroId, int fiUsuarioId, CancellationToken ct = default)
     {
-        var r = await _repo.SolicitudPorRegistroAsync(fiRegistroId, ct);
+        var r = await _repo.SolicitudPorRegistroAsync(fiRegistroId, fiUsuarioId, ct);
         return r.FbSucces ? r.Datos.FirstOrDefault() : null;
     }
 
-    /// <summary>Cambia el estado (solo con MONTACARGAS_REVISION). El SP vuelve a validar transición y comentario.</summary>
-    public Task<RespuestaSp> SolicitudEstadoAsync(int fiId, string? estado, string? comentario, int fiUsuarioId, bool puedeRevisar,
+    /// <summary>Cambia el estado. El SP valida permiso (MONTACARGAS_REVISION), alcance por sucursal, transición, comentario
+    /// y que nadie apruebe su propia solicitud (salvo ADMIN / MONTACARGAS_ADMIN). Si salió bien, avisa por correo al operador.</summary>
+    public async Task<RespuestaSp> SolicitudEstadoAsync(int fiId, string? estado, string? comentario, int fiUsuarioId,
         CancellationToken ct = default)
     {
-        if (!puedeRevisar) return Task.FromResult(Error(403, "No tiene permiso para cambiar el estado de las solicitudes"));
         var cod = (estado ?? "").Trim().ToUpperInvariant();
-        if (cod.Length == 0) return Task.FromResult(Error(400, "Seleccione el nuevo estado"));
+        if (cod.Length == 0) return Error(400, "Seleccione el nuevo estado");
         var com = string.IsNullOrWhiteSpace(comentario) ? null : comentario.Trim();
-        if (com is { Length: > 500 }) return Task.FromResult(Error(400, "El comentario no puede superar 500 caracteres"));
+        if (com is { Length: > 500 }) return Error(400, "El comentario no puede superar 500 caracteres");
         if (MontacargasSolicitudEstados.RequiereComentario(cod) && com == null)
-            return Task.FromResult(Error(400, "El comentario es obligatorio al resolver o rechazar la solicitud"));
-        return _repo.SolicitudEstadoAsync(fiId, cod, com, fiUsuarioId, ct);
+            return Error(400, "El comentario es obligatorio al resolver o rechazar la solicitud");
+
+        var resp = await _repo.SolicitudEstadoAsync(fiId, cod, com, fiUsuarioId, ct);
+        // CancellationToken.None: no se pierde el aviso si el usuario cierra la página. Nunca lanza excepción.
+        if (resp.FbSucces) await _correos.EncolarMontacargasEstadoAsync(fiId, fiUsuarioId, CancellationToken.None);
+        return resp;
+    }
+
+    // ================= Usuarios del módulo (mig 157; pantalla MONTACARGAS_USUARIOS) =================
+    // Los SP validan en la BD que el actor tenga el permiso, que el rol actual del usuario sea MONTACARGAS o
+    // MONTACARGAS_REVISOR y que solo se asignen esos dos roles. Aquí solo se arma la clave y el correo de bienvenida.
+    // La clave NUNCA se devuelve, se muestra ni se registra en el log.
+
+    public Task<RespuestaSp<RolModelo>> UsuarioRolesAsync(int fiActorId, CancellationToken ct = default) =>
+        _repo.UsuarioRolesAsync(fiActorId, ct);
+
+    public Task<RespuestaSp<UsuarioModelo>> UsuariosListarAsync(int fiActorId, CancellationToken ct = default) =>
+        _repo.UsuarioListarAsync(fiActorId, ct);
+
+    /// <summary>404 si el rol actual del usuario no es del módulo.</summary>
+    public Task<RespuestaSp<UsuarioModelo>> UsuarioObtenerAsync(int fiId, int fiActorId, CancellationToken ct = default) =>
+        _repo.UsuarioObtenerAsync(fiId, fiActorId, ct);
+
+    /// <summary>Crea o edita. Crear: con contraseña (mínimo 8) o, si no, correo obligatorio para enviar una generada.
+    /// Mismo comportamiento y mensajes que SeguridadServicio.GuardarUsuarioAsync. Editar no cambia la clave.</summary>
+    public async Task<RespuestaSp> UsuarioGuardarAsync(int? fiId, string? fcUsuario, string? fcActiveDirectory, string? fcNombre,
+        string? fcCorreo, string? fcTelefono, int fiRolId, int? fiSucursalId, string? contrasenaNueva, string? ip, int fiActorId,
+        CancellationToken ct = default)
+    {
+        if (fiRolId <= 0) return Error(400, "Seleccione un rol.");
+        if (fiSucursalId is not > 0) return Error(400, "La sucursal es obligatoria");
+
+        var esNuevo = fiId is null or <= 0;
+        var userName = SeguridadServicio.NormalizarUsuario(fcUsuario);
+        var adName = string.IsNullOrWhiteSpace(fcActiveDirectory) ? null : SeguridadServicio.NormalizarUsuario(fcActiveDirectory);
+        if (userName.Length == 0) return Error(400, "El usuario es obligatorio");
+        if (string.IsNullOrWhiteSpace(fcNombre)) return Error(400, "El nombre es obligatorio");
+
+        string? hash = null;
+        string? claveGenerada = null;
+        if (esNuevo)
+        {
+            if (!string.IsNullOrWhiteSpace(contrasenaNueva))
+            {
+                if (contrasenaNueva.Length < 8) return Error(400, "La contraseña debe tener al menos 8 caracteres");
+                hash = SeguridadServicio.HashClave(contrasenaNueva);
+            }
+            else
+            {
+                if (string.IsNullOrWhiteSpace(fcCorreo))
+                    return Error(400, "Ingrese el correo para enviar la contraseña generada");
+                claveGenerada = SeguridadServicio.GenerarClaveAleatoria();
+                hash = SeguridadServicio.HashClave(claveGenerada);
+            }
+        }
+
+        var correo = string.IsNullOrWhiteSpace(fcCorreo) ? null : fcCorreo.Trim();
+        var resp = await _repo.UsuarioGuardarAsync(fiId, userName, adName, fcNombre.Trim(), correo, fcTelefono, fiRolId, fiSucursalId,
+            hash, ip, fiActorId, ct);
+        if (!resp.FbSucces) return resp;
+
+        if (esNuevo && claveGenerada != null)
+        {
+            var enviado = await _correosBienvenida.EncolarBienvenidaAsync(correo!, userName, fcNombre.Trim(), claveGenerada, fiActorId, ct);
+            if (!enviado.FbSucces)
+                return new RespuestaSp { FiCodigo = enviado.FiCodigo, FcMensaje = enviado.FcMensaje, FbSucces = false };
+            return new RespuestaSp
+            {
+                FiCodigo = resp.FiCodigo,
+                FcMensaje = "Usuario creado. Se enviará un correo con la contraseña cuando el correo esté configurado.",
+                FbSucces = true,
+                FjData = resp.FjData
+            };
+        }
+        return resp;
+    }
+
+    public Task<RespuestaSp> UsuarioActivarAsync(int fiId, bool activo, string? ip, int fiActorId, CancellationToken ct = default) =>
+        _repo.UsuarioActivarAsync(fiId, activo, ip, fiActorId, ct);
+
+    /// <summary>Genera una clave nueva y se la envía por correo de bienvenida. Exige que el usuario tenga correo.
+    /// Queda con fbDebeCambiarClave = 1. La clave no vuelve en la respuesta.</summary>
+    public async Task<RespuestaSp> UsuarioRestablecerClaveAsync(int fiId, string? ip, int fiActorId, CancellationToken ct = default)
+    {
+        var obt = await _repo.UsuarioObtenerAsync(fiId, fiActorId, ct);
+        if (!obt.FbSucces || obt.Datos.FirstOrDefault() is not { } u)
+            return new RespuestaSp { FiCodigo = obt.FiCodigo, FcMensaje = obt.FcMensaje, FbSucces = false };
+        if (string.IsNullOrWhiteSpace(u.FcCorreo))
+            return Error(400, "El usuario no tiene correo. Edítelo y agregue su correo para enviarle la nueva contraseña.");
+
+        var clave = SeguridadServicio.GenerarClaveAleatoria();
+        var resp = await _repo.UsuarioClaveAsync(fiId, SeguridadServicio.HashClave(clave), ip, fiActorId, ct);
+        if (!resp.FbSucces) return resp;
+
+        var enviado = await _correosBienvenida.EncolarBienvenidaAsync(u.FcCorreo.Trim(), u.FcUsuario, u.FcNombre, clave, fiActorId, ct);
+        if (!enviado.FbSucces)
+            return Error(enviado.FiCodigo is >= 400 ? enviado.FiCodigo : 500,
+                "La contraseña se restableció, pero no se pudo preparar el correo. Vuelva a restablecerla.");
+        return new RespuestaSp
+        {
+            FiCodigo = 200,
+            FcMensaje = "Contraseña restablecida. Se enviará un correo con la contraseña temporal.",
+            FbSucces = true,
+            FjData = resp.FjData
+        };
     }
 
     private static string Unir(string? a, string b) => string.IsNullOrWhiteSpace(a) ? b : a + " " + b;

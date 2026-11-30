@@ -139,6 +139,8 @@ public class MontacargasSolicitudModelo
     public string FcEstadoColor { get; set; } = "#6c757d";
     public bool FbEstadoFinal { get; set; }
     public DateTime FdCreado { get; set; }
+    /// <summary>Quien creó la solicitud (mig 157); sirve para saber si es "propia" y ocultar Aprobar.</summary>
+    public int? FiCreadoPor { get; set; }
     public int? FiRevisadoPor { get; set; }
     public string? FcRevisadoPorNombre { get; set; }
     public DateTime? FdRevisado { get; set; }
@@ -164,6 +166,22 @@ public class MontacargasSolicitudObtenerResultado
     public RespuestaSp Cabecera { get; set; } = new();
     public MontacargasSolicitudModelo? Solicitud { get; set; }
     public List<MontacargasSolicitudBitacoraModelo> Bitacora { get; set; } = new();
+}
+
+/// <summary>
+/// Alcance del usuario en sesión (sp_montacargas_alcance, mig 157; lo calcula la BD, nunca el navegador).
+/// FcNivel: TODAS, SUCURSAL o PROPIOS. FiSucursalId: sucursal del alcance (null = todas).
+/// Callers: MontacargasServicio.AlcanceAsync / MontacargasController (combos y botones).
+/// </summary>
+public class MontacargasAlcanceModelo
+{
+    public string FcNivel { get; set; } = "PROPIOS";
+    public int? FiSucursalId { get; set; }
+    public bool FbPuedeRevisar { get; set; }
+    public bool FbGestion { get; set; }
+    public bool FbUsuarios { get; set; }
+    /// <summary>Puede aprobar sus propias solicitudes (ADMIN y MONTACARGAS_ADMIN).</summary>
+    public bool FbAutoAprobar { get; set; }
 }
 
 /// <summary>Datos de entrada de un registro (lo arma el servicio; el repositorio lo pasa al SP).</summary>

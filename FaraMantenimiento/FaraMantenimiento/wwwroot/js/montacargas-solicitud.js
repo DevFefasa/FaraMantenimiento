@@ -1,6 +1,7 @@
 /* Montacargas · detalle de solicitud (Views/Montacargas/Solicitud.cshtml).
    Los botones [data-mc-estado] piden confirmación (y comentario, obligatorio al resolver/rechazar) con SweetAlert
-   y envían el formulario #formEstado (POST con antiforgery) a MontacargasController.SolicitudEstado. */
+   y envían el formulario #formEstado (POST con antiforgery) a MontacargasController.SolicitudEstado.
+   El encargado aprueba con el botón «Aprobar» (estado EN_REVISION / nombre Aprobada). */
 (function () {
     'use strict';
 

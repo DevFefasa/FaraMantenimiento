@@ -43,6 +43,13 @@
         <a class="fara-acceso h-100" href="/Seguridad"><span class="admin-metric-icon bg-primary-subtle"><i class="ti ti-shield-lock" aria-hidden="true"></i></span><span>Seguridad</span><small class="text-muted">Usuarios, roles y permisos</small></a>
     </div>
 }
+@* Callers: HomeController.Index. Tarjeta si tiene cualquiera de las pantallas de montacargas (mc_cs.md CURSOR2). *@
+@if (Tiene("MONTACARGAS") || Tiene("MONTACARGAS_REVISION") || Tiene("MONTACARGAS_GESTION") || Tiene("MONTACARGAS_USUARIOS"))
+{
+    <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+        <a class="fara-acceso h-100" href="/Montacargas"><span class="admin-metric-icon bg-primary-subtle"><i class="ti ti-forklift" aria-hidden="true"></i></span><span>Montacargas</span><small class="text-muted">Registros, solicitudes y equipos</small></a>
+    </div>
+}
 </div>
 
 @* Mig 133: próximos trabajos programados (el solicitante ve los suyos y los de su sucursal). *@

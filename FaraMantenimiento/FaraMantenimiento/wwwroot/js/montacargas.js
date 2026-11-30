@@ -1,7 +1,7 @@
 /* Módulo Montacargas: formulario de registro (Views/Montacargas/Nuevo) y formulario de equipo (modal/página).
    - Muestra solo la sección del tipo elegido y deshabilita las demás (no se envían ni se validan).
    - Checklist sin marcar por defecto; valida antes de enviar y lleva al primer campo pendiente.
-   - Avisa cuando el registro va a crear una solicitud de montacargas (mismas reglas que MontacargasServicio.DecidirTicket).
+   - Avisa cuando el registro va a crear una solicitud de montacargas (mismas reglas que el servicio).
    - Las fotos/videos (#wrapFotos) están siempre visibles: se pueden adjuntar en cualquier tipo de registro. */
 (function () {
     'use strict';
@@ -107,7 +107,7 @@
             prellenarTraslado();
         }
 
-        // Mismas reglas que MontacargasServicio.DecidirTicket
+        // Mismas reglas que el servicio para generar solicitud de montacargas
         function evaluarTicket() {
             var t = tipo(), genera = false;
             if (t === 'INSPECCION') {

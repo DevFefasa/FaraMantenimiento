@@ -3,6 +3,7 @@ using System.Text.Json;
 using Dapper;
 using FM.OrigenDatos.Conexion;
 using FM.OrigenDatos.Modelos.Montacargas;
+using FM.OrigenDatos.Modelos.Seguridad;
 using MySqlConnector;
 
 namespace FM.OrigenDatos.Repositorios;
@@ -10,6 +11,8 @@ namespace FM.OrigenDatos.Repositorios;
 // Callers: MontacargasServicio
 // API: sp_montacargas_listar/obtener/guardar/activar/opcion_listar/registro_guardar/registro_ticket/registro_listar/registro_obtener (mig 107)
 //      sp_montacargas_estado_listar/solicitud_crear/solicitud_listar/solicitud_obtener/solicitud_por_registro/solicitud_estado (mig 155)
+// Mig 157: p_fiUsuarioId = SIEMPRE el usuario en sesión; el alcance (sucursal / propios) lo valida cada SP en la BD.
+//      sp_montacargas_alcance / registro_acceso; sp_montacargas_usuario_roles/listar/obtener/guardar/activar/clave
 
 public class MontacargasRepositorio
 {
@@ -87,8 +90,19 @@ public class MontacargasRepositorio
     public Task<RespuestaSp> RegistroTicketAsync(int fiRegistroId, int fiTicketId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_montacargas_registro_ticket", new { p_fiId = fiRegistroId, p_fiTicketId = fiTicketId }, ct);
 
+    // ================= Alcance (mig 157) =================
+
+    /// <summary>Alcance del usuario en sesión (2.º result set: una fila). 401/403 si no tiene acceso al módulo.</summary>
+    public Task<RespuestaSp<MontacargasAlcanceModelo>> AlcanceAsync(int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<MontacargasAlcanceModelo>("sp_montacargas_alcance", new { p_fiUsuarioId = fiUsuarioId }, ct);
+
+    /// <summary>200 si el usuario en sesión puede ver el registro (fotos); 404 si no existe o está fuera de su alcance.</summary>
+    public Task<RespuestaSp> RegistroAccesoAsync(int fiRegistroId, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_montacargas_registro_acceso", new { p_fiRegistroId = fiRegistroId, p_fiUsuarioId = fiUsuarioId }, ct);
+
+    /// <summary>fiUsuarioId = usuario en sesión (actor): el SP calcula el alcance. fiSucursalId es solo un filtro extra.</summary>
     public Task<RespuestaSp<MontacargasRegistroListaModelo>> RegistroListarAsync(DateTime? desde, DateTime? hasta, int? fiSucursalId,
-        int? fiMontacargasId, string? fcTipo, int? fiUsuarioId, CancellationToken ct = default) =>
+        int? fiMontacargasId, string? fcTipo, int fiUsuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync<MontacargasRegistroListaModelo>("sp_montacargas_registro_listar", new
         {
             p_fdDesde = desde?.Date,
@@ -99,12 +113,13 @@ public class MontacargasRepositorio
             p_fiUsuarioId = fiUsuarioId
         }, ct);
 
-    public async Task<MontacargasRegistroObtenerResultado> RegistroObtenerAsync(int fiId, CancellationToken ct = default)
+    public async Task<MontacargasRegistroObtenerResultado> RegistroObtenerAsync(int fiId, int fiUsuarioId, CancellationToken ct = default)
     {
         await using var cn = (MySqlConnection)_fabrica.Crear();
         await cn.OpenAsync(ct);
         await using var multi = await cn.QueryMultipleAsync(new CommandDefinition(
-            "sp_montacargas_registro_obtener", new { p_fiId = fiId }, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+            "sp_montacargas_registro_obtener", new { p_fiId = fiId, p_fiUsuarioId = fiUsuarioId },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
 
         var res = new MontacargasRegistroObtenerResultado { Cabecera = await multi.ReadSingleAsync<RespuestaSp>() };
         if (!res.Cabecera.FbSucces) return res;
@@ -129,9 +144,9 @@ public class MontacargasRepositorio
             p_fiUsuarioId = fiUsuarioId
         }, ct);
 
-    /// <summary>fiUsuarioId != null limita a las solicitudes de los registros de ese operador.</summary>
+    /// <summary>fiUsuarioId = usuario en sesión (actor): el SP calcula el alcance. fiSucursalId es solo un filtro extra.</summary>
     public Task<RespuestaSp<MontacargasSolicitudModelo>> SolicitudListarAsync(int? fiEstadoId, int? fiSucursalId, int? fiMontacargasId,
-        DateTime? desde, DateTime? hasta, int? fiUsuarioId, CancellationToken ct = default) =>
+        DateTime? desde, DateTime? hasta, int fiUsuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync<MontacargasSolicitudModelo>("sp_montacargas_solicitud_listar", new
         {
             p_fiEstadoId = fiEstadoId,
@@ -142,12 +157,13 @@ public class MontacargasRepositorio
             p_fiUsuarioId = fiUsuarioId
         }, ct);
 
-    public async Task<MontacargasSolicitudObtenerResultado> SolicitudObtenerAsync(int fiId, CancellationToken ct = default)
+    public async Task<MontacargasSolicitudObtenerResultado> SolicitudObtenerAsync(int fiId, int fiUsuarioId, CancellationToken ct = default)
     {
         await using var cn = (MySqlConnection)_fabrica.Crear();
         await cn.OpenAsync(ct);
         await using var multi = await cn.QueryMultipleAsync(new CommandDefinition(
-            "sp_montacargas_solicitud_obtener", new { p_fiId = fiId }, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+            "sp_montacargas_solicitud_obtener", new { p_fiId = fiId, p_fiUsuarioId = fiUsuarioId },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
 
         var res = new MontacargasSolicitudObtenerResultado { Cabecera = await multi.ReadSingleAsync<RespuestaSp>() };
         if (!res.Cabecera.FbSucces) return res;
@@ -157,8 +173,9 @@ public class MontacargasRepositorio
         return res;
     }
 
-    public Task<RespuestaSp<MontacargasSolicitudModelo>> SolicitudPorRegistroAsync(int fiRegistroId, CancellationToken ct = default) =>
-        _sp.EjecutarAsync<MontacargasSolicitudModelo>("sp_montacargas_solicitud_por_registro", new { p_fiRegistroId = fiRegistroId }, ct);
+    public Task<RespuestaSp<MontacargasSolicitudModelo>> SolicitudPorRegistroAsync(int fiRegistroId, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<MontacargasSolicitudModelo>("sp_montacargas_solicitud_por_registro",
+            new { p_fiRegistroId = fiRegistroId, p_fiUsuarioId = fiUsuarioId }, ct);
 
     public Task<RespuestaSp> SolicitudEstadoAsync(int fiId, string fcEstado, string? fcComentario, int fiUsuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_montacargas_solicitud_estado", new
@@ -166,6 +183,56 @@ public class MontacargasRepositorio
             p_fiId = fiId,
             p_fcEstado = fcEstado,
             p_fcComentario = fcComentario,
+            p_fiUsuarioId = fiUsuarioId
+        }, ct);
+
+    // ================= Usuarios del módulo (mig 157) =================
+    // p_fiUsuarioId = actor. El SP verifica MONTACARGAS_USUARIOS (o ADMIN) y que el rol actual del usuario sea del módulo.
+    // Ningún método devuelve el hash de la clave.
+
+    public Task<RespuestaSp<RolModelo>> UsuarioRolesAsync(int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<RolModelo>("sp_montacargas_usuario_roles", new { p_fiUsuarioId = fiUsuarioId }, ct);
+
+    public Task<RespuestaSp<UsuarioModelo>> UsuarioListarAsync(int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<UsuarioModelo>("sp_montacargas_usuario_listar", new { p_fiUsuarioId = fiUsuarioId }, ct);
+
+    public Task<RespuestaSp<UsuarioModelo>> UsuarioObtenerAsync(int fiId, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<UsuarioModelo>("sp_montacargas_usuario_obtener", new { p_fiId = fiId, p_fiUsuarioId = fiUsuarioId }, ct);
+
+    /// <summary>fiId null/0 = nuevo (fcClaveHash obligatorio); al editar el SP ignora la clave.</summary>
+    public Task<RespuestaSp> UsuarioGuardarAsync(int? fiId, string fcUsuario, string? fcActiveDirectory, string fcNombre, string? fcCorreo,
+        string? fcTelefono, int fiRolId, int? fiSucursalId, string? fcClaveHash, string? fcIp, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_montacargas_usuario_guardar", new
+        {
+            p_fiId = fiId ?? 0,
+            p_fcUsuario = fcUsuario,
+            p_fcActiveDirectory = fcActiveDirectory,
+            p_fcNombre = fcNombre,
+            p_fcCorreo = fcCorreo,
+            p_fcTelefono = fcTelefono,
+            p_fiRolId = fiRolId,
+            p_fiSucursalId = fiSucursalId,
+            p_fcClaveHash = fcClaveHash,
+            p_fcIp = fcIp,
+            p_fiUsuarioId = fiUsuarioId
+        }, ct);
+
+    public Task<RespuestaSp> UsuarioActivarAsync(int fiId, bool fbActivo, string? fcIp, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_montacargas_usuario_activar", new
+        {
+            p_fiId = fiId,
+            p_fbActivo = fbActivo ? 1 : 0,
+            p_fcIp = fcIp,
+            p_fiUsuarioId = fiUsuarioId
+        }, ct);
+
+    /// <summary>Restablece la clave (hash ya calculado). Deja fbDebeCambiarClave = 1.</summary>
+    public Task<RespuestaSp> UsuarioClaveAsync(int fiId, string fcClaveHash, string? fcIp, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_montacargas_usuario_clave", new
+        {
+            p_fiId = fiId,
+            p_fcClaveHash = fcClaveHash,
+            p_fcIp = fcIp,
             p_fiUsuarioId = fiUsuarioId
         }, ct);
 }

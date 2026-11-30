@@ -335,6 +335,65 @@ public class CorreoServicio
         }
     }
 
+    // ================= Montacargas (mig 158) =================
+
+    /// <summary>
+    /// Solicitud nueva de montacargas → revisores (de la sucursal del registro) y gerente.
+    /// Prioridad CRITICA: asunto "URGENTE · montacargas no seguro" y aviso rojo. No lanza excepción.
+    /// Callers: servicio de Montacargas, después del SP exitoso. User: "no le mandan al mismo que hizo la acción".
+    /// </summary>
+    public Task EncolarMontacargasSolicitudAsync(int fiSolicitudId, int? fiUsuarioId, CancellationToken ct = default) =>
+        EncolarMontacargasAsync(fiSolicitudId, EventosCorreo.MontacargasSolicitud,
+            new[] { GruposCorreoMontacargas.Revisor, GruposCorreoMontacargas.Gerente },
+            PlantillaCorreo.MontacargasSolicitud, fiUsuarioId, ct);
+
+    /// <summary>Cambio de estado de una solicitud de montacargas → operador que creó el registro. No lanza excepción.</summary>
+    public Task EncolarMontacargasEstadoAsync(int fiSolicitudId, int? fiUsuarioId, CancellationToken ct = default) =>
+        EncolarMontacargasAsync(fiSolicitudId, EventosCorreo.MontacargasEstado,
+            new[] { GruposCorreoMontacargas.Operador },
+            PlantillaCorreo.MontacargasEstado, fiUsuarioId, ct);
+
+    private async Task EncolarMontacargasAsync(int fiSolicitudId, string evento, string[] grupos,
+        Func<string?, CorreoMontacargasModelo, string?, CorreoRender> plantilla, int? fiUsuarioId, CancellationToken ct)
+    {
+        try
+        {
+            var (cab, solicitudes, destinatarios) = await _repo.MontacargasDatosAsync(fiSolicitudId, ct);
+            var s = solicitudes.FirstOrDefault();
+            if (!cab.FbSucces || s == null)
+            {
+                _log.LogWarning("Correo {Evento}: no se leyeron los datos de la solicitud de montacargas {Solicitud} ({Mensaje})",
+                    evento, fiSolicitudId, cab.FcMensaje);
+                return;
+            }
+
+            // Al que hizo la acción no se le avisa; Elegir quita las direcciones repetidas.
+            var candidatos = fiUsuarioId is > 0
+                ? destinatarios.Where(d => d.FiUsuarioId != fiUsuarioId).ToList()
+                : destinatarios;
+            var elegidos = Elegir(candidatos, grupos);
+            if (elegidos.Count == 0)
+            {
+                _log.LogInformation("Correo {Evento} de la solicitud {Numero}: sin destinatarios con correo.", evento, s.FcNumero);
+                return;
+            }
+
+            foreach (var (_, d) in elegidos)
+            {
+                var correo = plantilla(d.FcNombre, s, _cfg.UrlBase);
+                await EncolarAsync(d.FcCorreo, correo, evento, null, fiUsuarioId, ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            _log.LogInformation("Correo {Evento} de la solicitud de montacargas {Solicitud} cancelado.", evento, fiSolicitudId);
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Error al encolar correo {Evento} de la solicitud de montacargas {Solicitud}", evento, fiSolicitudId);
+        }
+    }
+
     private static List<(string Grupo, CorreoDestinatarioModelo D)> Elegir(IEnumerable<CorreoDestinatarioModelo> todos, string[] grupos)
     {
         var vistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

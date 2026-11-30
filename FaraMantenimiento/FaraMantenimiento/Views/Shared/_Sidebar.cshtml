@@ -1,13 +1,17 @@
 @*
   Callers: Views/Shared/_Layout.cshtml (<partial name="_Sidebar" />).
   Visibilidad por claim "permiso" (pantallas / rolpermiso), no por nombre de rol en código.
-  Montacargas: es un módulo aparte; solo aparece para quien únicamente tiene ese módulo (rol MONTACARGAS).
+  Montacargas: sección propia si tiene cualquiera de MONTACARGAS / _REVISION / _GESTION / _USUARIOS
+  (incluido ADMIN). Quien SoloMontacargas no ve entradas de Mantenimiento.
 *@
 @using System.Security.Claims
 @using FaraMantenimiento.Helpers
 @using FM.Programacion.Constantes
 @{
     bool Tiene(string pantalla) => User.HasClaim(Pantallas.ClaimType, pantalla);
+    var soloMontacargas = FaraMantenimiento.Controllers.HomeController.SoloMontacargas(User);
+    var tieneMontacargas = Tiene(Pantallas.Montacargas) || Tiene(Pantallas.MontacargasRevision)
+        || Tiene(Pantallas.MontacargasGestion) || Tiene("MONTACARGAS_USUARIOS");
     var nombrePerfil = User.FindFirst(AppAccess.NombreClaim)?.Value
         ?? User.FindFirst(ClaimTypes.GivenName)?.Value
         ?? User.Identity?.Name
@@ -54,15 +58,18 @@
                         </a>
                     </li>
                 }
-                @* Montacargas no va en el menú general; solo se muestra a quien únicamente tiene ese módulo (rol MONTACARGAS). *@
-                @if (FaraMantenimiento.Controllers.HomeController.SoloMontacargas(User))
+                @if (tieneMontacargas)
                 {
+                    <li class="nav-small-cap">
+                        <i class="ti ti-dots nav-small-cap-icon fs-5"></i>
+                        <span class="hide-menu">Montacargas</span>
+                    </li>
                     <li class="sidebar-item">
                         <a class="sidebar-link primary-hover-bg" href="/Montacargas" aria-expanded="false">
                             <span class="aside-icon p-2 bg-primary-subtle rounded-1">
                                 <i class="ti ti-forklift fs-6"></i>
                             </span>
-                            <span class="hide-menu ps-1">Montacargas</span>
+                            <span class="hide-menu ps-1">Registros</span>
                         </a>
                     </li>
                     <li class="sidebar-item">
@@ -73,7 +80,32 @@
                             <span class="hide-menu ps-1">Solicitudes</span>
                         </a>
                     </li>
+                    @if (Tiene(Pantallas.MontacargasGestion))
+                    {
+                        <li class="sidebar-item">
+                            <a class="sidebar-link primary-hover-bg" href="/Montacargas/Equipos" aria-expanded="false">
+                                <span class="aside-icon p-2 bg-primary-subtle rounded-1">
+                                    <i class="ti ti-settings fs-6"></i>
+                                </span>
+                                <span class="hide-menu ps-1">Equipos</span>
+                            </a>
+                        </li>
+                    }
+                    @if (Tiene("MONTACARGAS_USUARIOS"))
+                    {
+                        <li class="sidebar-item">
+                            <a class="sidebar-link primary-hover-bg" href="/Montacargas/Usuarios" aria-expanded="false">
+                                <span class="aside-icon p-2 bg-primary-subtle rounded-1">
+                                    <i class="ti ti-users fs-6"></i>
+                                </span>
+                                <span class="hide-menu ps-1">Usuarios</span>
+                            </a>
+                        </li>
+                    }
                 }
+
+                @if (!soloMontacargas)
+                {
                 @if (Tiene(Pantallas.DashboardTiempos))
                 {
                     <li class="sidebar-item">
@@ -225,6 +257,7 @@
                             }
                         </ul>
                     </li>
+                }
                 }
             </ul>
         </nav>
