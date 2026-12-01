@@ -208,7 +208,7 @@ public static class PlantillaCorreo
             case EventosCorreo.TicketEjecucion:
                 etiqueta = "Avance del trabajo";
                 tituloHtml = "Se registró el " + Acento("trabajo realizado"); tituloTexto = "Se registró el trabajo realizado";
-                intro = "El equipo de mantenimiento registró la ejecución del trabajo en su ticket.";
+                intro = "El equipo de mantenimiento registró el trabajo realizado en su ticket.";
                 asunto = $"Ticket {t.FcNumero}: trabajo registrado";
                 Motivo("Responsable", t.FcResponsableNombre, rojo: false);
                 Motivo("Trabajo realizado", extra, rojo: false);

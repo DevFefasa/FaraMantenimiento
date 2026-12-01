@@ -11,6 +11,7 @@
         !string.IsNullOrWhiteSpace(c) && System.Text.RegularExpressions.Regex.IsMatch(c, "^#[0-9a-fA-F]{3,8}$") ? c : "#6c757d";
     string? TipoVisor(string? nombre) => FaraMantenimiento.Helpers.VisorAdjunto.Tipo(nombre);
     var puedeEvidencia = ViewBag.PuedeEvidencia is true;
+    var tieneResponsable = !string.IsNullOrWhiteSpace(t.FcTipoResponsable);
     // La ejecución es un solo resumen por ticket: "Registrar" si está vacío, "Editar" si ya tiene datos.
     var tieneEjecucion = t.FdFechaInicio.HasValue || t.FdFechaFin.HasValue || t.FnHorasTrabajadas.HasValue
         || (t.FnCostoManoObra ?? 0) != 0 || (t.FnCostoProveedor ?? 0) != 0
@@ -76,15 +77,21 @@
         </div>
 
         <div class="card admin-surface card-body mb-3">
-            <h2 class="fs-6 mb-3">Datos</h2>
+            <h2 class="fs-6 mb-3">Solicitante</h2>
             <dl class="admin-detail-grid mb-0">
-                <div><dt>Ingreso</dt><dd>@t.FdFechaIngreso.ToString("dd/MM/yyyy HH:mm")</dd></div>
-                <div><dt>Solicitante</dt><dd>@t.FcSolicitanteNombre</dd></div>
+                <div><dt>Nombre</dt><dd>@t.FcSolicitanteNombre</dd></div>
                 <div><dt>Cargo</dt><dd>@(string.IsNullOrWhiteSpace(t.FcCargo) ? "—" : t.FcCargo)</dd></div>
                 <div><dt>Correo</dt><dd class="text-break">@if (string.IsNullOrWhiteSpace(t.FcCorreo)) { <span>—</span> } else { <a href="mailto:@t.FcCorreo">@t.FcCorreo</a> }</dd></div>
                 <div><dt>Teléfono</dt><dd>@(string.IsNullOrWhiteSpace(t.FcTelefono) ? "—" : t.FcTelefono)</dd></div>
-                <div><dt>Sucursal</dt><dd>@t.FcSucursalNombre</dd></div>
                 <div><dt>Área / Departamento</dt><dd>@(t.FcAreaNombre ?? "—") / @(t.FcDepartamentoNombre ?? "—")</dd></div>
+            </dl>
+        </div>
+
+        <div class="card admin-surface card-body mb-3">
+            <h2 class="fs-6 mb-3">Datos del ticket</h2>
+            <dl class="admin-detail-grid mb-0">
+                <div><dt>Ingreso</dt><dd>@t.FdFechaIngreso.ToString("dd/MM/yyyy HH:mm")</dd></div>
+                <div><dt>Sucursal</dt><dd>@t.FcSucursalNombre</dd></div>
                 <div><dt>Ubicación</dt><dd>@(t.FcUbicacionNombre ?? t.FcUbicacionDetalle ?? "—")</dd></div>
                 <div><dt>Activo</dt><dd>@(t.FcActivoNombre ?? "—")</dd></div>
                 <div><dt>Tipo</dt><dd>@t.FcTipoNombre</dd></div>
@@ -107,7 +114,7 @@
         </div>
 
         <div class="card admin-surface card-body mb-3">
-            <h2 class="fs-6 mb-3">Ejecución y costos</h2>
+            <h2 class="fs-6 mb-3">Trabajo realizado y costos</h2>
             <dl class="admin-detail-grid mb-3">
                 <div><dt>Programada</dt><dd>@(t.FdFechaProgramada?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd></div>
                 <div><dt>Inicio</dt><dd>@(t.FdFechaInicio?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd></div>
@@ -222,7 +229,7 @@
                 <span class="small text-muted">Costo del ticket · lista a Compras</span>
             </div>
             <div class="table-responsive">
-                <table class="table table-sm fara-tabla-movil">
+                <table class="table table-sm fara-tabla-movil" data-fara-excel data-excel-nombre="Materiales @t.FcNumero">
                     <thead><tr><th>SAP</th><th>Descripción</th><th>Cant.</th><th>Unidad</th><th>Bodega</th><th>Costo</th><th>Total</th></tr></thead>
                     <tbody>
                     @foreach (var m in Model.Materiales)
@@ -247,6 +254,22 @@
                     @if (t.FdEnvioCompras.HasValue)
                     {
                         <span class="me-3">Enviado a compras: <strong>@t.FdEnvioCompras.Value.ToString("dd/MM/yyyy HH:mm")</strong></span>
+                        @if ((puedeEvidencia || a.PuedeAutorizarReenvioCompras) && a.ComprasEstado?.FcPara != null)
+                        {
+                            var ce = a.ComprasEstado;
+                            if (ce.FbEnviado == true)
+                            {
+                                <span class="me-3 text-success"><i class="ti ti-mail-check me-1" aria-hidden="true"></i>Correo entregado al servidor @ce.FdEnviado?.ToString("dd/MM/yyyy HH:mm")</span>
+                            }
+                            else if (!string.IsNullOrWhiteSpace(ce.FcError))
+                            {
+                                <span class="me-3 text-danger" title="@ce.FcError"><i class="ti ti-mail-x me-1" aria-hidden="true"></i>El correo no se ha podido entregar (@ce.FiIntentos intento@(ce.FiIntentos == 1 ? "" : "s")): @(ce.FcError.Contains("mailbox full", StringComparison.OrdinalIgnoreCase) ? "el buzón de destino está lleno." : "avise a IT.")</span>
+                            }
+                            else
+                            {
+                                <span class="me-3 text-muted"><i class="ti ti-clock me-1" aria-hidden="true"></i>Correo por salir</span>
+                            }
+                        }
                     }
                     @if (t.FdOrdenCompra.HasValue)
                     {
@@ -369,7 +392,7 @@
                     <p class="small text-warning-emphasis mb-0 w-100"><i class="ti ti-alert-circle me-1"></i>Sin prioridad: establézcala para calcular el SLA@(a.PuedeAprobar ? " y poder aprobar el ticket" : a.PuedeAsignar || a.PuedeIniciar ? " y poder asignar o iniciar el trabajo" : "").</p>
                 }
                 @* Mig 133: sin prioridad tampoco se asigna ni se inicia el trabajo. *@
-                @if (a.PuedeAsignar) { <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalAsignar" style="min-height:40px" @(t.FiPrioridadId.HasValue ? "" : "disabled") title="@(t.FiPrioridadId.HasValue ? "" : "Establezca la prioridad antes de asignar")">Asignar</button> }
+                @if (a.PuedeAsignar) { <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalAsignar" style="min-height:40px" @(t.FiPrioridadId.HasValue ? "" : "disabled") title="@(t.FiPrioridadId.HasValue ? "" : "Establezca la prioridad antes de asignar")">@(tieneResponsable ? "Cambiar responsable" : "Asignar")</button> }
                 @if (a.PuedeIniciar) { <button type="button" class="btn btn-primary js-estado" data-estado="EN_PROCESO" style="min-height:40px" @(t.FiPrioridadId.HasValue ? "" : "disabled") title="@(t.FiPrioridadId.HasValue ? "" : "Establezca la prioridad antes de iniciar el trabajo")">Iniciar trabajo</button> }
                 @if (a.PuedePresupuesto) { <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalPresupuesto" style="min-height:40px">Registrar presupuesto</button> }
                 @if (a.PuedeDecidirPresupuesto) { <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalDecidirPresupuesto" style="min-height:40px">Revisar presupuesto</button> }
@@ -379,14 +402,19 @@
                 }
                 @if (a.PuedePonerEspera) { <button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#modalEspera" style="min-height:40px">Poner en espera</button> }
                 @if (a.PuedeSalirEspera) { <button type="button" class="btn btn-outline-primary js-estado" data-estado="EN_PROCESO" style="min-height:40px">Salir de espera</button> }
-                @if (a.PuedeEjecucion) { <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEjecucion" style="min-height:40px">@(tieneEjecucion ? "Editar ejecución" : "Registrar ejecución")</button> }
+                @if (a.PuedeEjecucion) { <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEjecucion" style="min-height:40px">@(tieneEjecucion ? "Editar trabajo realizado" : "Registrar trabajo realizado")</button> }
                 @if (a.PuedeMateriales) { <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalMaterial" style="min-height:40px">Agregar material</button> }
-                @if (a.PuedeEnviarCompras && Model.Materiales.Any())
+                @if ((a.PuedeEnviarCompras || a.ComprasBloqueado) && Model.Materiales.Any())
                 {
-                    <button type="button" class="btn btn-outline-success" id="btnEnviarCompras" style="min-height:40px"
-                            title="@(t.FdEnvioCompras.HasValue ? "Ya se envió; se puede reenviar el Excel" : "Genera Excel y lo envía al correo de Compras")">
-                        Enviar a compras
+                    @* Mig 162: un solo envío; para repetirlo, un jefe lo autoriza. *@
+                    <button type="button" class="btn btn-outline-success" id="btnEnviarCompras" style="min-height:40px" @(a.ComprasBloqueado ? "disabled" : "")>
+                        @(a.ComprasBloqueado ? "Ya enviado a compras" : t.FdEnvioCompras.HasValue ? "Reenviar a compras" : "Enviar a compras")
                     </button>
+                    @if (a.ComprasBloqueado && !a.PuedeAutorizarReenvioCompras) { <p class="small text-muted mb-0">Si a Compras no le llegó, pida a su jefe que autorice el reenvío.</p> }
+                }
+                @if (a.PuedeAutorizarReenvioCompras)
+                {
+                    <button type="button" class="btn btn-outline-secondary" id="btnAutorizarReenvio" style="min-height:40px">Autorizar reenvío a compras</button>
                 }
                 @if (a.PuedeResolver)
                 {
@@ -526,7 +554,6 @@
                 }
             }
         </select>
-        <div class="form-text">Los límites de SLA se calculan con esta prioridad desde el ingreso del ticket.</div>
         @* Reunión 2026-11-20 (mig 128): categoría opcional y corregible al evaluar. *@
         <label class="form-label mt-3" for="selCategoria">Categoría <span class="text-muted small">(opcional)</span></label>
         <select id="selCategoria" class="form-select">
@@ -568,8 +595,9 @@
 </div></div></div>
 
 <div class="modal fade" id="modalAsignar" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
-    <div class="modal-header"><h5 class="modal-title">Asignar responsable</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal-header"><h5 class="modal-title">@(tieneResponsable ? "Cambiar responsable" : "Asignar responsable")</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
     <div class="modal-body">
+        @if (tieneResponsable) { <p class="small text-muted">Responsable actual: <strong>@(t.FcTipoResponsable == "INTERNO" ? t.FcTecnicoNombre : t.FcProveedorNombre)</strong></p> }
         <div class="mb-3">
             @* Mig 114: catálogo tiporesponsable (código = flujo; nombre y descripción desde la tabla). *@
             <label class="form-label" for="selTipoResp">Tipo de responsable</label>
@@ -620,14 +648,14 @@
             <div class="form-text">Cuándo se planea atender el trabajo (opcional). Se incluye en el correo de asignación; si cambia, se avisa al solicitante y al responsable.</div>
         </div>
     </div>
-    <div class="modal-footer"><button class="btn btn-primary" id="btnAsignar" style="min-height:40px">Asignar</button></div>
+    <div class="modal-footer"><button class="btn btn-primary" id="btnAsignar" style="min-height:40px">@(tieneResponsable ? "Guardar cambio" : "Asignar")</button></div>
 </div></div></div>
 
 <div class="modal fade" id="modalEjecucion" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
     <div class="modal-header">
         <div>
-            <h5 class="modal-title">@(tieneEjecucion ? "Editar ejecución" : "Registrar ejecución")</h5>
-            <div class="small text-muted">Se actualiza el resumen de ejecución del ticket.</div>
+            <h5 class="modal-title">@(tieneEjecucion ? "Editar trabajo realizado" : "Registrar trabajo realizado")</h5>
+            <div class="small text-muted">Fechas, horas, costos y qué se hizo.</div>
         </div>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
     </div>
@@ -782,7 +810,17 @@
 <script>
 (function(){
     var id = @t.FiId;
-    function reloadOk(resp){ if(resp && (resp.fbSucces===true||resp.fbSucces===1)) location.reload(); }
+    // El aviso se muestra después de recargar (si no, la recarga lo borra antes de poder leerlo).
+    function reloadOk(resp){
+        if (!(resp && (resp.fbSucces===true||resp.fbSucces===1))) { if (resp && !Swal.isVisible()) FaraComun.mostrarMensaje(resp); return; }
+        try { sessionStorage.setItem('faraAviso', resp.fcMensaje || ''); } catch (e) { }
+        location.reload();
+    }
+    try {
+        var aviso = sessionStorage.getItem('faraAviso');
+        sessionStorage.removeItem('faraAviso');
+        if (aviso) FaraComun.toast(true, aviso);
+    } catch (e) { }
     $('.js-estado').on('click', function(){
         var est = $(this).data('estado');
         ajaxPost('/Tickets/CambiarEstado', { id:id, estado:est }).then(reloadOk);
@@ -1073,7 +1111,27 @@
     // Mig 141: Excel de materiales al correo de Compras. User: "Botón Enviar a compras".
     $('#btnEnviarCompras').on('click', function(){
         var $b = $(this).prop('disabled', true);
-        ajaxPost('/Tickets/EnviarACompras', { id:id }).then(reloadOk).always(function(){ $b.prop('disabled', false); });
+        Swal.fire({
+            icon: 'question', title: '¿Enviar a Compras?',
+            text: 'Se enviará por correo la lista de @Model.Materiales.Count material(es). Después el botón queda bloqueado.',
+            showCancelButton: true, confirmButtonText: 'Enviar', cancelButtonText: 'Cancelar'
+        }).then(function (c) {
+            if (!c.isConfirmed) { $b.prop('disabled', false); return; }
+            ajaxPost('/Tickets/EnviarACompras', { id:id }, { silent: true }).then(function (r) {
+                if (!r || !(r.fbSucces === true || r.fbSucces === 1)) { $b.prop('disabled', false); FaraComun.mostrarMensaje(r); return; }
+                // Se queda en pantalla hasta que el usuario lo lea.
+                Swal.fire({ icon: 'success', title: 'Enviado a Compras', text: r.fcMensaje, confirmButtonText: 'Aceptar' }).then(function () { location.reload(); });
+            }, function (r) { $b.prop('disabled', false); FaraComun.mostrarMensaje(r); });
+        });
+    });
+    $('#btnAutorizarReenvio').on('click', function(){
+        Swal.fire({
+            title: 'Autorizar reenvío a Compras', input: 'text', inputLabel: 'Por qué se debe enviar de nuevo',
+            inputAttributes: { maxlength: 200 }, inputValidator: function (v) { return $.trim(v) ? null : 'Escriba el motivo.'; },
+            showCancelButton: true, confirmButtonText: 'Autorizar', cancelButtonText: 'Cancelar'
+        }).then(function (c) {
+            if (c.isConfirmed) ajaxPost('/Tickets/AutorizarReenvioCompras', { id:id, motivo:c.value }, { silent: true }).then(reloadOk, FaraComun.mostrarMensaje);
+        });
     });
     $('#formComentario').on('submit', function(e){
         e.preventDefault();

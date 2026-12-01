@@ -158,6 +158,17 @@ public class TicketMaterialModelo
     public int? FiCreadoPor { get; set; }
 }
 
+/// <summary>Bloqueo del envío a Compras y cómo va el último correo (mig 162).</summary>
+public class TicketComprasEstadoModelo
+{
+    public bool FbReenvioCompras { get; set; }
+    public string? FcPara { get; set; }
+    public bool? FbEnviado { get; set; }
+    public DateTime? FdEnviado { get; set; }
+    public int? FiIntentos { get; set; }
+    public string? FcError { get; set; }
+}
+
 public class TicketEncuestaModelo
 {
     public int FiId { get; set; }

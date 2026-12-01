@@ -242,6 +242,15 @@ public class TicketRepositorio
     public Task<RespuestaSp> ComprasMarcarEnvioAsync(int fiTicketId, int fiUsuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_ticket_compras_marcar_envio", new { p_fiTicketId = fiTicketId, p_fiUsuarioId = fiUsuarioId }, ct);
 
+    public Task<RespuestaSp> ComprasRevertirEnvioAsync(int fiTicketId, bool primero, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_ticket_compras_revertir_envio", new { p_fiTicketId = fiTicketId, p_fbPrimero = primero ? 1 : 0, p_fiUsuarioId = fiUsuarioId }, ct);
+
+    public Task<RespuestaSp> ComprasAutorizarReenvioAsync(int fiTicketId, string? motivo, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_ticket_compras_autorizar_reenvio", new { p_fiTicketId = fiTicketId, p_fcMotivo = motivo, p_fiUsuarioId = fiUsuarioId }, ct);
+
+    public Task<RespuestaSp<TicketComprasEstadoModelo>> ComprasEstadoAsync(int fiTicketId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync<TicketComprasEstadoModelo>("sp_ticket_compras_estado", new { p_fiTicketId = fiTicketId }, ct);
+
     public Task<RespuestaSp> ComprasMarcarOrdenAsync(int fiTicketId, int fiUsuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_ticket_compras_marcar_orden", new { p_fiTicketId = fiTicketId, p_fiUsuarioId = fiUsuarioId }, ct);
 

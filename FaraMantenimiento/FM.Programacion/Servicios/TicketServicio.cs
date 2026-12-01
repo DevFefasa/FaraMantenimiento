@@ -151,6 +151,19 @@ public class TicketServicio
             det.Comentarios = det.Comentarios.Where(c => !c.FbInterno).ToList();
 
         acciones = CalcularAcciones(t, fiUsuarioId, rolCodigo, det.Presupuestos, det.PresupuestoNiveles);
+        if (t.FdEnvioCompras.HasValue)
+        {
+            // Mig 162: un solo envío a Compras; para repetirlo, un jefe lo autoriza.
+            acciones.ComprasEstado = (await _tickets.ComprasEstadoAsync(fiTicketId, ct)).Datos.FirstOrDefault();
+            if (acciones.PuedeEnviarCompras && acciones.ComprasEstado?.FbReenvioCompras != true)
+            {
+                acciones.PuedeEnviarCompras = false;
+                acciones.ComprasBloqueado = true;
+            }
+            var abierto = t.FcEstadoCodigo is EstadosTicket.Asignado or EstadosTicket.EnProceso or EstadosTicket.EnEspera;
+            acciones.PuedeAutorizarReenvioCompras = abierto && acciones.ComprasEstado?.FbReenvioCompras != true
+                && (EsJefatura(rolCodigo) || string.Equals(rolCodigo, Roles.Gerencia, StringComparison.OrdinalIgnoreCase));
+        }
         return (det, acciones);
     }
 
@@ -483,7 +496,7 @@ public class TicketServicio
     {
         var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
         if (!det.Cabecera.FbSucces) return det.Cabecera;
-        if (!acciones.PuedeEjecucion) return new RespuestaSp { FiCodigo = 403, FcMensaje = "No tiene permiso para editar la ejecución", FbSucces = false };
+        if (!acciones.PuedeEjecucion) return new RespuestaSp { FiCodigo = 403, FcMensaje = "No tiene permiso para editar el trabajo realizado", FbSucces = false };
         var resp = await _tickets.GuardarEjecucionAsync(fiTicketId, inicio, fin, horas, manoObra, proveedor, diagnostico, causa, trabajo, preventivas, fiUsuarioId, ct);
         if (resp.FbSucces)
             await _correos.EncolarEjecucionAsync(fiTicketId, string.IsNullOrWhiteSpace(trabajo) ? diagnostico : trabajo, fiUsuarioId);
@@ -677,6 +690,8 @@ public class TicketServicio
     {
         var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
         if (!det.Cabecera.FbSucces || det.Ticket == null) return det.Cabecera;
+        if (acciones.ComprasBloqueado)
+            return new RespuestaSp { FiCodigo = 409, FcMensaje = "La lista ya se envió a Compras. Para enviarla de nuevo, un jefe debe autorizar el reenvío.", FbSucces = false };
         if (!acciones.PuedeEnviarCompras) return Prohibido("No puede enviar materiales a compras en este ticket");
         if (det.Materiales.Count == 0)
             return new RespuestaSp { FiCodigo = 400, FcMensaje = "Agregue al menos un material antes de enviar a compras", FbSucces = false };
@@ -685,20 +700,39 @@ public class TicketServicio
         if (string.IsNullOrWhiteSpace(para))
             return new RespuestaSp { FiCodigo = 400, FcMensaje = "Configure el parámetro CORREO_COMPRAS (Catálogos → Parámetros) con el correo de Compras", FbSucces = false };
 
-        var excel = _exportacion.ExcelMaterialesCompras(det.Ticket.FcNumero, det.Materiales);
-        var ok = await _correos.EncolarMaterialesComprasAsync(fiTicketId, para.Trim(), excel, det.Materiales.Count, fiUsuarioId, ct);
-        if (!ok)
-            return new RespuestaSp { FiCodigo = 500, FcMensaje = "No se pudo encolar el correo a Compras", FbSucces = false };
-
+        // Primero se reserva el envío (bloquea la fila): dos clics seguidos no mandan dos correos.
         var marcar = await _tickets.ComprasMarcarEnvioAsync(fiTicketId, fiUsuarioId, ct);
         if (!marcar.FbSucces) return marcar;
+
+        var ok = false;
+        try
+        {
+            var excel = _exportacion.ExcelMaterialesCompras(det.Ticket.FcNumero, det.Materiales);
+            ok = await _correos.EncolarMaterialesComprasAsync(fiTicketId, para.Trim(), excel, det.Materiales.Count, fiUsuarioId, CancellationToken.None);
+        }
+        finally
+        {
+            if (!ok) await _tickets.ComprasRevertirEnvioAsync(fiTicketId, !det.Ticket.FdEnvioCompras.HasValue, fiUsuarioId, CancellationToken.None);
+        }
+        if (!ok)
+            return new RespuestaSp { FiCodigo = 500, FcMensaje = "No se pudo preparar el correo a Compras. Intente de nuevo.", FbSucces = false };
+
         return new RespuestaSp
         {
             FiCodigo = 200,
-            FcMensaje = $"Lista de materiales enviada a Compras ({para.Trim()})",
+            FcMensaje = $"La lista con {det.Materiales.Count} material(es) quedó en camino a Compras ({para.Trim()}). En Materiales puede ver si el correo se entregó.",
             FbSucces = true,
             FjData = marcar.FjData
         };
+    }
+
+    /// <summary>Mig 162: Jefatura, Gerencia o ADMIN autoriza un reenvío (lo valida también el SP).</summary>
+    public async Task<RespuestaSp> AutorizarReenvioComprasAsync(int fiTicketId, string? motivo, int fiUsuarioId, string? rol, CancellationToken ct = default)
+    {
+        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
+        if (!det.Cabecera.FbSucces || det.Ticket == null) return det.Cabecera;
+        if (!acciones.PuedeAutorizarReenvioCompras) return Prohibido("No puede autorizar el reenvío a Compras en este ticket");
+        return await _tickets.ComprasAutorizarReenvioAsync(fiTicketId, motivo, fiUsuarioId, ct);
     }
 
     private async Task<string?> LeerParametroAsync(string clave, CancellationToken ct)

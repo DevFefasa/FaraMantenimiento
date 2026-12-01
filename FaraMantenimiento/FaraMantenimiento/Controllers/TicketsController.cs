@@ -192,7 +192,7 @@ public class TicketsController : Controller
 
         var f = FiltroDe(v, filtro, estado);
         f.FiPagina = f.FiPagina <= 0 ? 1 : f.FiPagina;
-        f.FiTamano = v == "todos" ? (f.FiTamano <= 0 ? 20 : f.FiTamano) : 200;
+        f.FiTamano = 200;
         ViewBag.Estado = estado;
         return await ListaAsync(v, f, resumen, ct);
     }
@@ -225,6 +225,14 @@ public class TicketsController : Controller
         ViewData["Title"] = "Tickets";
         var resp = await _tickets.ListarAsync(vista, filtro, UsuarioId, ct);
         if (!resp.FbSucces) TempData["Error"] = resp.FcMensaje;
+        // La lista trae los 200 más recientes: si se llenó, los pendientes viejos se piden aparte para que no se pierdan entre los cerrados.
+        else if (resp.Datos.Count >= filtro.FiTamano && !filtro.FbSoloAbiertos)
+        {
+            filtro.FbSoloAbiertos = true;
+            var abiertos = await _tickets.ListarAsync(vista, filtro, UsuarioId, ct);
+            filtro.FbSoloAbiertos = false;
+            if (abiertos.FbSucces) resp.Datos = abiertos.Datos.Concat(resp.Datos.Where(x => x.FbFinal)).ToList();
+        }
         var vm = new TicketListaViewModel
         {
             Titulo = titulo,
@@ -522,6 +530,14 @@ public class TicketsController : Controller
     public async Task<IActionResult> EnviarACompras(int id, CancellationToken ct)
     {
         var resp = await _tickets.EnviarMaterialesAComprasAsync(id, UsuarioId, RolCodigo, ct);
+        return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
+    }
+
+    /// <summary>Mig 162: un jefe autoriza volver a enviar la lista a Compras.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> AutorizarReenvioCompras(int id, string? motivo, CancellationToken ct)
+    {
+        var resp = await _tickets.AutorizarReenvioComprasAsync(id, motivo, UsuarioId, RolCodigo, ct);
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
     }
 

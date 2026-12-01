@@ -1,0 +1,102 @@
+@model IEnumerable<FM.OrigenDatos.Modelos.Tickets.TicketListaModelo>
+@* Callers: Views/Tickets/Index.cshtml (parciales Pendientes / Cerrados).
+   ViewData: ExcelNombre → data-excel-nombre; MensajeVacio → fila vacía. *@
+@{
+    var excelNombre = ViewData["ExcelNombre"] as string;
+    var mensajeVacio = ViewData["MensajeVacio"] as string ?? "No hay tickets para mostrar.";
+    static string ColorSeguro(string? c) =>
+        !string.IsNullOrWhiteSpace(c) && System.Text.RegularExpressions.Regex.IsMatch(c, "^#[0-9a-fA-F]{3,8}$") ? c : "#6c757d";
+    static string TextoSla(string sem) => sem switch
+    {
+        "rojo" => "SLA vencido",
+        "amarillo" => "SLA por vencer (usado 75% o más del tiempo)",
+        "gris" => "Ticket cerrado",
+        _ => "SLA en tiempo"
+    };
+}
+<div class="table-responsive admin-table-wrap">
+    <table class="table table-hover align-middle fara-tabla-movil" data-fara-tabla
+           data-excel-nombre="@excelNombre">
+        <thead class="custom-header">
+            <tr>
+                <th class="fara-col-accion">Acciones</th>
+                <th class="text-center">SLA</th>
+                <th class="text-center">Número</th>
+                <th class="text-center">Creado</th>
+                <th class="text-center">Tiempo transcurrido</th>
+                <th class="text-center">Cierre</th>
+                <th class="text-center">Sucursal</th>
+                <th class="text-center">Estado</th>
+                <th class="text-center">Prioridad</th>
+                <th class="text-center">Responsable</th>
+                <th class="text-center">Solicitante</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var t in Model)
+        {
+            var sem = (t.FcSemaforoSla ?? "VERDE").ToLowerInvariant();
+            <tr>
+                <td class="fara-col-accion"><a class="btn btn-sm btn-outline-primary" asp-action="Detalle" asp-route-id="@t.FiId" style="min-height:40px">Ver</a></td>
+                <td data-label="SLA" class="text-md-center"><span class="fara-semaforo fara-semaforo-@sem" title="@TextoSla(sem)" aria-label="@TextoSla(sem)"></span></td>
+                <td data-label="Número" class="text-md-center">
+                    <a asp-action="Detalle" asp-route-id="@t.FiId">@t.FcNumero</a>
+                    @if (t.FbReincidencia) { <span class="fara-badge" style="--fara-badge-color:#d97706">Reincidencia</span> }
+                </td>
+                <td data-label="Creado" class="text-md-center">@t.FdFechaIngreso.ToString("dd/MM/yyyy HH:mm")</td>
+                @{
+                    DateTime? hastaTt = t.FiDiasAbierto.HasValue ? null : t.FdCerrado;
+                    var segTt = (t.FiDiasAbierto.HasValue || hastaTt.HasValue)
+                        ? (long)Math.Max(0, ((hastaTt ?? DateTime.Now) - t.FdFechaIngreso).TotalSeconds) : -1;
+                }
+                <td data-label="Tiempo transcurrido" class="text-md-center text-nowrap" data-orden="@segTt">
+                    @if (segTt >= 0)
+                    {
+                        <span class="js-transcurrido" data-desde="@t.FdFechaIngreso.ToString("yyyy-MM-ddTHH:mm:ss")"
+                              data-hasta="@(hastaTt?.ToString("yyyy-MM-ddTHH:mm:ss"))"
+                              title="@(hastaTt.HasValue ? "Desde la creación hasta el cierre" : "Desde la creación (en curso)")">…</span>
+                    }
+                    else { <span class="text-muted">—</span> }
+                </td>
+                <td data-label="Cierre" class="text-md-center" data-excel="@((t.FdCerrado ?? t.FdResuelto)?.ToString("dd/MM/yyyy HH:mm") ?? "")">
+                    @if (t.FdCerrado.HasValue) { @t.FdCerrado.Value.ToString("dd/MM/yyyy HH:mm") }
+                    else if (t.FdResuelto.HasValue) { <span title="Resuelto, pendiente de validar">@t.FdResuelto.Value.ToString("dd/MM/yyyy HH:mm")</span><span class="small text-muted d-block">Resuelto</span> }
+                    else { <span class="text-muted">—</span> }
+                </td>
+                <td data-label="Sucursal" class="text-md-center">@t.FcSucursalNombre</td>
+                <td data-label="Estado" class="text-md-center"><span class="fara-badge" style="--fara-badge-color:@ColorSeguro(t.FcEstadoColor)">@t.FcEstadoNombre</span></td>
+                <td data-label="Prioridad" class="text-md-center">
+                    @if (!string.IsNullOrWhiteSpace(t.FcPrioridadNombre))
+                    {
+                        <span class="fara-badge" style="--fara-badge-color:@ColorSeguro(t.FcPrioridadColor)">@t.FcPrioridadNombre</span>
+                    }
+                    else
+                    {
+                        <span class="text-muted">Sin asignar</span>
+                    }
+                </td>
+                @{
+                    var esProveedor = t.FcTipoResponsable == "PROVEEDOR";
+                    var responsable = esProveedor ? t.FcProveedorNombre : t.FcTecnicoNombre;
+                }
+                <td data-label="Responsable" class="text-md-center">
+                    @if (string.IsNullOrWhiteSpace(responsable))
+                    {
+                        <span class="text-muted">Sin asignar</span>
+                    }
+                    else
+                    {
+                        @responsable
+                        @if (esProveedor) { <span class="small text-muted d-block">Proveedor externo</span> }
+                    }
+                </td>
+                <td data-label="Solicitante" class="text-md-center">@t.FcSolicitanteNombre</td>
+            </tr>
+        }
+        @if (!Model.Any())
+        {
+            <tr><td colspan="11" class="text-muted">@mensajeVacio</td></tr>
+        }
+        </tbody>
+    </table>
+</div>

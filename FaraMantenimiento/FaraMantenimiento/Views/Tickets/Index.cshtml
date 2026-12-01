@@ -1,22 +1,12 @@
 @model FaraMantenimiento.ViewModels.Tickets.TicketListaViewModel
 @using FaraMantenimiento.Controllers
+@* Callers: TicketsController Index. Tabla en _TablaTickets (pendientes / cerrados por FbFinal). *@
 @{
     ViewData["Title"] = "Tickets";
     ViewData["SinTarjeta"] = true;
     var combos = Model.Combos;
     var vista = Model.Modo;
     var estadoSel = (ViewBag.Estado as string ?? "").ToUpperInvariant();
-    // Solo colores hex del catálogo (evita inyectar CSS en el atributo style).
-    static string ColorSeguro(string? c) =>
-        !string.IsNullOrWhiteSpace(c) && System.Text.RegularExpressions.Regex.IsMatch(c, "^#[0-9a-fA-F]{3,8}$") ? c : "#6c757d";
-    // Semáforo de SLA (lo calcula sp_ticket_listar_vista según el límite de solución).
-    static string TextoSla(string sem) => sem switch
-    {
-        "rojo" => "SLA vencido",
-        "amarillo" => "SLA por vencer (usado 75% o más del tiempo)",
-        "gris" => "Ticket cerrado",
-        _ => "SLA en tiempo"
-    };
     // Exportar con los mismos filtros de la pantalla (query actual sin vista/modo + vista actual).
     var qsPartes = Context.Request.Query
         .Where(kv => !string.Equals(kv.Key, "vista", StringComparison.OrdinalIgnoreCase) && !string.Equals(kv.Key, "modo", StringComparison.OrdinalIgnoreCase))
@@ -28,6 +18,8 @@
         .Where(x => x.Info?.FbDisponible == true)
         .ToList();
     var filtrosAtender = new[] { ("", "Abiertos"), ("ASIGNADO", "Asignados"), ("EN_PROCESO", "En proceso"), ("EN_ESPERA", "En espera"), ("RESUELTO", "Resueltos") };
+    var pendientes = Model.Items.Where(t => !t.FbFinal).ToList();
+    var cerrados = Model.Items.Where(t => t.FbFinal).ToList();
 }
 <div class="admin-page" data-page="tickets-lista">
 <div class="admin-page-toolbar">
@@ -156,97 +148,87 @@
     <span><span class="fara-semaforo fara-semaforo-verde me-1"></span>En tiempo</span>
     <span><span class="fara-semaforo fara-semaforo-amarillo me-1"></span>Por vencer</span>
     <span><span class="fara-semaforo fara-semaforo-rojo me-1"></span>Vencido</span>
-    <span><span class="fara-semaforo fara-semaforo-gris me-1"></span>Cerrado</span>
+    @if (cerrados.Count > 0)
+    {
+        <span><span class="fara-semaforo fara-semaforo-gris me-1"></span>Cerrado</span>
+    }
 </div>
-<div class="card admin-surface"><div class="card-body">
-<div class="table-responsive admin-table-wrap">
-    <table class="table table-hover align-middle fara-tabla-movil" data-fara-tabla>
-        <thead class="custom-header">
-            <tr>
-                <th class="fara-col-accion">Acciones</th>
-                <th class="text-center">SLA</th>
-                <th class="text-center">Número</th>
-                <th class="text-center">Creado</th>
-                <th class="text-center">Tiempo transcurrido</th>
-                <th class="text-center">Cierre</th>
-                <th class="text-center">Sucursal</th>
-                <th class="text-center">Estado</th>
-                <th class="text-center">Prioridad</th>
-                <th class="text-center">Responsable</th>
-                <th class="text-center">Solicitante</th>
-            </tr>
-        </thead>
-        <tbody>
-        @foreach (var t in Model.Items)
-        {
-            var sem = (t.FcSemaforoSla ?? "VERDE").ToLowerInvariant();
-            <tr>
-                <td class="fara-col-accion"><a class="btn btn-sm btn-outline-primary" asp-action="Detalle" asp-route-id="@t.FiId" style="min-height:40px">Ver</a></td>
-                <td data-label="SLA" class="text-md-center"><span class="fara-semaforo fara-semaforo-@sem" title="@TextoSla(sem)" aria-label="@TextoSla(sem)"></span></td>
-                <td data-label="Número" class="text-md-center">
-                    <a asp-action="Detalle" asp-route-id="@t.FiId">@t.FcNumero</a>
-                    @if (t.FbReincidencia) { <span class="fara-badge" style="--fara-badge-color:#d97706">Reincidencia</span> }
-                </td>
-                <td data-label="Creado" class="text-md-center">@t.FdFechaIngreso.ToString("dd/MM/yyyy HH:mm")</td>
-                @{
-                    // Tiempo transcurrido desde la creación: en vivo si sigue abierto; fijo hasta el cierre si ya cerró.
-                    DateTime? hastaTt = t.FiDiasAbierto.HasValue ? null : t.FdCerrado;
-                    var segTt = (t.FiDiasAbierto.HasValue || hastaTt.HasValue)
-                        ? (long)Math.Max(0, ((hastaTt ?? DateTime.Now) - t.FdFechaIngreso).TotalSeconds) : -1;
-                }
-                <td data-label="Tiempo transcurrido" class="text-md-center text-nowrap" data-orden="@segTt">
-                    @if (segTt >= 0)
-                    {
-                        <span class="js-transcurrido" data-desde="@t.FdFechaIngreso.ToString("yyyy-MM-ddTHH:mm:ss")"
-                              data-hasta="@(hastaTt?.ToString("yyyy-MM-ddTHH:mm:ss"))"
-                              title="@(hastaTt.HasValue ? "Desde la creación hasta el cierre" : "Desde la creación (en curso)")">…</span>
-                    }
-                    else { <span class="text-muted">—</span> }
-                </td>
-                <td data-label="Cierre" class="text-md-center">
-                    @if (t.FdCerrado.HasValue) { @t.FdCerrado.Value.ToString("dd/MM/yyyy HH:mm") }
-                    else if (t.FdResuelto.HasValue) { <span title="Resuelto, pendiente de validar">@t.FdResuelto.Value.ToString("dd/MM/yyyy HH:mm")</span><span class="small text-muted d-block">Resuelto</span> }
-                    else { <span class="text-muted">—</span> }
-                </td>
-                <td data-label="Sucursal" class="text-md-center">@t.FcSucursalNombre</td>
-                <td data-label="Estado" class="text-md-center"><span class="fara-badge" style="--fara-badge-color:@ColorSeguro(t.FcEstadoColor)">@t.FcEstadoNombre</span></td>
-                <td data-label="Prioridad" class="text-md-center">
-                    @if (!string.IsNullOrWhiteSpace(t.FcPrioridadNombre))
-                    {
-                        <span class="fara-badge" style="--fara-badge-color:@ColorSeguro(t.FcPrioridadColor)">@t.FcPrioridadNombre</span>
-                    }
-                    else
-                    {
-                        <span class="text-muted">Sin asignar</span>
-                    }
-                </td>
-                @{
-                    var esProveedor = t.FcTipoResponsable == "PROVEEDOR";
-                    var responsable = esProveedor ? t.FcProveedorNombre : t.FcTecnicoNombre;
-                }
-                <td data-label="Responsable" class="text-md-center">
-                    @if (string.IsNullOrWhiteSpace(responsable))
-                    {
-                        <span class="text-muted">Sin asignar</span>
-                    }
-                    else
-                    {
-                        @responsable
-                        @if (esProveedor) { <span class="small text-muted d-block">Proveedor externo</span> }
-                    }
-                </td>
-                <td data-label="Solicitante" class="text-md-center">@t.FcSolicitanteNombre</td>
-            </tr>
+
+<div class="card admin-surface mb-3">
+    <div class="card-body">
+        <h2 class="fs-6 mb-3 d-flex align-items-center gap-2">
+            Pendientes
+            <span class="fara-tab-contador">@pendientes.Count</span>
+        </h2>
+        @{
+            ViewData["ExcelNombre"] = "Tickets pendientes";
+            ViewData["MensajeVacio"] = "No hay tickets pendientes.";
         }
-        @if (!Model.Items.Any())
-        {
-            <tr><td colspan="11" class="text-muted">No hay tickets para mostrar.</td></tr>
-        }
-        </tbody>
-    </table>
+        <partial name="_TablaTickets" model="pendientes" />
+    </div>
 </div>
-</div></div>
+
+@if (cerrados.Count > 0)
+{
+    <details class="fara-tickets-cerrados card admin-surface" @(pendientes.Count == 0 ? "open" : null)>
+        <summary class="fara-tickets-cerrados__summary">
+            <span>Cerrados y rechazados</span>
+            <span class="fara-tab-contador">@cerrados.Count</span>
+        </summary>
+        <div class="card-body pt-0">
+            @{
+                ViewData["ExcelNombre"] = "Tickets cerrados";
+                ViewData["MensajeVacio"] = "No hay tickets cerrados.";
+            }
+            <partial name="_TablaTickets" model="cerrados" />
+        </div>
+    </details>
+}
 </div>
+
+@section Styles {
+<style>
+.fara-tickets-cerrados {
+    border: 1px solid var(--fara-borde);
+    background: var(--fara-superficie);
+    overflow: hidden;
+}
+.fara-tickets-cerrados__summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.65rem 1rem;
+    cursor: pointer;
+    color: var(--fara-texto);
+    font-weight: 600;
+    user-select: none;
+}
+.fara-tickets-cerrados__summary::-webkit-details-marker { display: none; }
+.fara-tickets-cerrados__summary::before {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border-right: 2px solid var(--fara-gris);
+    border-bottom: 2px solid var(--fara-gris);
+    transform: rotate(-45deg);
+    transition: transform 0.15s ease;
+    flex-shrink: 0;
+}
+.fara-tickets-cerrados[open] > .fara-tickets-cerrados__summary::before {
+    transform: rotate(45deg);
+}
+.fara-tickets-cerrados__summary:hover,
+.fara-tickets-cerrados__summary:focus-visible {
+    background: var(--fara-superficie-2);
+    outline: none;
+}
+@@media (max-width: 575.98px) {
+    .fara-tickets-cerrados__summary { padding: 0.75rem 0.85rem; }
+}
+</style>
+}
 
 @section Scripts {
     <script>document.body.setAttribute('data-ahora', '@DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss")');</script>

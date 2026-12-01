@@ -4,6 +4,9 @@
  *   - data-por-pagina="25"
  *   - data-orden en celdas
  *   - clase "fara-col-accion" no ordenable
+ *   - botón Excel (requiere fara-excel.js): exporta todas las filas filtradas; data-sin-excel lo quita,
+ *     data-excel-nombre fija el nombre del archivo
+ *   - <table data-fara-excel> (sin data-fara-tabla): solo botón Excel encima de la tabla
  */
 (function () {
     'use strict';
@@ -24,6 +27,30 @@
         if (cls) el.className = cls;
         if (html !== undefined) el.innerHTML = html;
         return el;
+    }
+
+    function puedeExcel(tabla) {
+        return !tabla.hasAttribute('data-sin-excel') && !!(window.FaraExcel && window.FaraExcel.descargar);
+    }
+
+    function nombreExcel(tabla) {
+        var n = tabla.getAttribute('data-excel-nombre');
+        if (n && n.trim()) return n.trim();
+        var h1 = document.querySelector('h1');
+        n = h1 ? texto(h1) : '';
+        return n || document.title || 'tabla';
+    }
+
+    function botonExcel(alHacerClic) {
+        var b = crear('button', 'btn btn-outline-success btn-sm',
+            '<i class="ti ti-file-spreadsheet" aria-hidden="true"></i> Excel');
+        b.type = 'button';
+        b.style.minHeight = '40px';
+        b.style.whiteSpace = 'nowrap';
+        b.style.flex = '0 0 auto';
+        b.setAttribute('aria-label', 'Descargar tabla a Excel');
+        b.addEventListener('click', alHacerClic);
+        return b;
     }
 
     function iniciar(tabla) {
@@ -53,6 +80,24 @@
             }).join('') + '</select> registros</label>' +
             '<label class="fara-tabla-ctl">Buscar: <input type="search" class="form-control form-control-sm" aria-controls="' + tabla.id + '" /></label>';
         scroll.parentNode.insertBefore(arriba, scroll);
+
+        if (puedeExcel(tabla)) {
+            // Buscador + botón Excel en un mismo grupo para que no se separen en teléfono.
+            var etqBuscar = arriba.lastElementChild;
+            var grupo = crear('div', 'fara-tabla-buscar');
+            grupo.style.display = 'flex';
+            grupo.style.alignItems = 'center';
+            grupo.style.flexWrap = 'nowrap';
+            grupo.style.gap = '.5rem';
+            grupo.style.maxWidth = '100%';
+            etqBuscar.style.minWidth = '0';
+            etqBuscar.style.flex = '1 1 auto';
+            arriba.insertBefore(grupo, etqBuscar);
+            grupo.appendChild(etqBuscar);
+            grupo.appendChild(botonExcel(function () {
+                window.FaraExcel.descargar(tabla, visibles(), nombreExcel(tabla));
+            }));
+        }
 
         var abajo = crear('div', 'fara-tabla-bottom');
         var info = crear('span', 'fara-tabla-info');
@@ -161,7 +206,26 @@
         pintar();
     }
 
-    function todo() { document.querySelectorAll('table[data-fara-tabla]').forEach(iniciar); }
+    // Tablas normales con data-fara-excel (sin data-fara-tabla): botón Excel arriba, a la derecha.
+    function iniciarExcelSimple(tabla) {
+        if (tabla.dataset.faraExcelListo || !puedeExcel(tabla)) return;
+        tabla.dataset.faraExcelListo = '1';
+        var barra = crear('div', 'fara-excel-barra');
+        barra.style.display = 'flex';
+        barra.style.justifyContent = 'flex-end';
+        barra.style.marginBottom = '.5rem';
+        barra.appendChild(botonExcel(function () {
+            window.FaraExcel.descargar(tabla, null, nombreExcel(tabla));
+        }));
+        var ref = tabla;
+        if (tabla.parentNode.classList && tabla.parentNode.classList.contains('table-responsive')) ref = tabla.parentNode;
+        ref.parentNode.insertBefore(barra, ref);
+    }
+
+    function todo() {
+        document.querySelectorAll('table[data-fara-tabla]').forEach(iniciar);
+        document.querySelectorAll('table[data-fara-excel]:not([data-fara-tabla])').forEach(iniciarExcelSimple);
+    }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', todo);
     else todo();
 })();

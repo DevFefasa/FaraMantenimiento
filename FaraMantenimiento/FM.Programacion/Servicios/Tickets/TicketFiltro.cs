@@ -58,5 +58,9 @@ public class TicketAccionesDisponibles
     // Materiales → Compras (mig 141). Callers: TicketServicio.CalcularAcciones; Views/Tickets/Detalle.
     // User: "Botón en el ticket Enviar a compras" / "Compras sube la orden de venta".
     public bool PuedeEnviarCompras { get; set; }
+    /// <summary>Ya se envió a Compras y no hay reenvío autorizado (mig 162): el botón sale bloqueado.</summary>
+    public bool ComprasBloqueado { get; set; }
+    public bool PuedeAutorizarReenvioCompras { get; set; }
+    public FM.OrigenDatos.Modelos.Tickets.TicketComprasEstadoModelo? ComprasEstado { get; set; }
     public bool PuedeSubirOrdenCompra { get; set; }
 }
