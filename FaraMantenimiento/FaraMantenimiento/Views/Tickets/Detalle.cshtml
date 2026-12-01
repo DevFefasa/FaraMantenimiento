@@ -9,6 +9,13 @@
     var sem = (t.FcSemaforoSla ?? "VERDE").ToLowerInvariant();
     static string ColorSeguro(string? c) =>
         !string.IsNullOrWhiteSpace(c) && System.Text.RegularExpressions.Regex.IsMatch(c, "^#[0-9a-fA-F]{3,8}$") ? c : "#6c757d";
+    // Tipo para el visor (fara-visor.js), por extensión igual que la descarga; null = archivo que se descarga (PDF, Word…).
+    static string? TipoVisor(string? nombre) => System.IO.Path.GetExtension(nombre ?? "").ToLowerInvariant() switch
+    {
+        ".jpg" or ".jpeg" or ".png" or ".gif" or ".webp" => "imagen",
+        ".mp4" or ".mov" or ".webm" => "video",
+        _ => null
+    };
     var puedeEvidencia = ViewBag.PuedeEvidencia is true;
     // La ejecución es un solo resumen por ticket: "Registrar" si está vacío, "Editar" si ya tiene datos.
     var tieneEjecucion = t.FdFechaInicio.HasValue || t.FdFechaFin.HasValue || t.FnHorasTrabajadas.HasValue
@@ -161,7 +168,7 @@
                             @if (!string.IsNullOrWhiteSpace(p.FcDescripcion)) { <div style="white-space:pre-wrap">@p.FcDescripcion</div> }
                             @if (p.FiAdjuntoId.HasValue)
                             {
-                                <a href="/Adjuntos/Ver/@p.FiAdjuntoId" target="_blank" rel="noopener"><i class="ti ti-paperclip me-1"></i>@(p.FcAdjuntoNombre ?? "Cotización")</a>
+                                <a href="/Adjuntos/Ver/@p.FiAdjuntoId" target="_blank" rel="noopener" data-fara-foto="@TipoVisor(p.FcAdjuntoNombre)" data-nombre="@p.FcAdjuntoNombre"><i class="ti ti-paperclip me-1"></i>@(p.FcAdjuntoNombre ?? "Cotización")</a>
                             }
                             <div class="text-muted">Enviado por @(p.FcCreadoPorNombre ?? "—") el @p.FdCreado.ToString("dd/MM/yyyy HH:mm")</div>
                             @if (p.FdDecision.HasValue)
@@ -255,7 +262,7 @@
             }
         </div>
 
-        <div class="card admin-surface card-body mb-3">
+        <div class="card admin-surface card-body mb-3" data-fara-galeria>
             <h2 class="fs-6 mb-2">Adjuntos</h2>
             @{
                 var etapas = new[] { ("SOLICITUD", "Solicitud"), ("ANTES", "Antes"), ("DESPUES", "Después"), ("COTIZACION", "Cotización del proveedor"), ("COMPRA", "Orden de compra") };
@@ -269,10 +276,32 @@
                     <div class="row g-2 mb-2">
                         @foreach (var ad in grupo)
                         {
+                            var urlAdj = Url.Action("Ver", "Adjuntos", new { id = ad.FiId });
+                            var visor = TipoVisor(ad.FcNombreOriginal);
                             <div class="col-6 col-md-4">
-                                <a href="/Adjuntos/Ver/@ad.FiId" target="_blank" class="d-block border rounded p-2 small">
-                                    <span class="fara-badge">@ad.FcEtapa</span><br />@ad.FcNombreOriginal
-                                </a>
+                                @if (visor == null)
+                                {
+                                    <a href="@urlAdj" target="_blank" class="d-block border rounded p-2 small h-100 text-break">
+                                        <i class="ti ti-file fs-4" aria-hidden="true"></i><br />@ad.FcNombreOriginal
+                                    </a>
+                                }
+                                else
+                                {
+                                    <a href="@urlAdj" class="d-block border rounded overflow-hidden small h-100" data-fara-foto="@visor" data-nombre="@ad.FcNombreOriginal" title="Ver @ad.FcNombreOriginal">
+                                        <span class="ratio ratio-4x3 d-block bg-body-secondary">
+                                            @if (visor == "imagen")
+                                            {
+                                                <img src="@urlAdj" alt="@ad.FcNombreOriginal" loading="lazy" class="w-100 h-100 object-fit-cover" />
+                                            }
+                                            else
+                                            {
+                                                <video src="@(urlAdj)#t=0.1" muted playsinline preload="metadata" tabindex="-1" class="w-100 h-100 object-fit-cover"></video>
+                                                <span class="fara-foto-play"><i class="ti ti-player-play" aria-hidden="true"></i></span>
+                                            }
+                                        </span>
+                                        <span class="d-block text-truncate px-2 py-1">@ad.FcNombreOriginal</span>
+                                    </a>
+                                }
                             </div>
                         }
                     </div>
@@ -722,7 +751,7 @@
         {
             <p class="mb-1"><strong>@Lps(pend.FnMonto)</strong> · @(pend.FcProveedorNombre ?? "Proveedor")</p>
             @if (!string.IsNullOrWhiteSpace(pend.FcDescripcion)) { <p class="small mb-1" style="white-space:pre-wrap">@pend.FcDescripcion</p> }
-            @if (pend.FiAdjuntoId.HasValue) { <p class="small"><a href="/Adjuntos/Ver/@pend.FiAdjuntoId" target="_blank" rel="noopener"><i class="ti ti-paperclip me-1"></i>Ver cotización</a></p> }
+            @if (pend.FiAdjuntoId.HasValue) { <p class="small"><a href="/Adjuntos/Ver/@pend.FiAdjuntoId" target="_blank" rel="noopener" data-fara-foto="@TipoVisor(pend.FcAdjuntoNombre)" data-nombre="@pend.FcAdjuntoNombre"><i class="ti ti-paperclip me-1"></i>Ver cotización</a></p> }
         }
         <p class="small mb-2">
             Nivel actual: <strong>@(a.PresupuestoNivelActualNombre ?? "—")</strong> ·

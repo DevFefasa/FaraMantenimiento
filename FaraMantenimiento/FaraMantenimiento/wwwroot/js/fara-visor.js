@@ -5,7 +5,7 @@
  */
 (function () {
     'use strict';
-    var el, pista, tira, items = [], actual = -1, ancho = 0, enHistorial = false;
+    var el, pista, tira, items = [], actual = -1, ancho = 0, enHistorial = false, previo = null;
     var suave = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function nodo(tag, clase) {
@@ -57,6 +57,7 @@
             actual = -1;
             ancho = 0;
             if (enHistorial) { enHistorial = false; history.back(); }
+            volver();
         });
         window.addEventListener('popstate', function () {
             if (!enHistorial) return;
@@ -67,6 +68,13 @@
         el.addEventListener('shown.bs.modal', function () {
             if (!enHistorial) bootstrap.Modal.getOrCreateInstance(el).hide();
         });
+    }
+
+    // Si se abrió desde otro modal, se vuelve a él.
+    function volver() {
+        var p = previo;
+        previo = null;
+        if (p) bootstrap.Modal.getOrCreateInstance(p).show();
     }
 
     function cargar(i) {
@@ -122,9 +130,18 @@
         });
         tira.classList.toggle('d-none', items.length < 2);
         marcar(inicio);
-        bootstrap.Modal.getOrCreateInstance(el).show();
         history.pushState({ faraVisor: 1 }, '');
         enHistorial = true;
+        // Dos modales abiertos se pelean el foco: el otro se oculta mientras se ve la foto.
+        previo = document.querySelector('.modal.show');
+        if (!previo) { bootstrap.Modal.getOrCreateInstance(el).show(); return; }
+        previo.addEventListener('hidden.bs.modal', function () {
+            setTimeout(function () {
+                if (enHistorial) bootstrap.Modal.getOrCreateInstance(el).show();
+                else volver();
+            });
+        }, { once: true });
+        bootstrap.Modal.getOrCreateInstance(previo).hide();
     }
 
     document.addEventListener('click', function (e) {
