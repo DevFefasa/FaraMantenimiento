@@ -67,8 +67,8 @@
     /** Devuelve '' si se puede usar; si no, la explicación para el usuario. */
     function impedimento() {
         if (!window.isSecureContext) {
-            return Promise.resolve('Los biométricos necesitan una conexión segura (HTTPS). Está entrando por una dirección sin HTTPS; ' +
-                'use la dirección https:// del sistema.');
+            // Sin HTTPS el navegador no los permite; al usuario solo se le dice que no están disponibles.
+            return Promise.resolve('El ingreso con biométricos no está disponible en este momento.');
         }
         if (!window.PublicKeyCredential || !navigator.credentials) {
             return Promise.resolve('Este navegador no permite usar biométricos. Use Chrome, Edge o Safari actualizado.');

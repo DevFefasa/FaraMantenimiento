@@ -252,12 +252,7 @@ public class TicketsController : Controller
         LimitesAdjuntos();
         ViewBag.PuedeEvidencia = TicketServicio.PuedeCargarEvidencia(RolCodigo);
         if (string.Equals(det.Ticket.FcEstadoCodigo, EstadosTicket.Resuelto, StringComparison.OrdinalIgnoreCase))
-        {
-            // Aviso "si no responde en N días el ticket se cierra solo" (parámetro DIAS_CIERRE_AUTOMATICO).
-            var par = await _catalogos.ParametroListarAsync(true, ct);
-            var dias = par.FbSucces ? par.Datos.FirstOrDefault(p => p.FcClave == "DIAS_CIERRE_AUTOMATICO")?.FcValor : null;
-            if (int.TryParse(dias, out var n) && n > 0) ViewBag.DiasCierreAutomatico = n;
-        }
+            ViewBag.DiasCierreAutomatico = await DiasCierreAutomaticoAsync(ct);
         if (TicketServicio.PuedeCambiarRecordatorioSla(RolCodigo))
             ViewBag.RecordatorioSla = await _tickets.ObtenerRecordatorioSlaAsync(id, ct);
         var adj =await _tickets.ListarAdjuntosAsync(id, null, UsuarioId, RolCodigo, ct);
@@ -401,6 +396,37 @@ public class TicketsController : Controller
     {
         var resp = await _tickets.EliminarMaterialAsync(materialId, id, UsuarioId, RolCodigo, ct);
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
+    }
+
+    /// <summary>Pantalla de la encuesta: qué se pidió, qué se hizo, fotos y respuesta. Quien no puede responder va al detalle.</summary>
+    [HttpGet]
+    public async Task<IActionResult> Encuesta(int id, CancellationToken ct)
+    {
+        var (det, acciones) = await _tickets.ObtenerAsync(id, UsuarioId, RolCodigo, ct);
+        if (!det.Cabecera.FbSucces || det.Ticket == null)
+        {
+            TempData["Error"] = det.Cabecera.FcMensaje;
+            return RedirectToAction(nameof(Index));
+        }
+        if (!acciones.PuedeEncuesta) return RedirectToAction(nameof(Detalle), new { id });
+
+        ViewData["Title"] = "Encuesta " + det.Ticket.FcNumero;
+        ViewBag.DiasCierreAutomatico = await DiasCierreAutomaticoAsync(ct);
+        var adj = await _tickets.ListarAdjuntosAsync(id, null, UsuarioId, RolCodigo, ct);
+        return View(new TicketDetalleViewModel
+        {
+            Ticket = det.Ticket,
+            Acciones = acciones,
+            Adjuntos = adj.FbSucces ? adj.Datos : new List<AdjuntoModelo>()
+        });
+    }
+
+    /// <summary>Aviso "si no responde en N días el ticket se cierra solo" (parámetro DIAS_CIERRE_AUTOMATICO).</summary>
+    private async Task<int?> DiasCierreAutomaticoAsync(CancellationToken ct)
+    {
+        var par = await _catalogos.ParametroListarAsync(true, ct);
+        var dias = par.FbSucces ? par.Datos.FirstOrDefault(p => p.FcClave == "DIAS_CIERRE_AUTOMATICO")?.FcValor : null;
+        return int.TryParse(dias, out var n) && n > 0 ? n : null;
     }
 
     [HttpPost, ValidateAntiForgeryToken]

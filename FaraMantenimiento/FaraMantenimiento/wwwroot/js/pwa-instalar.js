@@ -6,7 +6,7 @@
  *   [data-fara-instalar]          botón/enlace que instala (se oculta solo si la app ya está instalada).
  *   #faraInstalarAviso            tarjeta del login: visible si la app no está instalada.
  *   [data-fara-instalar-cerrar]   "Ahora no" (oculta la tarjeta en esta sesión del navegador).
- * Sin beforeinstallprompt, "Instalar" muestra los pasos según el navegador; sin HTTPS explica que hace falta.
+ * Sin beforeinstallprompt, "Instalar" muestra los pasos según el navegador; sin HTTPS avisa que no está disponible.
  * Se carga en <head> para no perder el evento beforeinstallprompt. Registra el service worker.
  */
 (function (window, document) {
@@ -52,7 +52,7 @@
         aviso.hidden = !visible || cerradoEnSesion();
         var txt = aviso.querySelector('[data-fara-instalar-texto]');
         if (!txt) return;
-        if (!window.isSecureContext) txt.textContent = 'Para instalarla hace falta entrar por HTTPS.';
+        if (!window.isSecureContext) txt.textContent = 'La instalación no está disponible en este momento.';
         else if (/^(localhost|127\.0\.0\.1)$/i.test(location.hostname)) {
             txt.textContent = 'Está en localhost: la app instalada abrirá localhost. Para el teléfono, instale desde la dirección pública.';
         }
@@ -88,9 +88,8 @@
         if (!window.Swal) return;
         if (!window.isSecureContext) {
             Swal.fire({
-                icon: 'info', title: 'Se necesita HTTPS',
-                text: 'Está entrando por una dirección sin HTTPS y el navegador no permite instalar la aplicación. ' +
-                    'Entre por la dirección https:// del sistema e intente de nuevo.',
+                icon: 'info', title: 'No disponible',
+                text: 'La instalación no está disponible en este momento.',
                 confirmButtonText: 'Entendido'
             });
             return;

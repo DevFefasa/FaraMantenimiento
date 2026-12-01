@@ -9,13 +9,7 @@
     var sem = (t.FcSemaforoSla ?? "VERDE").ToLowerInvariant();
     static string ColorSeguro(string? c) =>
         !string.IsNullOrWhiteSpace(c) && System.Text.RegularExpressions.Regex.IsMatch(c, "^#[0-9a-fA-F]{3,8}$") ? c : "#6c757d";
-    // Tipo para el visor (fara-visor.js), por extensión igual que la descarga; null = archivo que se descarga (PDF, Word…).
-    static string? TipoVisor(string? nombre) => System.IO.Path.GetExtension(nombre ?? "").ToLowerInvariant() switch
-    {
-        ".jpg" or ".jpeg" or ".png" or ".gif" or ".webp" => "imagen",
-        ".mp4" or ".mov" or ".webm" => "video",
-        _ => null
-    };
+    string? TipoVisor(string? nombre) => FaraMantenimiento.Helpers.VisorAdjunto.Tipo(nombre);
     var puedeEvidencia = ViewBag.PuedeEvidencia is true;
     // La ejecución es un solo resumen por ticket: "Registrar" si está vacío, "Editar" si ya tiene datos.
     var tieneEjecucion = t.FdFechaInicio.HasValue || t.FdFechaFin.HasValue || t.FnHorasTrabajadas.HasValue
@@ -64,6 +58,16 @@
     </div>
 </div>
 
+@if (a.PuedeEncuesta)
+{
+    <div class="card admin-surface card-body border-success mb-3 d-flex flex-column flex-sm-row gap-3 align-items-sm-center">
+        <div class="flex-grow-1">
+            <h2 class="fs-6 mb-1">¿El trabajo quedó bien?</h2>
+            <p class="mb-0 small text-muted">Mantenimiento marcó el ticket como resuelto. Responda una encuesta corta para cerrarlo o reabrirlo.@(diasCierre is > 0 ? $" Si no responde en {diasCierre} día{(diasCierre == 1 ? "" : "s")}, se cierra solo." : "")</p>
+        </div>
+        <a class="btn btn-success flex-shrink-0 d-inline-flex align-items-center justify-content-center" href="/Tickets/Encuesta/@t.FiId" style="min-height:48px"><i class="ti ti-star me-1" aria-hidden="true"></i>Responder encuesta</a>
+    </div>
+}
 <div class="row g-3">
     <div class="col-12 col-lg-8">
         <div class="card admin-surface card-body mb-3">
@@ -276,33 +280,7 @@
                     <div class="row g-2 mb-2">
                         @foreach (var ad in grupo)
                         {
-                            var urlAdj = Url.Action("Ver", "Adjuntos", new { id = ad.FiId });
-                            var visor = TipoVisor(ad.FcNombreOriginal);
-                            <div class="col-6 col-md-4">
-                                @if (visor == null)
-                                {
-                                    <a href="@urlAdj" target="_blank" class="d-block border rounded p-2 small h-100 text-break">
-                                        <i class="ti ti-file fs-4" aria-hidden="true"></i><br />@ad.FcNombreOriginal
-                                    </a>
-                                }
-                                else
-                                {
-                                    <a href="@urlAdj" class="d-block border rounded overflow-hidden small h-100" data-fara-foto="@visor" data-nombre="@ad.FcNombreOriginal" title="Ver @ad.FcNombreOriginal">
-                                        <span class="ratio ratio-4x3 d-block bg-body-secondary">
-                                            @if (visor == "imagen")
-                                            {
-                                                <img src="@urlAdj" alt="@ad.FcNombreOriginal" loading="lazy" class="w-100 h-100 object-fit-cover" />
-                                            }
-                                            else
-                                            {
-                                                <video src="@(urlAdj)#t=0.1" muted playsinline preload="metadata" tabindex="-1" class="w-100 h-100 object-fit-cover"></video>
-                                                <span class="fara-foto-play"><i class="ti ti-player-play" aria-hidden="true"></i></span>
-                                            }
-                                        </span>
-                                        <span class="d-block text-truncate px-2 py-1">@ad.FcNombreOriginal</span>
-                                    </a>
-                                }
-                            </div>
+                            <div class="col-6 col-md-4"><partial name="_AdjuntoMosaico" model="ad" /></div>
                         }
                     </div>
                 }
@@ -353,47 +331,8 @@
             }
         </div>
 
-        @* RESUELTO: encuesta mig 132. Conforme→cierra; No→reabre el mismo ticket; sin respuesta→conforme automática. *@
-        @if (a.PuedeEncuesta)
-        {
-            <div class="card admin-surface card-body mb-3 border-success fara-validar" id="cardValidar">
-                <h2 class="h5 mb-1">Encuesta de satisfacción</h2>
-                <p class="mb-3">Mantenimiento marcó el ticket como resuelto. Califique y diga si quedó bien. Si responde que no, <strong>se reabre este mismo ticket</strong> para que Mantenimiento lo atienda de nuevo.</p>
-                <form id="formEncuesta" class="m-0">
-                    <div class="row g-2 mb-3">
-                        <div class="col-12 col-sm-6">
-                            <input type="radio" class="btn-check" name="conforme" id="conformeSi" value="true" autocomplete="off" />
-                            <label class="btn btn-outline-success w-100 fara-btn-validar" for="conformeSi"><i class="ti ti-circle-check fs-5 me-1"></i>Sí, quedó bien</label>
-                        </div>
-                        <div class="col-12 col-sm-6">
-                            <input type="radio" class="btn-check" name="conforme" id="conformeNo" value="false" autocomplete="off" />
-                            <label class="btn btn-outline-danger w-100 fara-btn-validar" for="conformeNo"><i class="ti ti-circle-x fs-5 me-1"></i>No, sigue el problema</label>
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <span class="form-label d-block" id="lblEstrellas">Califique la atención (1 a 5 estrellas)</span>
-                        <div class="d-flex gap-1 flex-wrap" id="estrellas" role="radiogroup" aria-labelledby="lblEstrellas">
-                            @for (var i = 1; i <= 5; i++)
-                            {
-                                <button type="button" class="fara-estrella btn-estrella" data-val="@i" role="radio" aria-checked="false" aria-label="@i de 5">★</button>
-                            }
-                            <span class="ms-2 align-self-center small text-muted" id="txtEstrellas"></span>
-                        </div>
-                        <input type="hidden" name="calificacion" id="calificacion" value="0" />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label" for="txtValidar" id="lblComentarioValidar">Comentario (opcional)</label>
-                        <textarea name="comentario" id="txtValidar" class="form-control" rows="2" placeholder="Cuéntenos cómo quedó el trabajo"></textarea>
-                    </div>
-                    <button class="btn btn-success" id="btnValidar" style="min-height:44px">Enviar encuesta</button>
-                </form>
-                @if (diasCierre is > 0)
-                {
-                    <p class="small text-muted mb-0 mt-3"><i class="ti ti-clock me-1"></i>Si no responde en @diasCierre día@(diasCierre == 1 ? "" : "s"), el ticket se cierra automáticamente y la encuesta queda como conforme (automática).</p>
-                }
-            </div>
-        }
-        else if (esResuelto)
+        @* RESUELTO: la encuesta (mig 132) está en su propia pantalla: Tickets/Encuesta. *@
+        @if (esResuelto && !a.PuedeEncuesta)
         {
             <div class="alert alert-info d-flex align-items-center gap-2 mb-3" role="status">
                 <i class="ti ti-hourglass fs-5"></i>
@@ -415,6 +354,7 @@
         <div class="card admin-surface card-body mb-3 fara-acciones-ticket">
             <h2 class="fs-6 mb-2">Acciones</h2>
             <div class="d-grid gap-2">
+                @if (a.PuedeEncuesta) { <a class="btn btn-success d-inline-flex align-items-center justify-content-center" href="/Tickets/Encuesta/@t.FiId" style="min-height:40px">Responder encuesta</a> }
                 @if (a.PuedeEvaluar) { <button type="button" class="btn btn-outline-primary js-estado" data-estado="EN_EVALUACION" style="min-height:40px">Pasar a evaluación</button> }
                 @if (a.PuedeAprobar)
                 {
@@ -461,7 +401,7 @@
                     }
                 }
                 @if (a.PuedeCerrar) { <button type="button" class="btn btn-dark js-estado" data-estado="CERRADO" style="min-height:40px">Cerrar</button> }
-                @if (!(a.PuedeEvaluar || a.PuedeAprobar || a.PuedeRechazar || a.PuedeCambiarPrioridad || a.PuedeAsignar || a.PuedeIniciar || a.PuedePonerEspera || a.PuedeSalirEspera || a.PuedeEjecucion || a.PuedeMateriales || a.PuedeResolver || a.PuedeCerrar || a.PuedePresupuesto || a.PuedeDecidirPresupuesto || a.PuedeEnviarCompras))
+                @if (!(a.PuedeEvaluar || a.PuedeAprobar || a.PuedeRechazar || a.PuedeCambiarPrioridad || a.PuedeAsignar || a.PuedeIniciar || a.PuedePonerEspera || a.PuedeSalirEspera || a.PuedeEjecucion || a.PuedeMateriales || a.PuedeResolver || a.PuedeCerrar || a.PuedePresupuesto || a.PuedeDecidirPresupuesto || a.PuedeEnviarCompras || a.PuedeEncuesta))
                 {
                     <p class="small text-muted mb-0">No tiene acciones pendientes en el estado "@t.FcEstadoNombre".</p>
                 }
@@ -1140,35 +1080,6 @@
         ajaxPost('/Tickets/Comentario', {
             id:id, comentario: this.comentario.value, interno: $('#interno').is(':checked')
         }).then(reloadOk);
-    });
-    // Encuesta (mig 132): estrellas + conforme; "No" exige comentario y REABRE el mismo ticket (no crea uno nuevo).
-    var textosEstrella = ['', 'Muy mala', 'Mala', 'Regular', 'Buena', 'Excelente'];
-    function pintarEstrellas(v){
-        $('.btn-estrella').each(function(){
-            var on = $(this).data('val') <= v;
-            $(this).toggleClass('activa', on).attr('aria-checked', $(this).data('val') == v ? 'true' : 'false');
-        });
-        $('#txtEstrellas').text(v ? textosEstrella[v] : '');
-    }
-    $('.btn-estrella').on('click', function(){
-        var v = $(this).data('val'); $('#calificacion').val(v); pintarEstrellas(v);
-    });
-    $('input[name="conforme"]').on('change', function(){
-        var no = $('#conformeNo').is(':checked');
-        $('#lblComentarioValidar').text(no ? 'Qué sigue fallando (obligatorio)' : 'Comentario (opcional)');
-        $('#txtValidar').prop('required', no).attr('placeholder', no ? 'Describa qué sigue mal; se reabre este mismo ticket' : 'Cuéntenos cómo quedó el trabajo');
-        $('#btnValidar').text(no ? 'Reabrir ticket (mismo)' : 'Enviar encuesta')
-            .toggleClass('btn-success', !no).toggleClass('btn-danger', no);
-    });
-    $('#formEncuesta').on('submit', function(e){
-        e.preventDefault();
-        var sel = $('input[name="conforme"]:checked').val();
-        var cal = parseInt($('#calificacion').val() || '0', 10);
-        var com = (this.comentario.value || '').trim();
-        if (!sel) { FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'Indique si el trabajo quedó bien o si sigue el problema.' }); return; }
-        if (!cal) { FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'Seleccione una calificación de 1 a 5 estrellas.' }); return; }
-        if (sel === 'false' && !com) { FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'Escriba qué sigue fallando; se reabrirá este mismo ticket.' }); $('#txtValidar').trigger('focus'); return; }
-        ajaxPost('/Tickets/Encuesta', { id:id, calificacion:cal, conforme: sel === 'true', comentario: com }).then(reloadOk);
     });
     // Dropzone: sube los archivos uno por uno (el servidor valida cada uno) y muestra un resumen.
     $('#formAdjunto').on('submit', function(e){

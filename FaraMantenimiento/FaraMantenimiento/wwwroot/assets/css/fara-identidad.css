@@ -1691,6 +1691,7 @@ html[data-bs-theme][data-color-theme="Blue_Theme"] .form-check-input:focus {
 }
 .fara-estrella.activa { color: #f59e0b; }
 .fara-estrella:hover, .fara-estrella:focus-visible { transform: scale(1.12); outline: none; }
+@media (min-width: 992px) { .fara-encuesta-fija { position: sticky; top: 90px; } }
 .fara-btn-validar { min-height: 56px; font-size: 1rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
 @media (max-width: 575.98px) {
   .fara-estrella { font-size: 1.75rem; min-width: 40px; padding: 0; }

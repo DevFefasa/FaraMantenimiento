@@ -1,0 +1,29 @@
+@model FM.OrigenDatos.Modelos.Adjunto.AdjuntoModelo
+@* Un adjunto del ticket: foto o video con miniatura (abre fara-visor.js) o archivo que se descarga. Usado en Detalle y Encuesta. *@
+@{
+    var url = Url.Action("Ver", "Adjuntos", new { id = Model.FiId });
+    var visor = FaraMantenimiento.Helpers.VisorAdjunto.Tipo(Model.FcNombreOriginal);
+}
+@if (visor == null)
+{
+    <a href="@url" target="_blank" class="d-block border rounded p-2 small h-100 text-break">
+        <i class="ti ti-file fs-4" aria-hidden="true"></i><br />@Model.FcNombreOriginal
+    </a>
+}
+else
+{
+    <a href="@url" class="d-block border rounded overflow-hidden small h-100" data-fara-foto="@visor" data-nombre="@Model.FcNombreOriginal" title="Ver @Model.FcNombreOriginal">
+        <span class="ratio ratio-4x3 d-block bg-body-secondary">
+            @if (visor == "imagen")
+            {
+                <img src="@url" alt="@Model.FcNombreOriginal" loading="lazy" class="w-100 h-100 object-fit-cover" />
+            }
+            else
+            {
+                <video src="@(url)#t=0.1" muted playsinline preload="metadata" tabindex="-1" class="w-100 h-100 object-fit-cover"></video>
+                <span class="fara-foto-play"><i class="ti ti-player-play" aria-hidden="true"></i></span>
+            }
+        </span>
+        <span class="d-block text-truncate px-2 py-1">@Model.FcNombreOriginal</span>
+    </a>
+}

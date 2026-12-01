@@ -185,6 +185,8 @@ public static class PlantillaCorreo
                 intro = "El equipo de mantenimiento marcó el trabajo como terminado. Ingrese para validarlo y responder la encuesta de satisfacción; si no lo valida, el ticket se cerrará automáticamente.";
                 asunto = $"Ticket {t.FcNumero} resuelto: valide el trabajo";
                 boton = "Validar y calificar";
+                // Directo a la encuesta; quien no puede responderla es enviado al detalle.
+                url = url.Replace("/Tickets/Detalle/", "/Tickets/Encuesta/");
                 Motivo("Comentario", extra, rojo: false);
                 break;
             case EventosCorreo.TicketCerrado:

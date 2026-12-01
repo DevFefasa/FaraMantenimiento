@@ -1,0 +1,143 @@
+@model FaraMantenimiento.ViewModels.Tickets.TicketDetalleViewModel
+@using FaraMantenimiento.Helpers
+@{
+    // Encuesta del solicitante (mig 132): conforme cierra el ticket; "No" reabre el mismo. Solo llega aquí quien puede responder.
+    var t = Model.Ticket;
+    ViewData["SinTarjeta"] = true;
+    var diasCierre = ViewBag.DiasCierreAutomatico as int?;
+    var responsable = t.FcTipoResponsable == "INTERNO" ? t.FcTecnicoNombre : (t.FcProveedorNombre ?? t.FcProveedorSapNombre);
+    var etapas = new[] { ("DESPUES", "Cómo quedó"), ("ANTES", "Antes del trabajo"), ("SOLICITUD", "Lo que usted envió") };
+    var fotos = Model.Adjuntos.Where(x => VisorAdjunto.Tipo(x.FcNombreOriginal) != null).ToList();
+    var lugar = string.Join(" · ", new[] { t.FcSucursalNombre, t.FcUbicacionNombre ?? t.FcUbicacionDetalle, t.FcActivoNombre }.Where(x => !string.IsNullOrWhiteSpace(x)));
+}
+@Html.AntiForgeryToken()
+
+<div class="admin-page" data-page="tickets-encuesta">
+<div class="admin-page-toolbar">
+    <div class="admin-page-toolbar__title">
+        <h1 class="fs-5 mb-1">Encuesta de satisfacción</h1>
+        <p class="text-muted mb-0">@t.FcNumero · @lugar</p>
+    </div>
+    <div class="admin-page-toolbar__actions">
+        <a class="btn btn-outline-secondary btn-sm admin-cta" href="/Tickets/Detalle/@t.FiId" style="min-height:40px">Ver ticket completo</a>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-lg-7">
+        <div class="card admin-surface card-body mb-3">
+            <h2 class="fs-6 mb-2">Lo que usted pidió</h2>
+            <p class="mb-0" style="white-space:pre-wrap">@t.FcDescripcion</p>
+        </div>
+
+        <div class="card admin-surface card-body mb-3">
+            <h2 class="fs-6 mb-2">Lo que se hizo</h2>
+            <p class="mb-3" style="white-space:pre-wrap">@(string.IsNullOrWhiteSpace(t.FcTrabajoRealizado) ? "Mantenimiento no escribió el detalle del trabajo." : t.FcTrabajoRealizado)</p>
+            <dl class="admin-detail-grid mb-0">
+                <div><dt>Atendido por</dt><dd>@(string.IsNullOrWhiteSpace(responsable) ? "—" : responsable)</dd></div>
+                <div><dt>Solicitado</dt><dd>@t.FdFechaIngreso.ToString("dd/MM/yyyy HH:mm")</dd></div>
+                <div><dt>Terminado</dt><dd>@(t.FdFechaFin?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd></div>
+            </dl>
+        </div>
+
+        @if (fotos.Any())
+        {
+            <div class="card admin-surface card-body mb-0 mb-lg-3" data-fara-galeria>
+                <h2 class="fs-6 mb-2">Fotos y videos</h2>
+                @foreach (var (cod, titulo) in etapas)
+                {
+                    var grupo = fotos.Where(x => string.Equals(x.FcEtapa, cod, StringComparison.OrdinalIgnoreCase)).ToList();
+                    if (grupo.Count > 0)
+                    {
+                        <h3 class="h6 text-muted mt-2">@titulo</h3>
+                        <div class="row g-2 mb-2">
+                            @foreach (var ad in grupo)
+                            {
+                                <div class="col-6 col-md-4"><partial name="_AdjuntoMosaico" model="ad" /></div>
+                            }
+                        </div>
+                    }
+                }
+            </div>
+        }
+    </div>
+
+    <div class="col-12 col-lg-5">
+        <div class="card admin-surface card-body border-success fara-validar fara-encuesta-fija">
+            <h2 class="h5 mb-3">¿El trabajo quedó bien?</h2>
+            <form id="formEncuesta" class="m-0" data-id="@t.FiId">
+                <div class="row g-2 mb-3">
+                    <div class="col-12 col-sm-6 col-lg-12 col-xl-6">
+                        <input type="radio" class="btn-check" name="conforme" id="conformeSi" value="true" autocomplete="off" />
+                        <label class="btn btn-outline-success w-100 fara-btn-validar" for="conformeSi"><i class="ti ti-circle-check fs-5 me-1" aria-hidden="true"></i>Sí, quedó bien</label>
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-12 col-xl-6">
+                        <input type="radio" class="btn-check" name="conforme" id="conformeNo" value="false" autocomplete="off" />
+                        <label class="btn btn-outline-danger w-100 fara-btn-validar" for="conformeNo"><i class="ti ti-circle-x fs-5 me-1" aria-hidden="true"></i>No, sigue el problema</label>
+                    </div>
+                </div>
+                <div id="avisoReabre" class="alert alert-warning py-2 small" hidden>Se reabre este mismo ticket para que Mantenimiento lo atienda de nuevo.</div>
+                <div class="mb-3">
+                    <span class="form-label d-block" id="lblEstrellas">Califique la atención</span>
+                    <div class="d-flex gap-1 flex-wrap" id="estrellas" role="radiogroup" aria-labelledby="lblEstrellas">
+                        @for (var i = 1; i <= 5; i++)
+                        {
+                            <button type="button" class="fara-estrella btn-estrella" data-val="@i" role="radio" aria-checked="false" aria-label="@i de 5">★</button>
+                        }
+                    </div>
+                    <div class="small text-muted" id="txtEstrellas" aria-live="polite">De 1 a 5 estrellas</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="txtValidar" id="lblComentarioValidar">Comentario (opcional)</label>
+                    <textarea name="comentario" id="txtValidar" class="form-control" rows="3" placeholder="Cuéntenos cómo quedó el trabajo"></textarea>
+                </div>
+                <button class="btn btn-success w-100" id="btnValidar" style="min-height:48px">Enviar encuesta</button>
+            </form>
+            @if (diasCierre is > 0)
+            {
+                <p class="small text-muted mb-0 mt-3"><i class="ti ti-clock me-1" aria-hidden="true"></i>Si no responde en @diasCierre día@(diasCierre == 1 ? "" : "s"), el ticket se cierra automáticamente y la encuesta queda como conforme (automática).</p>
+            }
+        </div>
+    </div>
+</div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var $form = $('#formEncuesta'), id = $form.data('id'), cal = 0;
+    var textos = ['De 1 a 5 estrellas', 'Muy mala', 'Mala', 'Regular', 'Buena', 'Excelente'];
+    function error(msg) { FaraComun.mostrarMensaje({ fbSucces: false, fcMensaje: msg }); }
+
+    $('.btn-estrella').on('click', function () {
+        cal = $(this).data('val');
+        $('.btn-estrella').each(function () {
+            $(this).toggleClass('activa', $(this).data('val') <= cal).attr('aria-checked', $(this).data('val') === cal ? 'true' : 'false');
+        });
+        $('#txtEstrellas').text(textos[cal]);
+    });
+    $('input[name="conforme"]').on('change', function () {
+        var no = $('#conformeNo').is(':checked');
+        $('#avisoReabre').prop('hidden', !no);
+        $('#lblComentarioValidar').text(no ? 'Qué sigue fallando (obligatorio)' : 'Comentario (opcional)');
+        $('#txtValidar').attr('placeholder', no ? 'Describa qué sigue mal' : 'Cuéntenos cómo quedó el trabajo');
+        $('#btnValidar').text(no ? 'Reabrir ticket' : 'Enviar encuesta').toggleClass('btn-success', !no).toggleClass('btn-danger', no);
+    });
+    $form.on('submit', function (e) {
+        e.preventDefault();
+        var sel = $('input[name="conforme"]:checked').val(), com = ($('#txtValidar').val() || '').trim();
+        if (!sel) { error('Indique si el trabajo quedó bien o si sigue el problema.'); return; }
+        if (!cal) { error('Seleccione una calificación de 1 a 5 estrellas.'); return; }
+        if (sel === 'false' && !com) { error('Escriba qué sigue fallando; se reabrirá este mismo ticket.'); return; }
+        var $b = $('#btnValidar').prop('disabled', true);
+        ajaxPost('/Tickets/Encuesta', { id: id, calificacion: cal, conforme: sel === 'true', comentario: com }, { silent: true }).then(function (r) {
+            if (!(r && (r.fbSucces === true || r.fbSucces === 1))) { $b.prop('disabled', false); FaraComun.mostrarMensaje(r); return; }
+            Swal.fire({
+                icon: 'success', title: sel === 'true' ? '¡Gracias por su respuesta!' : 'Ticket reabierto',
+                text: sel === 'true' ? 'El ticket quedó cerrado.' : 'Mantenimiento lo atenderá de nuevo.', confirmButtonText: 'Aceptar'
+            }).then(function () { window.location.replace('/Tickets/Detalle/' + id); });
+        }, function (r) { $b.prop('disabled', false); FaraComun.mostrarMensaje(r); });
+    });
+})();
+</script>
+}
