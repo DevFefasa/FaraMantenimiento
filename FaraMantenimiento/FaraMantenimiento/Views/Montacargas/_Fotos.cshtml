@@ -8,7 +8,7 @@
     <div class="card admin-surface mb-3">
         <div class="card-body">
             <h2 class="h6 fw-semibold mb-3">Fotos y videos (@Model.Count)</h2>
-            <div class="row g-2">
+            <div class="row g-2" data-fara-galeria>
                 @foreach (var f in Model.OrderBy(x => x.FdCreado).ThenBy(x => x.FiId))
                 {
                     var mime = f.FcTipoMime ?? "";
@@ -17,15 +17,16 @@
                         <div class="border rounded overflow-hidden h-100 bg-body-secondary">
                             @if (mime.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
                             {
-                                <a href="@url" class="ratio ratio-4x3 d-block" title="Descargar @f.FcNombreOriginal">
+                                <a href="@url" class="ratio ratio-4x3 d-block" data-fara-foto="imagen" data-nombre="@f.FcNombreOriginal" title="Ver @f.FcNombreOriginal">
                                     <img src="@url" alt="@f.FcNombreOriginal" loading="lazy" class="w-100 h-100 object-fit-cover" />
                                 </a>
                             }
                             else if (mime.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
                             {
-                                <div class="ratio ratio-4x3">
-                                    <video src="@url" controls preload="metadata" class="w-100 h-100"></video>
-                                </div>
+                                <a href="@url" class="ratio ratio-4x3 d-block" data-fara-foto="video" data-nombre="@f.FcNombreOriginal" title="Ver @f.FcNombreOriginal">
+                                    <video src="@(url)#t=0.1" muted playsinline preload="metadata" tabindex="-1" class="w-100 h-100 object-fit-cover"></video>
+                                    <span class="fara-foto-play"><i class="ti ti-player-play" aria-hidden="true"></i></span>
+                                </a>
                             }
                             else
                             {
