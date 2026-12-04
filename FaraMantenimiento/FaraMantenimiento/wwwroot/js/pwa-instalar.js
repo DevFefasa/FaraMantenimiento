@@ -1,5 +1,5 @@
 /**
- * Instalar FaraFix como app (PWA) en Windows (Chrome/Edge), Android (Chrome) e iPhone (Safari: instrucciones).
+ * Instalar FarajFix como app (PWA) en Windows (Chrome/Edge), Android (Chrome) e iPhone (Safari: instrucciones).
  * Basado en AppNominaExternaFF (Views/Account/Login.cshtml): beforeinstallprompt + appinstalled + "Ahora no".
  *
  * Marcado:
@@ -39,7 +39,7 @@
         estado.prompt = null;
         estado.instalada = true;
         pintar();
-        if (window.FaraComun && FaraComun.toast) FaraComun.toast(true, 'FaraFix quedó instalada en este dispositivo');
+        if (window.FaraComun && FaraComun.toast) FaraComun.toast(true, 'FarajFix quedó instalada en este dispositivo');
     });
 
     function pintar() {
@@ -64,7 +64,7 @@
             return [/crios|fxios|edgios/i.test(ua) ? 'Toque el botón <strong>Compartir</strong> del navegador (o abra esta página en Safari).'
                 : 'Toque el botón <strong>Compartir</strong> <span aria-hidden="true">(cuadro con flecha ↑)</span> en la barra de Safari.',
                 'Elija <strong>"Agregar a inicio"</strong>.',
-                'Toque <strong>Agregar</strong>. FaraFix aparecerá en su pantalla de inicio.'];
+                'Toque <strong>Agregar</strong>. FarajFix aparecerá en su pantalla de inicio.'];
         }
         if (/android/i.test(ua)) {
             return ['Abra el menú <strong>⋮</strong> del navegador (Chrome o Edge).',
@@ -95,9 +95,9 @@
             return;
         }
         Swal.fire({
-            title: 'Instalar FaraFix',
+            title: 'Instalar FarajFix',
             html: '<ol class="text-start mb-0 ps-3"><li class="mb-2">' + pasos().join('</li><li class="mb-2">') + '</li></ol>' +
-                '<p class="small text-muted mt-3 mb-0">Si no aparece la opción, es posible que FaraFix ya esté instalada.</p>',
+                '<p class="small text-muted mt-3 mb-0">Si no aparece la opción, es posible que FarajFix ya esté instalada.</p>',
             confirmButtonText: 'Entendido'
         });
     }

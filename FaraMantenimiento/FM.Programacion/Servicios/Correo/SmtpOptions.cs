@@ -16,7 +16,7 @@ public sealed class SmtpOptions
     public string Usuario { get; set; } = "";
     public string Password { get; set; } = "";
     public string Remitente { get; set; } = "";
-    public string NombreRemitente { get; set; } = "FaraFix · FEFASA";
+    public string NombreRemitente { get; set; } = "FarajFix · FEFASA";
 
     /// <summary>
     /// Solo Development: TODO correo va a este buzón; sin él no se envía nada.

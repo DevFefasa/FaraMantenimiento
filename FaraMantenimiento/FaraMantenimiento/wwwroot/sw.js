@@ -1,4 +1,4 @@
-/* FaraFix PWA — cache solo assets estáticos; nunca HTML autenticado ni POST. */
+/* FarajFix PWA — cache solo assets estáticos; nunca HTML autenticado ni POST. */
 const CACHE = 'fara-static-v4';
 const CARPETAS = ['/assets/', '/css/', '/js/', '/icons/', '/lib/'];
 // Nunca pasan por la caché, aunque la ruta termine en .png o .js.

@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "FaraFix",
-  "short_name": "FaraFix",
-  "description": "FaraFix · Tickets de mantenimiento FEFASA",
+  "name": "FarajFix",
+  "short_name": "FarajFix",
+  "description": "FarajFix · Tickets de mantenimiento FEFASA",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",

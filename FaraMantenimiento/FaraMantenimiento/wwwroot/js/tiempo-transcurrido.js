@@ -1,8 +1,8 @@
 /*
- * Tiempo transcurrido legible: "1 año 2 meses 1 sem 3 d 4 h 12 min 5 s".
- * Solo muestra las unidades que no son cero (si pasó menos de una hora: minutos y segundos).
+ * Tiempo transcurrido legible: "1 año 2 meses 1 sem 3 d 4 h 12 min" (sin segundos, lo pidió Mantenimiento).
+ * Solo muestra las unidades que no son cero; con menos de un minuto dice "menos de 1 min".
  * Uso: <span class="js-transcurrido" data-desde="2026-11-23T16:58:00" [data-hasta="..."]></span>
- *  - Sin data-hasta se actualiza cada segundo (ticket abierto).
+ *  - Sin data-hasta se actualiza cada 30 s (ticket abierto).
  *  - data-ahora en <body> o en el elemento corrige la diferencia entre el reloj del servidor y el del equipo.
  */
 (function () {
@@ -34,7 +34,6 @@
         var d = Math.floor(resto / 86400); resto -= d * 86400;
         var h = Math.floor(resto / 3600); resto -= h * 3600;
         var min = Math.floor(resto / 60);
-        var s = resto - min * 60;
 
         var partes = [];
         if (anios) partes.push(plural(anios, 'año', 'años'));
@@ -43,7 +42,7 @@
         if (d) partes.push(d + ' d');
         if (h) partes.push(h + ' h');
         if (min) partes.push(min + ' min');
-        if (s || !partes.length) partes.push(s + ' s');
+        if (!partes.length) partes.push('menos de 1 min');
         return partes.join(' ');
     }
 
@@ -69,7 +68,7 @@
         iniciarDesfase(els[0]);
         els.forEach(pintar);
         var vivos = Array.prototype.filter.call(els, function (e) { return !e.getAttribute('data-hasta'); });
-        if (vivos.length) setInterval(function () { vivos.forEach(pintar); }, 1000);
+        if (vivos.length) setInterval(function () { vivos.forEach(pintar); }, 30000);
     }
 
     window.FaraTiempo = { formatear: formatear };

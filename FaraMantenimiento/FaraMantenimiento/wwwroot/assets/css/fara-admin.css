@@ -1,4 +1,4 @@
-/* FaraFix: densidad, componentes admin-* / auth-* (misma línea que AppNominaExternaFF) y tema oscuro.
+/* FarajFix: densidad, componentes admin-* / auth-* (misma línea que AppNominaExternaFF) y tema oscuro.
    Va después de fara-identidad.css, que define las variables --fara-* por tema.
    El prefijo html[data-bs-theme][data-color-theme] iguala la especificidad de la identidad. */
 
@@ -430,7 +430,8 @@ html[data-layout="vertical"] .left-sidebar { height: calc(100% - 20px); border-r
   color: var(--fara-gris);
 }
 .left-sidebar .fara-logo-full { max-height: 34px; }
-html[data-layout="vertical"] .left-sidebar .scroll-sidebar { flex: 1 1 auto; min-height: 0; height: auto !important; padding: 0 12px; }
+/* overflow: hidden → solo scrollea SimpleBar (el tema le pone overflow-y: auto y salían dos barras). */
+html[data-layout="vertical"] .left-sidebar .scroll-sidebar { flex: 1 1 auto; min-height: 0; height: auto !important; padding: 0 12px; overflow: hidden; }
 @media (min-width: 1200px) {
   .left-sidebar .brand-logo .sidebartoggler { display: none !important; }
 }

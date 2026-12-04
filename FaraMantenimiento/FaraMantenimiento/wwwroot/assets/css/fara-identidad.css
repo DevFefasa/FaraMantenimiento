@@ -1798,7 +1798,7 @@ html[data-bs-theme][data-color-theme="Blue_Theme"] .form-check-input:focus {
   .fara-alerta-punto::after { animation: none; opacity: 0; }
 }
 header.topbar .fara-alerta-sla { height: 40px !important; min-height: 40px; }
-/* Logo FaraFix (más ancho que el de FEFASA): que no se salga del menú ni del login */
+/* Logo FarajFix (más ancho que el de FEFASA): que no se salga del menú ni del login */
 .left-sidebar .fara-logo-full { max-width: 100%; height: auto; }
 .left-sidebar .brand-logo .logo-img { min-width: 0; flex: 1 1 auto; }
 

@@ -804,10 +804,10 @@ public class TicketServicio
 
         var et = AdjuntoServicio.NormalizarEtapa(string.IsNullOrWhiteSpace(etapa) ? "SOLICITUD" : etapa);
         if (et == null)
-            return new RespuestaSp { FiCodigo = 400, FcMensaje = "La etapa debe ser SOLICITUD, ANTES, DESPUES o COMPRA", FbSucces = false };
-        // Evidencia ANTES/DESPUES solo la carga mantenimiento o jefatura.
-        if ((et is "ANTES" or "DESPUES") && !PuedeCargarEvidencia(rol))
-            return Prohibido("Solo mantenimiento puede cargar evidencia ANTES/DESPUES");
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = "La etapa debe ser SOLICITUD, ANTES, DESPUES, COTIZACION o COMPRA", FbSucces = false };
+        // Evidencia ANTES/DESPUES y cotización (Registrar trabajo, reunión 2026-12-03) solo la carga mantenimiento o jefatura.
+        if ((et is "ANTES" or "DESPUES" or AdjuntoServicio.EtapaCotizacion) && !PuedeCargarEvidencia(rol))
+            return Prohibido("Solo mantenimiento puede cargar evidencia o cotizaciones");
         // Orden de compra (mig 141/142).
         if (et == AdjuntoServicio.EtapaCompra)
         {

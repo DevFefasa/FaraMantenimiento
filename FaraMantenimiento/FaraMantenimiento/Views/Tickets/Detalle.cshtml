@@ -681,6 +681,21 @@
         <div class="col-12"><label class="form-label" for="ejCausa">Causa raíz</label><textarea id="ejCausa" class="form-control" rows="2">@t.FcCausaRaiz</textarea></div>
         <div class="col-12"><label class="form-label" for="ejTrab">Trabajo realizado</label><textarea id="ejTrab" class="form-control" rows="2">@t.FcTrabajoRealizado</textarea></div>
         <div class="col-12"><label class="form-label" for="ejPrev">Acciones preventivas</label><textarea id="ejPrev" class="form-control" rows="2">@t.FcAccionesPreventivas</textarea></div>
+        @* Reunión 2026-12-03: subir la cotización aquí mismo y resolver al guardar. *@
+        <div class="col-12">
+            <label class="form-label" for="ejCotizacion">Cotización o factura (opcional)</label>
+            <input type="file" id="ejCotizacion" class="form-control" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx" />
+            <div class="form-text">Queda en Adjuntos como "Cotización del proveedor".</div>
+        </div>
+        @if (a.PuedeResolver)
+        {
+            <div class="col-12">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="ejResolver" />
+                    <label class="form-check-label" for="ejResolver">Marcar el ticket como resuelto al guardar</label>
+                </div>
+            </div>
+        }
     </div>
     <div class="modal-footer"><button class="btn btn-primary" id="btnEjecucion" style="min-height:40px">Guardar</button></div>
 </div></div></div>
@@ -1074,13 +1089,52 @@
             fechaProgramada: $('#fdProgramada').val() || null
         }).then(reloadOk);
     });
+    // Guarda el trabajo; luego sube las cotizaciones (etapa COTIZACION) y, si se marcó, resuelve el ticket.
+    function esOk(r){ return r && (r.fbSucces === true || r.fbSucces === 1); }
     $('#btnEjecucion').on('click', function(){
+        var $b = $(this).prop('disabled', true);
+        var input = $('#ejCotizacion')[0];
+        var archivos = input && input.files ? Array.prototype.slice.call(input.files) : [];
+        var resolver = $('#ejResolver').is(':checked');
+        var ultimo = null, errores = [];
         ajaxPost('/Tickets/GuardarEjecucion', {
             id:id, fechaInicio:$('#ejInicio').val(), fechaFin:$('#ejFin').val(),
             horasTrabajadas:$('#ejHoras').val(), costoManoObra:$('#ejMano').val(), costoProveedor:$('#ejProv').val(),
             diagnostico:$('#ejDiag').val(), causaRaiz:$('#ejCausa').val(),
             trabajoRealizado:$('#ejTrab').val(), accionesPreventivas:$('#ejPrev').val()
-        }).then(reloadOk);
+        }, { silent: true }).then(function(r){
+            if (!esOk(r)) { FaraComun.mostrarMensaje(r); $b.prop('disabled', false); return; }
+            ultimo = r;
+            var cadena = $.Deferred().resolve().promise();
+            archivos.forEach(function (f) {
+                cadena = cadena.then(function () {
+                    var fd = new FormData();
+                    fd.append('id', id); fd.append('etapa', 'COTIZACION'); fd.append('archivo', f);
+                    return ajaxPost('/Tickets/SubirAdjunto', fd, { silent: true }).then(function (x) {
+                        if (!esOk(x)) errores.push(f.name + ': ' + ((x && x.fcMensaje) || 'error'));
+                    }, function (x) {
+                        errores.push(f.name + ': ' + ((x && x.fcMensaje) || 'error'));
+                        return $.Deferred().resolve().promise();
+                    });
+                });
+            });
+            cadena.then(function () {
+                if (errores.length) {
+                    FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'El trabajo se guardó, pero no se subieron: ' + errores.join(' | ') });
+                    $(document).one('click', '.swal2-confirm', function () { location.reload(); });
+                    return;
+                }
+                if (!resolver) { reloadOk(ultimo); return; }
+                ajaxPost('/Tickets/CambiarEstado', { id:id, estado:'RESUELTO' }, { silent: true }).then(function (x) {
+                    if (esOk(x)) { reloadOk(x); return; }
+                    FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'El trabajo se guardó, pero no se pudo marcar resuelto: ' + ((x && x.fcMensaje) || 'error') });
+                    $(document).one('click', '.swal2-confirm', function () { location.reload(); });
+                }, function (x) {
+                    FaraComun.mostrarMensaje({ fbSucces:false, fcMensaje:'El trabajo se guardó, pero no se pudo marcar resuelto: ' + ((x && x.fcMensaje) || 'error') });
+                    $(document).one('click', '.swal2-confirm', function () { location.reload(); });
+                });
+            });
+        }, function(x){ FaraComun.mostrarMensaje(x); $b.prop('disabled', false); });
     });
     // Presupuesto del proveedor (mig 117): monto + cotización en un solo envío.
     $('#btnPresupuesto').on('click', function(){

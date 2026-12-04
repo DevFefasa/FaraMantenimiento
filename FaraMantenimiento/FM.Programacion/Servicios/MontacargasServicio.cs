@@ -499,7 +499,8 @@ public class MontacargasServicio
         _repo.UsuarioObtenerAsync(fiId, fiActorId, ct);
 
     /// <summary>Crea o edita. Crear: con contraseña (mínimo 8) o, si no, correo obligatorio para enviar una generada.
-    /// Mismo comportamiento y mensajes que SeguridadServicio.GuardarUsuarioAsync. Editar no cambia la clave.</summary>
+    /// Mismo comportamiento y mensajes que SeguridadServicio.GuardarUsuarioAsync. Editar: la clave solo cambia si se escribe
+    /// (mínimo 8) y queda con fbDebeCambiarClave = 1 (sp_montacargas_usuario_clave).</summary>
     public async Task<RespuestaSp> UsuarioGuardarAsync(int? fiId, string? fcUsuario, string? fcActiveDirectory, string? fcNombre,
         string? fcCorreo, string? fcTelefono, int fiRolId, int? fiSucursalId, string? contrasenaNueva, string? ip, int fiActorId,
         CancellationToken ct = default)
@@ -515,6 +516,8 @@ public class MontacargasServicio
 
         string? hash = null;
         string? claveGenerada = null;
+        var cambiaClave = !esNuevo && !string.IsNullOrWhiteSpace(contrasenaNueva);
+        if (cambiaClave && contrasenaNueva!.Length < 8) return Error(400, "La contraseña debe tener al menos 8 caracteres");
         if (esNuevo)
         {
             if (!string.IsNullOrWhiteSpace(contrasenaNueva))
@@ -535,6 +538,20 @@ public class MontacargasServicio
         var resp = await _repo.UsuarioGuardarAsync(fiId, userName, adName, fcNombre.Trim(), correo, fcTelefono, fiRolId, fiSucursalId,
             hash, ip, fiActorId, ct);
         if (!resp.FbSucces) return resp;
+
+        if (cambiaClave)
+        {
+            var clave = await _repo.UsuarioClaveAsync(fiId!.Value, SeguridadServicio.HashClave(contrasenaNueva!), ip, fiActorId, ct);
+            if (!clave.FbSucces)
+                return Error(clave.FiCodigo is >= 400 ? clave.FiCodigo : 500, "Los datos se guardaron, pero la contraseña no se cambió: " + clave.FcMensaje);
+            return new RespuestaSp
+            {
+                FiCodigo = 200,
+                FcMensaje = "Usuario actualizado y contraseña cambiada. Deberá cambiarla al entrar.",
+                FbSucces = true,
+                FjData = resp.FjData
+            };
+        }
 
         if (esNuevo && claveGenerada != null)
         {

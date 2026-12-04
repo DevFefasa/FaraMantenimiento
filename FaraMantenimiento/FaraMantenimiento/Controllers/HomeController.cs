@@ -12,7 +12,7 @@ public class HomeController : Controller
     [HttpGet]
     public IActionResult Index()
     {
-        // Rol solo de montacargas (operador, encargado o gerente; mig 151/157): no tiene nada más en FaraFix, va directo a su módulo.
+        // Rol solo de montacargas (operador, encargado o gerente; mig 151/157): no tiene nada más en FarajFix, va directo a su módulo.
         if (SoloMontacargas(User))
             return RedirectToAction("Index", "Montacargas");
         return View();

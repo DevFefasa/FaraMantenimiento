@@ -7,7 +7,7 @@ public class WebAuthnOptions
 
     /// <summary>Dominio sin esquema ni puerto (ej. mantenimiento.empresa.hn).</summary>
     public string ServerDomain { get; set; } = "";
-    public string ServerName { get; set; } = "FaraFix";
+    public string ServerName { get; set; } = "FarajFix";
     /// <summary>Orígenes completos permitidos (ej. https://mantenimiento.empresa.hn).</summary>
     public List<string> Origins { get; set; } = new();
 

@@ -68,14 +68,16 @@
             }
         </select>
     </div>
-    @if (esNuevo)
-    {
-        <div class="col-12 col-md-6">
-            <label class="form-label" for="mcContrasenaNueva">Contraseña</label>
-            <input id="mcContrasenaNueva" name="ContrasenaNueva" type="password" class="form-control" autocomplete="new-password" />
-            <div class="form-text">Si queda vacía se genera una aleatoria y se encola el correo de bienvenida (mín. 8 caracteres si la escribe).</div>
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="mcContrasenaNueva">@(esNuevo ? "Contraseña" : "Nueva contraseña (opcional)")</label>
+        <div class="input-group">
+            <input id="mcContrasenaNueva" name="ContrasenaNueva" type="password" class="form-control" autocomplete="new-password" minlength="8" />
+            <button type="button" class="btn btn-outline-secondary" data-password-toggle="mcContrasenaNueva" aria-label="Mostrar contraseña" title="Mostrar contraseña"><i class="ti ti-eye" aria-hidden="true"></i></button>
         </div>
-    }
+        <div class="form-text">@(esNuevo
+            ? "Mínimo 8 caracteres. Si queda vacía se genera una y se envía por correo."
+            : "Mínimo 8 caracteres. Vacía no cambia la contraseña.") El usuario deberá cambiarla al entrar.</div>
+    </div>
     <div class="col-12 d-flex flex-wrap gap-2 admin-form-actions">
         <button type="submit" class="btn btn-primary btn-sm admin-cta"><i class="ti ti-device-floppy" aria-hidden="true"></i> Guardar</button>
         <a asp-action="Usuarios" class="btn btn-outline-secondary btn-sm admin-cta" data-fara-cancelar>Cancelar</a>
