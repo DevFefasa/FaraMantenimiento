@@ -62,6 +62,15 @@
         <label class="form-label">Sucursal</label>
         <select name="fiSucursalId" id="fiSucursalId" class="form-select">
             <option value="">(Sin sucursal)</option>
+            @* Solo el encargado de montacargas: guardado como NULL = ve todas las sucursales (mig 163). *@
+            @if (!esNuevo && Model.FiSucursalId is null && FM.Programacion.Constantes.Roles.PuedeTenerTodasLasSucursales(Model.FcRolCodigo))
+            {
+                <option value="@FM.Programacion.Constantes.Roles.TodasLasSucursales" selected>Todas las sucursales (solo encargado de montacargas)</option>
+            }
+            else
+            {
+                <option value="@FM.Programacion.Constantes.Roles.TodasLasSucursales">Todas las sucursales (solo encargado de montacargas)</option>
+            }
             @foreach (var s in combos.Sucursales.Where(x => x.FcTipo == "SUCURSAL" || string.IsNullOrEmpty(x.FcTipo)))
             {
                 if (Model.FiSucursalId == s.FiId) { <option value="@s.FiId" selected>@s.FcNombre</option> }

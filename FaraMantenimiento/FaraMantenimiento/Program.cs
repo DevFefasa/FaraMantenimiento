@@ -3,6 +3,7 @@ using FaraMantenimiento.Helpers;
 using FM.Programacion.Dependencia;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -32,6 +33,28 @@ builder.Services
 
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<IClaimsTransformation, PermisosClaimsTransformation>();
+// Llaves de cifrado de cookies en disco: si IIS recicla el pool, las sesiones y formularios abiertos siguen siendo válidos.
+// En servidor: DataProtection__RutaClaves (ej. C:\documentosAdjuntos\FarajFix\claves), distinta por sitio.
+var rutaClaves = builder.Configuration["DataProtection:RutaClaves"];
+if (string.IsNullOrWhiteSpace(rutaClaves))
+    rutaClaves = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "claves");
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("FarajFix");
+string? avisoClaves = null;
+try
+{
+    // Si el pool no puede escribir en la carpeta, todas las páginas darían HTTP 500: se prueba antes de usarla.
+    Directory.CreateDirectory(rutaClaves);
+    var prueba = Path.Combine(rutaClaves, ".prueba-escritura");
+    File.WriteAllText(prueba, "");
+    File.Delete(prueba);
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(rutaClaves));
+}
+catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+{
+    avisoClaves = $"No se puede escribir en '{rutaClaves}' ({ex.Message}). Las llaves quedan en memoria: al reciclar el pool se cierran las sesiones. " +
+                  "Configure DataProtection__RutaClaves con una carpeta donde el pool tenga permiso de Modificar.";
+}
+
 builder.Services.AddAntiforgery(o =>
 {
     o.Cookie.HttpOnly = true;
@@ -59,6 +82,8 @@ builder.Services.AddRateLimiter(o =>
 });
 
 var app = builder.Build();
+if (avisoClaves != null)
+    app.Logger.LogWarning("DataProtection: {Aviso}", avisoClaves);
 
 if (!app.Environment.IsDevelopment())
 {

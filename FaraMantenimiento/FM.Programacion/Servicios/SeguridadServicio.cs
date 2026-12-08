@@ -376,7 +376,11 @@ public class SeguridadServicio
         var rol = (await _repo.ObtenerRolAsync(fiRolId, ct)).Datos.FirstOrDefault();
         if (rol == null)
             return new RespuestaSp { FiCodigo = 400, FcMensaje = "El rol no es válido", FbSucces = false };
-        if (fiSucursalId is not > 0 && FM.Programacion.Constantes.Roles.RequierenSucursal.Contains(rol.FcCodigo, StringComparer.OrdinalIgnoreCase))
+        // "Todas las sucursales" (0) solo vale para el encargado de montacargas: se guarda como NULL. Para otro rol es "sin sucursal".
+        var todas = fiSucursalId == FM.Programacion.Constantes.Roles.TodasLasSucursales
+                    && FM.Programacion.Constantes.Roles.PuedeTenerTodasLasSucursales(rol.FcCodigo);
+        if (fiSucursalId is not > 0) fiSucursalId = null;
+        if (fiSucursalId is null && !todas && FM.Programacion.Constantes.Roles.RequierenSucursal.Contains(rol.FcCodigo, StringComparer.OrdinalIgnoreCase))
             return new RespuestaSp { FiCodigo = 400, FcMensaje = $"Seleccione la sucursal: es obligatoria para el rol {rol.FcNombre}.", FbSucces = false };
 
         var esNuevo = fiId is null or <= 0;

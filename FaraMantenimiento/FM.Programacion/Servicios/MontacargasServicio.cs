@@ -506,7 +506,9 @@ public class MontacargasServicio
         CancellationToken ct = default)
     {
         if (fiRolId <= 0) return Error(400, "Seleccione un rol.");
-        if (fiSucursalId is not > 0) return Error(400, "La sucursal es obligatoria");
+        if (fiSucursalId is null or < 0) return Error(400, "La sucursal es obligatoria");
+        // 0 = "Todas las sucursales": va como NULL y el SP solo lo acepta para el encargado (mig 163).
+        if (fiSucursalId == Constantes.Roles.TodasLasSucursales) fiSucursalId = null;
 
         var esNuevo = fiId is null or <= 0;
         var userName = SeguridadServicio.NormalizarUsuario(fcUsuario);

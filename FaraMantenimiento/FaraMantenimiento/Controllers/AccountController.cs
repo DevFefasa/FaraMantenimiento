@@ -102,7 +102,9 @@ public class AccountController : Controller
         return RedirectToAction("Index", "Home");
     }
 
-    [AllowAnonymous, HttpPost, ValidateAntiForgeryToken]
+    // Sin validación antifalsificación: si la sesión ya venció, el token del formulario era del usuario
+    // anterior y fallaba con HTTP 400. Cerrar sesión no expone nada y la cookie Lax no viaja en POST de otros sitios.
+    [AllowAnonymous, HttpPost, IgnoreAntiforgeryToken]
     public async Task<IActionResult> Logout()
     {
         var fiId = AppAccess.UsuarioId(User);

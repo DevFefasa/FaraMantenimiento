@@ -55,6 +55,15 @@
         <label class="form-label" for="mcFiSucursalId">Sucursal</label>
         <select id="mcFiSucursalId" name="FiSucursalId" class="form-select" required>
             <option value="">Seleccione...</option>
+            @* Encargado sin sucursal (guardado como NULL) = ve todas. Al crear no se preselecciona. *@
+            @if (!esNuevo && Model.FiSucursalId is null)
+            {
+                <option value="@FM.Programacion.Constantes.Roles.TodasLasSucursales" selected>Todas las sucursales (solo encargado)</option>
+            }
+            else
+            {
+                <option value="@FM.Programacion.Constantes.Roles.TodasLasSucursales">Todas las sucursales (solo encargado)</option>
+            }
             @foreach (var s in sucursales)
             {
                 if (Model.FiSucursalId == s.FiId)
@@ -67,6 +76,7 @@
                 }
             }
         </select>
+        <div class="form-text">"Todas las sucursales" es para el encargado general (por ejemplo, el taller): ve las solicitudes de todas.</div>
     </div>
     <div class="col-12 col-md-6">
         <label class="form-label" for="mcContrasenaNueva">@(esNuevo ? "Contraseña" : "Nueva contraseña (opcional)")</label>
