@@ -161,6 +161,13 @@ public class MontacargasServicio
     public Task<RespuestaSp> ActivarAsync(int fiId, bool activo, int fiUsuarioId, CancellationToken ct = default) =>
         _repo.ActivarAsync(fiId, activo, fiUsuarioId, ct);
 
+    /// <summary>Sucursales del módulo en su orden (mig 164). Las inactivas van al final.</summary>
+    public async Task<List<MontacargasSucursalModelo>> SucursalesAsync(CancellationToken ct = default)
+    {
+        var r = await _repo.SucursalesAsync(ct);
+        return r.FbSucces ? r.Datos : new();
+    }
+
     public async Task<List<MontacargasOpcionModelo>> OpcionesAsync(CancellationToken ct = default)
     {
         var r = await _repo.OpcionesAsync(ct);

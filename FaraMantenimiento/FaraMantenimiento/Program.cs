@@ -62,6 +62,14 @@ builder.Services.AddAntiforgery(o =>
     o.Cookie.SecurePolicy = permitirHttp ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 });
 
+// Cookie de TempData (mensajes entre pantallas): mismas reglas que las demás (informe NemesIIS de TI, 2026-12-09).
+builder.Services.Configure<Microsoft.AspNetCore.Mvc.CookieTempDataProviderOptions>(o =>
+{
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SameSite = SameSiteMode.Lax;
+    o.Cookie.SecurePolicy = permitirHttp ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+});
+
 // Límite de intentos de login por IP (además del bloqueo por usuario en SeguridadServicio).
 builder.Services.AddRateLimiter(o =>
 {

@@ -46,7 +46,7 @@
                                       data-fara-confirmar="@(sistema && p.FbActivo ? "Esta pantalla es del sistema. Desactivarla puede afectar el menú. ¿Continuar?" : null)">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="id" value="@p.FiId" />
-                                    <input type="hidden" name="activo" value="@(!p.FbActivo)" />
+                                    <input type="hidden" name="activo" value="@(p.FbActivo ? "false" : "true")" />
                                     <button type="submit" class="btn btn-sm @(p.FbActivo ? "btn-outline-danger" : "btn-outline-success") admin-cta">
                                         @(p.FbActivo ? "Desactivar" : "Activar")
                                     </button>

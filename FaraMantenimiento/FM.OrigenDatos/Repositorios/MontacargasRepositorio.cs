@@ -56,6 +56,9 @@ public class MontacargasRepositorio
     public Task<RespuestaSp> ActivarAsync(int fiId, bool fbActivo, int fiUsuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_montacargas_activar", new { p_fiId = fiId, p_fbActivo = fbActivo ? 1 : 0, p_fiUsuarioId = fiUsuarioId }, ct);
 
+    public Task<RespuestaSp<MontacargasSucursalModelo>> SucursalesAsync(CancellationToken ct = default) =>
+        _sp.EjecutarAsync<MontacargasSucursalModelo>("sp_montacargas_sucursal_listar", null, ct);
+
     public Task<RespuestaSp<MontacargasOpcionModelo>> OpcionesAsync(CancellationToken ct = default) =>
         _sp.EjecutarAsync<MontacargasOpcionModelo>("sp_montacargas_opcion_listar", null, ct);
 

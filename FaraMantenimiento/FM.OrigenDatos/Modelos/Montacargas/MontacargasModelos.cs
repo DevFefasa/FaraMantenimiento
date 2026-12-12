@@ -212,3 +212,10 @@ public class MontacargasRegistroEntrada
     /// <summary>Respuestas: opción → BUENO/MALO/NA (checklist) o SI (zona de falla).</summary>
     public Dictionary<int, string> Respuestas { get; set; } = new();
 }
+
+/// <summary>Fila de sp_montacargas_sucursal_listar (mig 164): lista propia del módulo, ya ordenada.
+/// FbActivo = false: solo para registros/equipos viejos y filtros; no se escoge para nada nuevo.</summary>
+public class MontacargasSucursalModelo : FM.OrigenDatos.Modelos.Catalogos.CatalogoItemModelo
+{
+    public bool FbActivo { get; set; }
+}

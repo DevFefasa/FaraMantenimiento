@@ -46,7 +46,7 @@
                                     <form asp-action="ActivarRol" method="post" class="d-inline">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="id" value="@r.FiId" />
-                                        <input type="hidden" name="activo" value="@(!r.FbActivo)" />
+                                        <input type="hidden" name="activo" value="@(r.FbActivo ? "false" : "true")" />
                                         <button type="submit" class="btn btn-sm @(r.FbActivo ? "btn-outline-danger" : "btn-outline-success") admin-cta">
                                             @(r.FbActivo ? "Desactivar" : "Activar")
                                         </button>

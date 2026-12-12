@@ -61,7 +61,7 @@
                                       data-fara-confirmar="@(u.FbActivo ? "Se desactivará este usuario y no podrá entrar." : "Se activará este usuario.")">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="id" value="@u.FiId" />
-                                    <input type="hidden" name="activo" value="@(!u.FbActivo)" />
+                                    <input type="hidden" name="activo" value="@(u.FbActivo ? "false" : "true")" />
                                     <button type="submit" class="btn btn-sm @(u.FbActivo ? "btn-outline-danger" : "btn-outline-success") admin-cta">
                                         @(u.FbActivo ? "Desactivar" : "Activar")
                                     </button>

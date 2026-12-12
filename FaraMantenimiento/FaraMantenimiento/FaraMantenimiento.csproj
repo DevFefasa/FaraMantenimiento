@@ -9,6 +9,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>3f2171df-ba6a-4c40-b402-d0bb99aab203</UserSecretsId>
+    <!-- No publicar web.config: el del servidor guarda las variables de entorno y el shadow copy,
+         y al copiar uno nuevo encima se borraban (caída del 2026-12-07). Sitio nuevo: copiar el web.config de producción. -->
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
   </PropertyGroup>
 
 </Project>

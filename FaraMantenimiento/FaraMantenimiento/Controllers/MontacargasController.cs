@@ -69,6 +69,21 @@ public class MontacargasController : Controller
         };
     }
 
+    /// <summary>Lista propia del módulo, en su orden (mig 164). Filtros (incluirInactivas): todas, las inactivas marcadas.
+    /// Formularios: solo activas, más la actual del registro si quedó inactiva (para no perderla al editar).
+    /// Si la migración 164 aún no corre, usa el catálogo general.</summary>
+    private async Task<List<CatalogoItemModelo>> SucursalesModuloAsync(bool incluirInactivas, int? actualId, CancellationToken ct)
+    {
+        var lista = await _montacargas.SucursalesAsync(ct);
+        if (lista.Count == 0) return (await _catalogos.ObtenerCombosAsync(ct)).Combos.Sucursales;
+        return lista.Where(s => s.FbActivo || incluirInactivas || s.FiId == actualId)
+            .Select(s => new CatalogoItemModelo
+            {
+                FiId = s.FiId, FcCodigo = s.FcCodigo, FiRegionId = s.FiRegionId, FiOrden = s.FiOrden,
+                FcNombre = s.FbActivo ? s.FcNombre : s.FcNombre + " (inactiva)"
+            }).ToList();
+    }
+
     private static List<CatalogoItemModelo> SucursalesDelAlcance(List<CatalogoItemModelo> todas, MontacargasAlcanceModelo a) =>
         a.FiSucursalId is > 0 ? todas.Where(s => s.FiId == a.FiSucursalId).ToList() : todas;
 
@@ -87,14 +102,13 @@ public class MontacargasController : Controller
         var suc = alcance.FiSucursalId ?? sucursalId;
         var resp = await _montacargas.RegistroListarAsync(d, h, suc, montacargasId, tipo, UsuarioId, ct);
         if (ErrorDeLectura(resp) is { } err) return err;
-        var (_, combos) = await _catalogos.ObtenerCombosAsync(ct);
         var vm = new MontacargasListaViewModel
         {
             Desde = d, Hasta = h, SucursalId = suc, MontacargasId = montacargasId, Tipo = tipo,
             VeTodos = alcance.FcNivel != "PROPIOS",
             Registros = resp.FbSucces ? resp.Datos : new(),
             Equipos = (await _montacargas.ListarAsync(alcance.FiSucursalId, soloActivos: true, ct)).Datos,
-            Sucursales = SucursalesDelAlcance(combos.Sucursales, alcance)
+            Sucursales = SucursalesDelAlcance(await SucursalesModuloAsync(true, null, ct), alcance)
         };
         if (!resp.FbSucces) TempData["Error"] = resp.FcMensaje;
         return View(vm);
@@ -215,7 +229,6 @@ public class MontacargasController : Controller
         var suc = alcance.FiSucursalId ?? sucursalId;
         var resp = await _montacargas.SolicitudListarAsync(estadoId, suc, montacargasId, desde, hasta, UsuarioId, ct);
         if (ErrorDeLectura(resp) is { } err) return err;
-        var (_, combos) = await _catalogos.ObtenerCombosAsync(ct);
         var vm = new MontacargasSolicitudesViewModel
         {
             EstadoId = estadoId, SucursalId = suc, MontacargasId = montacargasId, Desde = desde, Hasta = hasta,
@@ -223,7 +236,7 @@ public class MontacargasController : Controller
             Solicitudes = resp.FbSucces ? resp.Datos : new(),
             Estados = await _montacargas.EstadosAsync(ct),
             Equipos = (await _montacargas.ListarAsync(alcance.FiSucursalId, soloActivos: false, ct)).Datos,
-            Sucursales = SucursalesDelAlcance(combos.Sucursales, alcance)
+            Sucursales = SucursalesDelAlcance(await SucursalesModuloAsync(true, null, ct), alcance)
         };
         if (!resp.FbSucces) TempData["Error"] = resp.FcMensaje;
         return View(vm);
@@ -288,8 +301,7 @@ public class MontacargasController : Controller
     {
         vm.Equipos = (await _montacargas.ListarAsync(null, soloActivos: true, ct)).Datos;
         vm.Opciones = await _montacargas.OpcionesAsync(ct);
-        var (_, combos) = await _catalogos.ObtenerCombosAsync(ct);
-        vm.Sucursales = combos.Sucursales;
+        vm.Sucursales = await SucursalesModuloAsync(false, null, ct);
         vm.OperadorNombre = NombreUsuario;
         ViewData["MaxMb"] = _tickets.MaxMbAdjunto;
         ViewData["MaxCount"] = _tickets.MaxAdjuntosPorSubida;
@@ -324,11 +336,9 @@ public class MontacargasController : Controller
     {
         var roles = await _montacargas.UsuarioRolesAsync(UsuarioId, ct);
         if (roles.FiCodigo is 401 or 403) return Forbid();
-        var (_, combos) = await _catalogos.ObtenerCombosAsync(ct);
         var vm = new MontacargasUsuarioViewModel
         {
-            Roles = roles.FbSucces ? roles.Datos : new(),
-            Sucursales = combos.Sucursales
+            Roles = roles.FbSucces ? roles.Datos : new()
         };
         if (id is > 0)
         {
@@ -348,6 +358,7 @@ public class MontacargasController : Controller
             vm.FiRolId = u.FiRolId;
             vm.FiSucursalId = u.FiSucursalId;
         }
+        vm.Sucursales = await SucursalesModuloAsync(false, vm.FiSucursalId, ct);
         ViewData["Title"] = id is > 0 ? "Editar usuario" : "Nuevo usuario";
         return Request.EsModal() ? PartialView("_FormularioUsuario", vm) : View("Usuario", vm);
     }
@@ -398,7 +409,9 @@ public class MontacargasController : Controller
     public async Task<IActionResult> CrearEquipo(CancellationToken ct)
     {
         ViewData["Title"] = "Nuevo montacargas";
-        ViewBag.Combos = (await _catalogos.ObtenerCombosAsync(ct)).Combos;
+        var combosEq = (await _catalogos.ObtenerCombosAsync(ct)).Combos;
+        combosEq.Sucursales = await SucursalesModuloAsync(false, null, ct);
+        ViewBag.Combos = combosEq;
         var vm = new MontacargasEquipoViewModel();
         return Request.EsModal() ? PartialView("_FormularioEquipo", vm) : View("FormularioEquipo", vm);
     }
@@ -414,7 +427,9 @@ public class MontacargasController : Controller
             return RedirectToAction(nameof(Equipos));
         }
         ViewData["Title"] = "Editar montacargas";
-        ViewBag.Combos = (await _catalogos.ObtenerCombosAsync(ct)).Combos;
+        var combosEq = (await _catalogos.ObtenerCombosAsync(ct)).Combos;
+        combosEq.Sucursales = await SucursalesModuloAsync(false, m.FiSucursalId, ct);
+        ViewBag.Combos = combosEq;
         var vm = new MontacargasEquipoViewModel
         {
             FiId = m.FiId, FcCodigo = m.FcCodigo, FcNombre = m.FcNombre, FiSucursalId = m.FiSucursalId,
