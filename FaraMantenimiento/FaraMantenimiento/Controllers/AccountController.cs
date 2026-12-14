@@ -23,10 +23,25 @@ public class AccountController : Controller
     private string? Ip => HttpContext.Connection.RemoteIpAddress?.ToString();
 
     [HttpGet, AllowAnonymous]
-    public IActionResult Login(string? returnUrl = null)
+    public async Task<IActionResult> Login(string? returnUrl = null, CancellationToken ct = default)
     {
         if (User.Identity?.IsAuthenticated == true)
             return RedirectToAction("Index", "Home");
+
+        // Sesión del Portal FEFASA (fefasa_sso): entra sin pedir clave si el hub lo reconoce.
+        var token = SesionCompartida.Leer(Request);
+        if (token != null)
+        {
+            var (resultado, usuario) = await _seguridad.UsuarioDesdePortalAsync(token, Ip, ct);
+            if (resultado == SeguridadServicio.ResultadoPortal.TokenInvalido)
+                SesionCompartida.Borrar(Response);
+            else if (resultado == SeguridadServicio.ResultadoPortal.Ok && usuario != null)
+            {
+                await _sesion.IniciarAsync(HttpContext, usuario, recordar: false, esLocal: false, clavePropia: true);
+                return Redirect(SesionUsuario.Destino(Url, returnUrl));
+            }
+        }
+
         return View(new LoginViewModel { ReturnUrl = returnUrl });
     }
 
@@ -47,6 +62,11 @@ public class AccountController : Controller
         // EsLocal solo si entró por clave local o maestra (permite "Cambiar clave").
         await _sesion.IniciarAsync(HttpContext, usuario, model.Recordar,
             esLocal: entroPorLocal || debeCrearClave, clavePropia: !debeCrearClave);
+
+        // Deja también la sesión del portal (fefasa_sso) para que el portal y los otros módulos lo reconozcan.
+        // Si el hub no acepta estas credenciales o no responde, FaraFix entra igual.
+        if (!debeCrearClave && await _seguridad.TokenPortalAsync(model.Usuario, model.Contrasena) is { } hub)
+            SesionCompartida.Guardar(Response, hub.Token, hub.Minutos);
 
         // Clave maestra / temporal: debe crear o cambiar su clave.
         if (debeCrearClave)
@@ -111,6 +131,8 @@ public class AccountController : Controller
         if (fiId != null)
             await _seguridad.RegistrarLogoutAsync(fiId, User.Identity?.Name, Ip);
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        // Cierra también la sesión del portal; si no, el login volvería a entrar solo con fefasa_sso.
+        SesionCompartida.Borrar(Response);
         return RedirectToAction(nameof(Login));
     }
 

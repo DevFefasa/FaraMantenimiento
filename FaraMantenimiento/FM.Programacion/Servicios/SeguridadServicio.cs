@@ -39,10 +39,13 @@ public class SeguridadServicio
     private readonly IConfiguration _config;
     private readonly IMemoryCache _cache;
     private readonly CorreoPendienteServicio _correos;
+    private readonly IUsuariosHubApi _hub;
 
     public SeguridadServicio(
-        SeguridadRepositorio repo, IActiveDirectoryApi ad, IConfiguration config, IMemoryCache cache, CorreoPendienteServicio correos)
+        SeguridadRepositorio repo, IActiveDirectoryApi ad, IConfiguration config, IMemoryCache cache, CorreoPendienteServicio correos,
+        IUsuariosHubApi hub)
     {
+        _hub = hub;
         _repo = repo;
         _ad = ad;
         _config = config;
@@ -472,6 +475,55 @@ public class SeguridadServicio
 
     public Task<RespuestaSp> ActivarRolAsync(int fiId, bool fbActivo, int fiUsuarioId, CancellationToken ct = default) =>
         _repo.ActivarRolAsync(fiId, fbActivo, fiUsuarioId, ct);
+
+    // ===== Sesión compartida con el Portal FEFASA (cookie fefasa_sso con el JWT del hub de usuarios) =====
+
+    public enum ResultadoPortal { Ok, TokenInvalido, SinAcceso }
+
+    /// <summary>
+    /// Entrada sin clave desde el portal: valida el JWT con "perfil", toma el rol de FaraFix del hub, busca el usuario
+    /// por nombre de usuario o cuenta AD y deja su rol igual al del hub. TokenInvalido = borrar la cookie.
+    /// </summary>
+    public async Task<(ResultadoPortal Resultado, UsuarioModelo? Usuario)> UsuarioDesdePortalAsync(
+        string token, string? ip, CancellationToken ct = default)
+    {
+        if (!_hub.Habilitado) return (ResultadoPortal.SinAcceso, null);
+
+        var perfil = await _hub.PerfilAsync(token, ct);
+        if (perfil == null) return (ResultadoPortal.TokenInvalido, null);
+        // Debe cambiar su clave en el portal antes de usar los módulos.
+        if (!perfil.Activo || perfil.RequiereCambioClave) return (ResultadoPortal.SinAcceso, null);
+
+        var rolHub = await _hub.RolPlataformaAsync(token, ct);
+        if (rolHub == null) return (ResultadoPortal.SinAcceso, null);
+
+        UsuarioModelo? encontrado = null;
+        foreach (var nombre in new[] { perfil.NombreUsuario, perfil.UsernameActiveDirectory })
+        {
+            var n = NormalizarUsuario(nombre);
+            if (n.Length == 0) continue;
+            if (EstaBloqueado(n)) return (ResultadoPortal.SinAcceso, null);
+            var r = await _repo.ObtenerPorLoginAsync(n, ct);
+            if (r.FbSucces && r.Datos.FirstOrDefault() is { } u) { encontrado = u; break; }
+        }
+        if (encontrado == null) return (ResultadoPortal.SinAcceso, null);
+
+        var rol = await _repo.UsuarioRolHubAsync(encontrado.FiId, rolHub, ct);
+        if (!rol.FbSucces) return (ResultadoPortal.SinAcceso, null);
+
+        // Releer con el rol ya actualizado (mismo origen de datos que el login normal).
+        var login = (await _repo.ObtenerPorLoginAsync(encontrado.FcUsuario, ct)).Datos.FirstOrDefault();
+        if (login == null || login.FiId != encontrado.FiId || await ObtenerSesionVigenteAsync(login.FiId, ct) == null)
+            return (ResultadoPortal.SinAcceso, null);
+
+        await _repo.RegistrarAccesoAsync(login.FiId, login.FcUsuario, "LOGIN_OK", ip,
+            $"Portal FEFASA (sesión compartida, rol {rolHub})", ct);
+        return (ResultadoPortal.Ok, login);
+    }
+
+    /// <summary>JWT del hub para dejar la cookie fefasa_sso cuando entran directo a FaraFix. Null si no se pudo (no afecta el login).</summary>
+    public Task<TokenHub?> TokenPortalAsync(string usuario, string contrasena, CancellationToken ct = default) =>
+        _hub.IniciarSesionAsync(usuario, contrasena, ct);
 
     /// <summary>Usuario que puede entrar con biométrico, o null si está inactivo, su rol está inactivo, está bloqueado
     /// por intentos fallidos o debe crear su clave.</summary>

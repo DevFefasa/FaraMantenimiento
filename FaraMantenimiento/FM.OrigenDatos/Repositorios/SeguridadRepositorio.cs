@@ -12,6 +12,10 @@ public class SeguridadRepositorio
     public Task<RespuestaSp<UsuarioModelo>> ObtenerPorLoginAsync(string fcUsuario, CancellationToken ct = default) =>
         _sp.EjecutarAsync<UsuarioModelo>("sp_seguridad_usuario_por_login", new { p_fcUsuario = fcUsuario }, ct);
 
+    /// <summary>Entrada desde el Portal FEFASA: el rol de FaraFix pasa a ser el del hub (mig 166).</summary>
+    public Task<RespuestaSp> UsuarioRolHubAsync(int fiUsuarioId, string fcRolCodigo, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_seguridad_usuario_rol_hub", new { p_fiUsuarioId = fiUsuarioId, p_fcRolCodigo = fcRolCodigo }, ct);
+
     public Task<RespuestaSp<UsuarioModelo>> LoginAdAltaAsync(
         string fcUsuario, string? fcNombre, string? fcCorreo, string? fcCargo, string? fcTelefono, CancellationToken ct = default) =>
         _sp.EjecutarAsync<UsuarioModelo>("sp_seguridad_login_ad_alta", new

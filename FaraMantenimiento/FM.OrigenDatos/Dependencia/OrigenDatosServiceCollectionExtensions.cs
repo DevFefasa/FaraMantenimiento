@@ -20,6 +20,17 @@ public static class OrigenDatosServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(20);
         });
 
+        // Hub de usuarios del Portal FEFASA (sesión compartida, cookie fefasa_sso). Sin BaseUrl queda deshabilitado.
+        services.Configure<UsuariosHubOptions>(config.GetSection(UsuariosHubOptions.Section));
+        services.AddHttpClient("UsuariosApi", (sp, client) =>
+        {
+            var url = config[$"{UsuariosHubOptions.Section}:BaseUrl"];
+            if (!string.IsNullOrWhiteSpace(url))
+                client.BaseAddress = new Uri(url.TrimEnd('/') + "/");
+            client.Timeout = TimeSpan.FromSeconds(8);
+        });
+        services.AddScoped<IUsuariosHubApi, UsuariosHubApi>();
+
         services.AddSingleton<IFabricaConexion, FabricaConexion>();
         services.AddScoped<IEjecutorSp, EjecutorSp>();
         services.AddScoped<IActiveDirectoryApi, ActiveDirectoryApi>();
