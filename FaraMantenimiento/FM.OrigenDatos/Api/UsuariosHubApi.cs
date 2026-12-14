@@ -27,6 +27,18 @@ public sealed class PerfilHub
     public bool RequiereCambioClave { get; set; }
 }
 
+public sealed class ResultadoPerfilHub
+{
+    public PerfilHub? Perfil { get; init; }
+    /// <summary>La API rechazó el token (401/403): hay que borrar fefasa_sso.</summary>
+    public bool TokenInvalido { get; init; }
+    /// <summary>API caída, timeout o 5xx: no se sabe si el token sirve; la cookie se conserva.</summary>
+    public bool ServicioNoDisponible { get; init; }
+
+    public static ResultadoPerfilHub Invalido => new() { TokenInvalido = true };
+    public static ResultadoPerfilHub NoDisponible => new() { ServicioNoDisponible = true };
+}
+
 public sealed class TokenHub
 {
     public string Token { get; init; } = "";
@@ -38,8 +50,8 @@ public interface IUsuariosHubApi
     bool Habilitado { get; }
     /// <summary>JWT del hub con las mismas credenciales; null si falla (no interrumpe el login de FaraFix).</summary>
     Task<TokenHub?> IniciarSesionAsync(string usuario, string clave, CancellationToken ct = default);
-    /// <summary>Perfil de quien envía el token; null si el token no es válido.</summary>
-    Task<PerfilHub?> PerfilAsync(string token, CancellationToken ct = default);
+    /// <summary>Perfil de quien envía el token. TokenInvalido solo con 401/403; caída, timeout o 5xx = NoDisponible.</summary>
+    Task<ResultadoPerfilHub> PerfilAsync(string token, CancellationToken ct = default);
     /// <summary>Rol del usuario en FaraFix según el hub; null si no tiene acceso o el token no sirve.</summary>
     Task<string?> RolPlataformaAsync(string token, CancellationToken ct = default);
 }
@@ -77,19 +89,25 @@ public sealed class UsuariosHubApi : IUsuariosHubApi
         }
     }
 
-    public async Task<PerfilHub?> PerfilAsync(string token, CancellationToken ct = default)
+    public async Task<ResultadoPerfilHub> PerfilAsync(string token, CancellationToken ct = default)
     {
-        if (!Habilitado || string.IsNullOrWhiteSpace(token)) return null;
+        if (!Habilitado) return ResultadoPerfilHub.NoDisponible;
+        if (string.IsNullOrWhiteSpace(token)) return ResultadoPerfilHub.Invalido;
         try
         {
             using var resp = await Cliente().SendAsync(ConToken(HttpMethod.Get, "api/autenticacion/perfil", token), ct);
-            if (!resp.IsSuccessStatusCode) return null;
+            // Solo el rechazo del token cuenta como inválido; 5xx u otros códigos = servicio con problemas.
+            if (resp.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) return ResultadoPerfilHub.Invalido;
+            if (!resp.IsSuccessStatusCode) return ResultadoPerfilHub.NoDisponible;
             var cuerpo = await resp.Content.ReadFromJsonAsync<Envoltura<PerfilHub>>(JsonOpts, ct);
-            return cuerpo is { Ok: true, Data: not null } ? cuerpo.Data : null;
+            return cuerpo is { Ok: true, Data: not null }
+                ? new ResultadoPerfilHub { Perfil = cuerpo.Data }
+                : ResultadoPerfilHub.NoDisponible;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            return null;
+            // Red caída, timeout o respuesta ilegible: no se toca la cookie.
+            return ResultadoPerfilHub.NoDisponible;
         }
     }
 

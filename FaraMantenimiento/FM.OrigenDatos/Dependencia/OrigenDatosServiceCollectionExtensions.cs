@@ -27,7 +27,7 @@ public static class OrigenDatosServiceCollectionExtensions
             var url = config[$"{UsuariosHubOptions.Section}:BaseUrl"];
             if (!string.IsNullOrWhiteSpace(url))
                 client.BaseAddress = new Uri(url.TrimEnd('/') + "/");
-            client.Timeout = TimeSpan.FromSeconds(8);
+            client.Timeout = TimeSpan.FromSeconds(3); // el login directo espera al hub: corto para no frenarlo
         });
         services.AddScoped<IUsuariosHubApi, UsuariosHubApi>();
 

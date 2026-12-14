@@ -478,7 +478,8 @@ public class SeguridadServicio
 
     // ===== Sesión compartida con el Portal FEFASA (cookie fefasa_sso con el JWT del hub de usuarios) =====
 
-    public enum ResultadoPortal { Ok, TokenInvalido, SinAcceso }
+    /// <summary>Solo TokenInvalido borra fefasa_sso; ServicioNoDisponible (API caída/timeout/5xx) la conserva.</summary>
+    public enum ResultadoPortal { Ok, TokenInvalido, SinAcceso, ServicioNoDisponible }
 
     /// <summary>
     /// Entrada sin clave desde el portal: valida el JWT con "perfil", toma el rol de FaraFix del hub, busca el usuario
@@ -489,8 +490,9 @@ public class SeguridadServicio
     {
         if (!_hub.Habilitado) return (ResultadoPortal.SinAcceso, null);
 
-        var perfil = await _hub.PerfilAsync(token, ct);
-        if (perfil == null) return (ResultadoPortal.TokenInvalido, null);
+        var resPerfil = await _hub.PerfilAsync(token, ct);
+        if (resPerfil.TokenInvalido) return (ResultadoPortal.TokenInvalido, null);
+        if (resPerfil.Perfil is not { } perfil) return (ResultadoPortal.ServicioNoDisponible, null);
         // Debe cambiar su clave en el portal antes de usar los módulos.
         if (!perfil.Activo || perfil.RequiereCambioClave) return (ResultadoPortal.SinAcceso, null);
 
