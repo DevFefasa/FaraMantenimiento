@@ -131,6 +131,13 @@ public class SeguridadController : Controller
         return Respuesta(resp, nameof(Index));
     }
 
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RestablecerClave(int id, CancellationToken ct)
+    {
+        var resp = await _seguridad.RestablecerClaveAsync(id, ActorId, ct);
+        return Respuesta(resp, nameof(Index));
+    }
+
     [HttpGet]
     public async Task<IActionResult> Roles()
     {

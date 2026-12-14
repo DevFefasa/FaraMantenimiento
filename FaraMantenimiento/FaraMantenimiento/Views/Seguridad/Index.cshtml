@@ -52,6 +52,19 @@
                                         @(u.FbActivo ? "Desactivar" : "Activar")
                                     </button>
                                 </form>
+                                @if (u.FbActivo)
+                                {
+                                    <form asp-action="RestablecerClave" method="post" class="d-inline"
+                                          data-fara-confirmar="Se generará una contraseña temporal y se enviará a su correo. El usuario deberá cambiarla al entrar.">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@u.FiId" />
+                                        <button type="submit" class="btn btn-sm btn-outline-warning admin-cta"
+                                                @(string.IsNullOrWhiteSpace(u.FcCorreo) ? "disabled" : null)
+                                                title="@(string.IsNullOrWhiteSpace(u.FcCorreo) ? "El usuario no tiene correo" : "Enviar contraseña temporal por correo")">
+                                            Restablecer contraseña
+                                        </button>
+                                    </form>
+                                }
                             </td>
                             <td data-label="Usuario">@u.FcUsuario</td>
                             <td data-label="Usuario AD">@u.FcActiveDirectory</td>

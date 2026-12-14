@@ -114,15 +114,16 @@ public class TicketsController : Controller
         return id > 0 ? RedirectToAction(nameof(Detalle), new { id }) : RedirectToAction(nameof(Index));
     }
 
-    // Pestañas de /Tickets (orden de la pantalla). El filtrado por vista y su permiso están en sp_ticket_listar_vista.
+    // Pestañas de /Tickets (orden de la pantalla): primero las de trabajo y al final "Creados por mí".
+    // La primera disponible es la que abre por defecto. El filtrado por vista y su permiso están en sp_ticket_listar_vista.
     public static readonly IReadOnlyList<(string Vista, string Titulo, string Corto)> Vistas = new[]
     {
-        ("creados", "Tickets creados por mí", "Creados por mí"),
-        ("asignados", "Tickets asignados a mí", "Asignados a mí"),
-        ("equipo", "Tickets de mi equipo", "Mi equipo"),
         ("aprobar", "Tickets por aprobar", "Por aprobar"),
         ("atender", "Tickets por atender", "Por atender"),
-        ("todos", "Todos los tickets", "Todos")
+        ("todos", "Todos los tickets", "Todos"),
+        ("equipo", "Tickets de mi equipo", "Mi equipo"),
+        ("asignados", "Tickets asignados a mí", "Asignados a mí"),
+        ("creados", "Tickets creados por mí", "Creados por mí")
     };
 
     private static string? VistaValida(string? vista)
@@ -136,16 +137,11 @@ public class TicketsController : Controller
     private bool TienePermisoTickets() =>
         User.Claims.Any(c => c.Type == AppAccess.PermisoClaim && c.Value.StartsWith("TICKET_", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Vista por defecto: "creados" si ve los suyos o solo puede crear; quien aprueba, atiende o ve todos abre en su función.</summary>
-    private string VistaPorDefecto(IEnumerable<string> disponibles)
+    /// <summary>Vista por defecto: la primera pestaña disponible (aprobar, atender, todos, equipo, asignados); si no tiene ninguna, "creados".</summary>
+    private static string VistaPorDefecto(IEnumerable<string> disponibles)
     {
         var d = disponibles.ToList();
-        var tieneTrabajo = d.Contains("aprobar") || d.Contains("atender") || d.Contains("todos");
-        if (User.HasClaim(AppAccess.PermisoClaim, Pantallas.TicketMios) || (!tieneTrabajo && User.HasClaim(AppAccess.PermisoClaim, Pantallas.TicketCrear)))
-            return "creados";
-        foreach (var v in new[] { "aprobar", "atender", "todos", "equipo", "asignados", "creados" })
-            if (d.Contains(v)) return v;
-        return "creados";
+        return Vistas.Select(x => x.Vista).FirstOrDefault(d.Contains) ?? "creados";
     }
 
     private static TicketFiltro FiltroDe(string vista, TicketFiltro? filtro, string? estado)

@@ -442,6 +442,39 @@ public class SeguridadServicio
         return resp;
     }
 
+    /// <summary>Genera una clave temporal, la envía por correo y obliga a cambiarla al entrar.
+    /// La clave no vuelve en la respuesta.</summary>
+    public async Task<RespuestaSp> RestablecerClaveAsync(int fiId, int fiActorId, CancellationToken ct = default)
+    {
+        var obt = await _repo.ObtenerUsuarioAsync(fiId, ct);
+        if (!obt.FbSucces || obt.Datos.FirstOrDefault() is not { } u)
+            return new RespuestaSp { FiCodigo = 404, FcMensaje = "Usuario no encontrado", FbSucces = false };
+        if (!u.FbActivo)
+            return new RespuestaSp { FiCodigo = 409, FcMensaje = "El usuario está inactivo. Actívelo antes de restablecer la contraseña.", FbSucces = false };
+        if (string.IsNullOrWhiteSpace(u.FcCorreo))
+            return new RespuestaSp { FiCodigo = 400, FcMensaje = "El usuario no tiene correo. Edítelo y agregue su correo para enviarle la contraseña temporal.", FbSucces = false };
+
+        var clave = GenerarClaveAleatoria();
+        var resp = await _repo.GuardarUsuarioAsync(u.FiId, u.FcUsuario, u.FcActiveDirectory, u.FcNombre, u.FcCargo, u.FcCorreo, u.FcTelefono,
+            u.FiRolId, u.FiSucursalId, u.FiAreaId, u.FiDepartamentoId, u.FiJefeId, true, HashClave(clave), true, fiActorId, ct);
+        if (!resp.FbSucces) return resp;
+
+        var correo = await _correos.EncolarBienvenidaAsync(u.FcCorreo.Trim(), u.FcUsuario, u.FcNombre, clave, fiActorId, ct);
+        if (!correo.FbSucces)
+            return new RespuestaSp
+            {
+                FiCodigo = correo.FiCodigo is >= 400 ? correo.FiCodigo : 500,
+                FcMensaje = "La contraseña se restableció, pero no se pudo preparar el correo. Vuelva a restablecerla.",
+                FbSucces = false
+            };
+        return new RespuestaSp
+        {
+            FiCodigo = 200,
+            FcMensaje = $"Contraseña restablecida. Se enviará la contraseña temporal a {u.FcCorreo.Trim()}.",
+            FbSucces = true
+        };
+    }
+
     public Task<RespuestaSp> ActivarUsuarioAsync(int fiId, bool fbActivo, int fiUsuarioId, CancellationToken ct = default) =>
         _repo.ActivarUsuarioAsync(fiId, fbActivo, fiUsuarioId, ct);
 

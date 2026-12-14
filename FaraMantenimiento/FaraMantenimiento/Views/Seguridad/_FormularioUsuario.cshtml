@@ -151,7 +151,10 @@
             selDepto.appendChild(opt);
         });
     }
-    selArea.addEventListener('change', function () { selected = null; fill(); });
+    // Select2 dispara el change de jQuery, que no llega a addEventListener.
+    function alCambiarArea() { selected = null; fill(); }
+    if (window.jQuery) window.jQuery(selArea).on('change', alCambiarArea);
+    else selArea.addEventListener('change', alCambiarArea);
     fill();
 })();
 </script>
