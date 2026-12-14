@@ -219,3 +219,24 @@ public class MontacargasSucursalModelo : FM.OrigenDatos.Modelos.Catalogos.Catalo
 {
     public bool FbActivo { get; set; }
 }
+
+/// <summary>Fila de la pantalla Montacargas > Sucursales (sp_montacargas_sucursal_admin_listar, mig 165).</summary>
+public class MontacargasSucursalAdminModelo
+{
+    public int FiId { get; set; }
+    public string? FcCodigo { get; set; }
+    public string FcNombre { get; set; } = "";
+    public int FiOrden { get; set; }
+    public bool FbActivo { get; set; }
+    public bool FbSoloMontacargas { get; set; }
+    public bool FbActivoCatalogo { get; set; }
+    public int FiEquipos { get; set; }
+}
+
+public class MontacargasSucursalAdminResultado
+{
+    public RespuestaSp Cabecera { get; set; } = new();
+    public List<MontacargasSucursalAdminModelo> Lista { get; set; } = new();
+    /// <summary>Sucursales del catálogo general que todavía no están en la lista del módulo.</summary>
+    public List<MontacargasSucursalAdminModelo> Disponibles { get; set; } = new();
+}

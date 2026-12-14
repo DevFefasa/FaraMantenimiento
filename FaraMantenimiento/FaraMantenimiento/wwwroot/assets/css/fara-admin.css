@@ -430,8 +430,12 @@ html[data-layout="vertical"] .left-sidebar { height: calc(100% - 20px); border-r
   color: var(--fara-gris);
 }
 .left-sidebar .fara-logo-full { max-height: 34px; }
-/* overflow: hidden → solo scrollea SimpleBar (el tema le pone overflow-y: auto y salían dos barras). */
-html[data-layout="vertical"] .left-sidebar .scroll-sidebar { flex: 1 1 auto; min-height: 0; height: auto !important; padding: 0 12px; overflow: hidden; }
+/* Scroll nativo del navegador (sin SimpleBar): con SimpleBar + overflow hidden el menú no bajaba en celulares ni en PC. */
+html[data-layout="vertical"] .left-sidebar .scroll-sidebar {
+  flex: 1 1 auto; min-height: 0; height: auto !important; padding: 0 12px;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
 @media (min-width: 1200px) {
   .left-sidebar .brand-logo .sidebartoggler { display: none !important; }
 }

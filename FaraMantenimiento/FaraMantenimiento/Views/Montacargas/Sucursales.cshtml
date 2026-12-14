@@ -1,0 +1,119 @@
+@model FM.OrigenDatos.Modelos.Montacargas.MontacargasSucursalAdminResultado
+@* Callers: MontacargasController.Sucursales (MONTACARGAS_GESTION). Guarda con GuardarSucursal (sp_montacargas_sucursal_guardar, mig 165).
+   Lista propia del módulo (mig 164): orden, activa y nombre (solo las que son únicamente de montacargas).
+   Cada fila usa el atributo form="" para que los campos de la tabla envíen su propio formulario. *@
+@{ ViewData["SinTarjeta"] = true; }
+<div class="admin-page" data-page="montacargas-sucursales">
+<div class="admin-page-toolbar">
+    <div class="admin-page-toolbar__title">
+        <nav aria-label="Miga de pan">
+            <ol class="breadcrumb mb-1">
+                <li class="breadcrumb-item"><a asp-action="Index">Registros</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Sucursales</li>
+            </ol>
+        </nav>
+        <h1 class="fs-5 mb-1">Montacargas · sucursales</h1>
+        <p class="text-muted mb-0">Sucursales que aparecen en el módulo y su orden. Las inactivas no se pueden escoger, pero los registros viejos las conservan.</p>
+    </div>
+    <div class="admin-page-toolbar__actions">
+        <a asp-action="Equipos" class="btn btn-outline-secondary btn-sm admin-cta"><i class="ti ti-settings me-1"></i>Equipos</a>
+    </div>
+</div>
+
+<div class="card admin-surface mb-3">
+    <div class="card-body">
+        <h2 class="h6 fw-semibold mb-3">Agregar sucursal</h2>
+        <form asp-action="GuardarSucursal" method="post" class="row g-2 align-items-end">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="fbActivo" value="true" />
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="SucExistente">De la lista general</label>
+                <select class="form-select" id="SucExistente" name="fiSucursalId">
+                    <option value="0">— Nueva (escriba el nombre) —</option>
+                    @foreach (var d in Model.Disponibles)
+                    {
+                        <option value="@d.FiId">@d.FcNombre</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="SucNombre">Nombre de la nueva</label>
+                <input class="form-control" id="SucNombre" name="fcNombre" maxlength="150" placeholder="Solo si es nueva" />
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label" for="SucOrden">Orden</label>
+                <input class="form-control" id="SucOrden" name="fiOrden" type="number" min="1" max="999" required
+                       value="@((Model.Lista.Where(x => x.FbActivo).Select(x => x.FiOrden).DefaultIfEmpty(0).Max()) + 1)" />
+            </div>
+            <div class="col-6 col-md-2">
+                <button type="submit" class="btn btn-primary w-100 admin-cta"><i class="ti ti-plus" aria-hidden="true"></i> Agregar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card admin-surface">
+<div class="card-body">
+<div class="admin-table-wrap">
+<table class="table table-hover align-middle fara-tabla-movil mb-0">
+    <thead><tr>
+        <th class="fara-col-accion">Acciones</th>
+        <th>Orden</th><th>Nombre</th><th>Estado</th><th>Equipos</th><th>Uso</th>
+    </tr></thead>
+    <tbody>
+    @if (Model.Lista.Count == 0)
+    {
+        <tr><td colspan="6" class="text-muted">No hay sucursales en la lista. Ejecute la migración 164.</td></tr>
+    }
+    @foreach (var s in Model.Lista)
+    {
+        var fid = "suc-" + s.FiId;
+        <tr>
+            <td class="fara-col-accion" data-label="Acciones">
+                <form id="@fid" asp-action="GuardarSucursal" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="fiSucursalId" value="@s.FiId" />
+                    <button type="submit" class="btn btn-sm btn-outline-primary admin-cta">Guardar</button>
+                </form>
+            </td>
+            <td data-label="Orden" data-orden="@s.FiOrden">
+                <input form="@fid" class="form-control form-control-sm" style="max-width:6rem" name="fiOrden" type="number" min="1" max="999" required value="@s.FiOrden" aria-label="Orden de @s.FcNombre" />
+            </td>
+            <td data-label="Nombre">
+                @if (s.FbSoloMontacargas)
+                {
+                    <input form="@fid" class="form-control form-control-sm" name="fcNombre" maxlength="150" required value="@s.FcNombre" aria-label="Nombre" />
+                }
+                else
+                {
+                    @s.FcNombre
+                }
+                @if (!s.FbActivoCatalogo)
+                {
+                    <div class="small text-danger">Desactivada en Catálogos</div>
+                }
+            </td>
+            <td data-label="Estado">
+                <select form="@fid" class="form-select form-select-sm" style="max-width:9rem" name="fbActivo" aria-label="Estado de @s.FcNombre">
+                    @if (s.FbActivo)
+                    {
+                        <option value="true" selected>Activa</option>
+                        <option value="false">Inactiva</option>
+                    }
+                    else
+                    {
+                        <option value="true">Activa</option>
+                        <option value="false" selected>Inactiva</option>
+                    }
+                </select>
+            </td>
+            <td data-label="Equipos">@s.FiEquipos</td>
+            <td data-label="Uso" class="small text-muted">@(s.FbSoloMontacargas ? "Solo montacargas" : "Compartida con Mantenimiento (nombre en Catálogos)")</td>
+        </tr>
+    }
+    </tbody>
+</table>
+</div>
+</div>
+</div>
+</div>

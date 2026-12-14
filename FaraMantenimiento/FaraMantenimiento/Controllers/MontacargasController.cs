@@ -450,6 +450,27 @@ public class MontacargasController : Controller
         return RedirectToAction(nameof(Equipos));
     }
 
+    // ================= Sucursales del módulo (mig 164-165) =================
+
+    [HttpGet]
+    [RequierePermiso(Pantallas.MontacargasGestion)]
+    public async Task<IActionResult> Sucursales(CancellationToken ct)
+    {
+        ViewData["Title"] = "Montacargas · sucursales";
+        var r = await _montacargas.SucursalesAdminAsync(ct);
+        if (!r.Cabecera.FbSucces) TempData["Error"] = r.Cabecera.FcMensaje;
+        return View(r);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [RequierePermiso(Pantallas.MontacargasGestion)]
+    public async Task<IActionResult> GuardarSucursal(int fiSucursalId, string? fcNombre, int fiOrden, bool fbActivo, CancellationToken ct)
+    {
+        var resp = await _montacargas.SucursalGuardarAsync(fiSucursalId, fcNombre, fiOrden, fbActivo, UsuarioId, ct);
+        TempData[resp.FbSucces ? "Exito" : "Error"] = resp.FcMensaje;
+        return RedirectToAction(nameof(Sucursales));
+    }
+
     [HttpPost, ValidateAntiForgeryToken]
     [RequierePermiso(Pantallas.MontacargasGestion)]
     public async Task<IActionResult> ActivarEquipo(int id, bool activo, CancellationToken ct)

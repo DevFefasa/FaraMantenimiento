@@ -168,6 +168,11 @@ public class MontacargasServicio
         return r.FbSucces ? r.Datos : new();
     }
 
+    public Task<MontacargasSucursalAdminResultado> SucursalesAdminAsync(CancellationToken ct = default) => _repo.SucursalesAdminAsync(ct);
+
+    public Task<RespuestaSp> SucursalGuardarAsync(int fiSucursalId, string? fcNombre, int fiOrden, bool fbActivo, int fiUsuarioId, CancellationToken ct = default) =>
+        _repo.SucursalGuardarAsync(fiSucursalId, fcNombre, fiOrden, fbActivo, fiUsuarioId, ct);
+
     public async Task<List<MontacargasOpcionModelo>> OpcionesAsync(CancellationToken ct = default)
     {
         var r = await _repo.OpcionesAsync(ct);

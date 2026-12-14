@@ -59,6 +59,29 @@ public class MontacargasRepositorio
     public Task<RespuestaSp<MontacargasSucursalModelo>> SucursalesAsync(CancellationToken ct = default) =>
         _sp.EjecutarAsync<MontacargasSucursalModelo>("sp_montacargas_sucursal_listar", null, ct);
 
+    public async Task<MontacargasSucursalAdminResultado> SucursalesAdminAsync(CancellationToken ct = default)
+    {
+        await using var cn = (MySqlConnection)_fabrica.Crear();
+        await cn.OpenAsync(ct);
+        await using var multi = await cn.QueryMultipleAsync(new CommandDefinition(
+            "sp_montacargas_sucursal_admin_listar", commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        var res = new MontacargasSucursalAdminResultado { Cabecera = await multi.ReadSingleAsync<RespuestaSp>() };
+        if (!res.Cabecera.FbSucces) return res;
+        res.Lista = (await multi.ReadAsync<MontacargasSucursalAdminModelo>()).AsList();
+        if (!multi.IsConsumed) res.Disponibles = (await multi.ReadAsync<MontacargasSucursalAdminModelo>()).AsList();
+        return res;
+    }
+
+    public Task<RespuestaSp> SucursalGuardarAsync(int fiSucursalId, string? fcNombre, int fiOrden, bool fbActivo, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_montacargas_sucursal_guardar", new
+        {
+            p_fiSucursalId = fiSucursalId,
+            p_fcNombre = fcNombre,
+            p_fiOrden = fiOrden,
+            p_fbActivo = fbActivo ? 1 : 0,
+            p_fiUsuarioId = fiUsuarioId
+        }, ct);
+
     public Task<RespuestaSp<MontacargasOpcionModelo>> OpcionesAsync(CancellationToken ct = default) =>
         _sp.EjecutarAsync<MontacargasOpcionModelo>("sp_montacargas_opcion_listar", null, ct);
 
