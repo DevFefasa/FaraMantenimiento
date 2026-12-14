@@ -191,6 +191,7 @@ public class TicketServicio
         var sol = EsSolicitante(rol) || esDueño;
 
         a.PuedeComentar = true;
+        a.PuedeEliminar = esDueño && est == EstadosTicket.Recibido;
         a.PuedeAdjuntos = mant || jef || admin || (esDueño && est is EstadosTicket.Recibido or EstadosTicket.EnEvaluacion or EstadosTicket.Asignado or EstadosTicket.EnProceso);
 
         if (est == EstadosTicket.Recibido && (mant || jef || admin)) a.PuedeEvaluar = true;
@@ -766,6 +767,15 @@ public class TicketServicio
         // Solo el personal puede dejar comentarios internos.
         if (interno && !await PuedeVerTodosAsync(fiUsuarioId, ct)) interno = false;
         return await _tickets.AgregarComentarioAsync(fiTicketId, comentario, interno, fiUsuarioId, ct);
+    }
+
+    /// <summary>Mig 167: el solicitante elimina (borrado lógico) su ticket en RECIBIDO. El SP lo valida también.</summary>
+    public async Task<RespuestaSp> EliminarAsync(int fiTicketId, int fiUsuarioId, string? rol, CancellationToken ct = default)
+    {
+        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
+        if (!det.Cabecera.FbSucces || det.Ticket == null) return det.Cabecera;
+        if (!acciones.PuedeEliminar) return Prohibido("Solo el solicitante puede eliminar el ticket y únicamente mientras está en Recibido");
+        return await _tickets.EliminarAsync(fiTicketId, fiUsuarioId, ct);
     }
 
     // ===== Recordatorio diario de SLA vencido (migración 93) =====

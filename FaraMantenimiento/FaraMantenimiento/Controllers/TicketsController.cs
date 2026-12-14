@@ -56,7 +56,7 @@ public class TicketsController : Controller
         ViewBag.Combos = await CombosAsync(ct);
         LimitesAdjuntos();
         ViewData["MaxCount"] = Math.Min(10, _tickets.MaxAdjuntosPorSubida);
-        ViewData["Accept"] = "image/*";
+        ViewData["Accept"] = "image/*,video/*";
         ViewData["Label"] = "Fotos (hasta 10)";
         return View(new TicketCrearViewModel());
     }
@@ -69,7 +69,7 @@ public class TicketsController : Controller
         ViewBag.Combos = combos;
         LimitesAdjuntos();
         ViewData["MaxCount"] = Math.Min(10, _tickets.MaxAdjuntosPorSubida);
-        ViewData["Accept"] = "image/*";
+        ViewData["Accept"] = "image/*,video/*";
         ViewData["Label"] = "Fotos (hasta 10)";
         if (!ModelState.IsValid) return View(model);
 
@@ -449,6 +449,14 @@ public class TicketsController : Controller
     public async Task<IActionResult> RecordatorioSla(int id, bool desactivar, CancellationToken ct)
     {
         var resp = await _tickets.CambiarRecordatorioSlaAsync(id, desactivar, UsuarioId, RolCodigo, ct);
+        return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Eliminar(int id, CancellationToken ct)
+    {
+        var resp = await _tickets.EliminarAsync(id, UsuarioId, RolCodigo, ct);
+        if (resp.FbSucces) TempData["Exito"] = resp.FcMensaje;
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
     }
 

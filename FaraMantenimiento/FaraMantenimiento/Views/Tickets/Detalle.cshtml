@@ -429,7 +429,8 @@
                     }
                 }
                 @if (a.PuedeCerrar) { <button type="button" class="btn btn-dark js-estado" data-estado="CERRADO" style="min-height:40px">Cerrar</button> }
-                @if (!(a.PuedeEvaluar || a.PuedeAprobar || a.PuedeRechazar || a.PuedeCambiarPrioridad || a.PuedeAsignar || a.PuedeIniciar || a.PuedePonerEspera || a.PuedeSalirEspera || a.PuedeEjecucion || a.PuedeMateriales || a.PuedeResolver || a.PuedeCerrar || a.PuedePresupuesto || a.PuedeDecidirPresupuesto || a.PuedeEnviarCompras || a.PuedeEncuesta))
+                @if (a.PuedeEliminar) { <button type="button" class="btn btn-outline-danger" id="btnEliminarTicket" style="min-height:40px"><i class="ti ti-trash me-1"></i>Eliminar ticket</button> }
+                @if (!(a.PuedeEvaluar || a.PuedeAprobar || a.PuedeRechazar || a.PuedeCambiarPrioridad || a.PuedeAsignar || a.PuedeIniciar || a.PuedePonerEspera || a.PuedeSalirEspera || a.PuedeEjecucion || a.PuedeMateriales || a.PuedeResolver || a.PuedeCerrar || a.PuedePresupuesto || a.PuedeDecidirPresupuesto || a.PuedeEnviarCompras || a.PuedeEncuesta || a.PuedeEliminar))
                 {
                     <p class="small text-muted mb-0">No tiene acciones pendientes en el estado "@t.FcEstadoNombre".</p>
                 }
@@ -1176,6 +1177,14 @@
                 // Se queda en pantalla hasta que el usuario lo lea.
                 Swal.fire({ icon: 'success', title: 'Enviado a Compras', text: r.fcMensaje, confirmButtonText: 'Aceptar' }).then(function () { location.reload(); });
             }, function (r) { $b.prop('disabled', false); FaraComun.mostrarMensaje(r); });
+        });
+    });
+    $('#btnEliminarTicket').on('click', function(){
+        Swal.fire({
+            title: '¿Eliminar este ticket?', text: 'Dejará de aparecer en el sistema. Solo se puede mientras nadie lo ha evaluado.',
+            icon: 'warning', showCancelButton: true, confirmButtonText: 'Sí, eliminar', cancelButtonText: 'Cancelar', confirmButtonColor: '#C41E1E'
+        }).then(function (c) {
+            if (c.isConfirmed) ajaxPost('/Tickets/Eliminar', { id:id }, { silent: true }).then(function () { window.location.href = '/Tickets'; }, FaraComun.mostrarMensaje);
         });
     });
     $('#btnAutorizarReenvio').on('click', function(){

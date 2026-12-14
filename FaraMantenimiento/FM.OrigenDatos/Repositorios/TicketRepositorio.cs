@@ -148,6 +148,10 @@ public class TicketRepositorio
             p_fiUsuarioId = fiUsuarioId
         }, ct);
 
+    /// <summary>Borrado lógico (fbActivo = 0) por el solicitante en RECIBIDO (mig 167).</summary>
+    public Task<RespuestaSp> EliminarAsync(int fiTicketId, int fiUsuarioId, CancellationToken ct = default) =>
+        _sp.EjecutarAsync("sp_ticket_eliminar", new { p_fiTicketId = fiTicketId, p_fiUsuarioId = fiUsuarioId }, ct);
+
     public Task<RespuestaSp> AgregarComentarioAsync(int fiTicketId, string fcComentario, bool fbInterno, int fiUsuarioId, CancellationToken ct = default) =>
         _sp.EjecutarAsync("sp_ticket_comentario_agregar", new
         {

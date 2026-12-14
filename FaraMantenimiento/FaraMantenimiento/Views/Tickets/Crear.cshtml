@@ -3,10 +3,10 @@
     ViewData["Title"] = "Nuevo ticket";
     var combos = (FM.OrigenDatos.Modelos.Catalogos.CatalogoCombosModelo)ViewBag.Combos;
     ViewData["InputName"] = "adjuntos";
-    ViewData["Label"] = ViewData["Label"] as string ?? "Fotos (hasta 10)";
+    ViewData["Label"] = ViewData["Label"] as string ?? "Fotos o videos (hasta 10)";
     ViewData["MaxMb"] = ViewData["MaxMb"] ?? 25;
     ViewData["MaxCount"] = ViewData["MaxCount"] ?? 10;
-    ViewData["Accept"] = ViewData["Accept"] as string ?? "image/*";
+    ViewData["Accept"] = ViewData["Accept"] as string ?? "image/*,video/*";
     var puedeCatalogos = User.HasClaim("permiso", "CATALOGOS");
     ViewData["SinTarjeta"] = true;
 }

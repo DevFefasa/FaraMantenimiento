@@ -37,6 +37,8 @@ public class TicketAccionesDisponibles
     public bool PuedeEncuesta { get; set; }
     public bool PuedeCerrar { get; set; }
     public bool PuedeAdjuntos { get; set; }
+    /// <summary>Mig 167: el solicitante borra (lógico) su ticket mientras está en RECIBIDO.</summary>
+    public bool PuedeEliminar { get; set; }
 
     // Presupuesto del proveedor externo (mig 117).
     public bool PresupuestoRequerido { get; set; }
