@@ -25,7 +25,19 @@
 
     @if (!habilitado)
     {
-        <div class="alert alert-warning" role="status">El ingreso con biométricos no está configurado en este servidor.</div>
+        <div class="alert alert-warning" role="status">
+            El ingreso con biométricos no está configurado en este servidor.
+            @if (ViewBag.Diagnostico is List<string> diag)
+            {
+                <div class="small mt-2 font-monospace text-break">
+                    <strong>Diagnóstico (solo ADMIN):</strong>
+                    @foreach (var l in diag)
+                    {
+                        <div>@l</div>
+                    }
+                </div>
+            }
+        </div>
     }
     else if (!clavePropia)
     {

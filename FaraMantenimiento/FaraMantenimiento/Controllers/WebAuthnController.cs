@@ -34,11 +34,33 @@ public class WebAuthnController : Controller
         Responder(new RespuestaSp { FiCodigo = 400, FcMensaje = "La solicitud no es válida.", FbSucces = false });
 
     [HttpGet]
-    public IActionResult Index()
+    public IActionResult Index([FromServices] IConfiguration config)
     {
         ViewBag.ClavePropia = ClavePropia;
         ViewBag.Habilitado = _webAuthn.Habilitado;
+        if (!_webAuthn.Habilitado && User.IsInRole("ADMIN"))
+            ViewBag.Diagnostico = DiagnosticoFido2(config);
         return View();
+    }
+
+    /// <summary>
+    /// Solo ADMIN y solo si está deshabilitado: qué ve el proceso de la sección Fido2 (dominio y orígenes no son secretos).
+    /// Los nombres van entre [ ] para que se noten espacios de más.
+    /// </summary>
+    private static List<string> DiagnosticoFido2(IConfiguration config)
+    {
+        var lineas = new List<string>
+        {
+            $"Fido2:ServerDomain = [{config["Fido2:ServerDomain"]}]",
+            $"Fido2:Origins = [{string.Join(", ", config.GetSection("Fido2:Origins").GetChildren().Select(c => c.Value))}]"
+        };
+        var vars = Environment.GetEnvironmentVariables().Keys.Cast<object>().Select(k => k.ToString() ?? "")
+            .Where(k => k.Contains("fido", StringComparison.OrdinalIgnoreCase)).OrderBy(k => k).ToList();
+        lineas.Add(vars.Count == 0
+            ? "El proceso no recibió ninguna variable de entorno con «Fido»."
+            : "Variables con «Fido» que recibió el proceso: " + string.Join(", ", vars.Select(v => $"[{v}]")));
+        lineas.Add($"Proceso: {Environment.ProcessPath} · Carpeta: {AppContext.BaseDirectory}");
+        return lineas;
     }
 
     [HttpGet]
