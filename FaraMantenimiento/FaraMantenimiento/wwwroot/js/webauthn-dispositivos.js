@@ -75,7 +75,7 @@
                 title: 'Registrar este dispositivo',
                 input: 'text',
                 inputLabel: 'Nombre para reconocerlo',
-                inputValue: nombreSugerido(),
+                inputPlaceholder: 'Ej.: ' + nombreSugerido(),
                 inputAttributes: { maxlength: 100, autocomplete: 'off' },
                 showCancelButton: true,
                 confirmButtonText: 'Continuar',
@@ -112,4 +112,8 @@
 
     agregar.addEventListener('click', registrar);
     cargar();
+    // Sin SignalR: al volver a esta pestaña (p. ej. tras registrar desde el celular) se recarga la lista.
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') cargar();
+    });
 })(document);
