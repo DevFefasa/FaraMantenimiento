@@ -42,6 +42,8 @@
                             </button>
                         </li>
 
+                        @await Component.InvokeAsync("UsuariosConectados")
+
                         @await Component.InvokeAsync("AlertasSla")
 
                         <li class="nav-item dropdown">

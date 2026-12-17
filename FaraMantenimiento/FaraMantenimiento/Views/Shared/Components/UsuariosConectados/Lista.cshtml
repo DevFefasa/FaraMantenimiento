@@ -1,0 +1,33 @@
+@* Filas del dropdown de conectados; data-total actualiza el número del botón. *@
+@model FaraMantenimiento.ViewComponents.UsuariosConectadosVista
+@{
+    static string Hace(DateTime fecha)
+    {
+        var d = DateTime.Now - fecha;
+        return d.TotalMinutes < 1 ? "activo ahora" : $"hace {(int)d.TotalMinutes} min";
+    }
+}
+<div data-total="@Model.Usuarios.Count">
+    @if (Model.Usuarios.Count == 0)
+    {
+        <div class="fara-notif-vacio">
+            <i class="ti ti-user-off fs-6 d-block mb-1"></i>
+            Nadie conectado
+        </div>
+    }
+    else
+    {
+        foreach (var u in Model.Usuarios)
+        {
+            <div class="fara-notif-item">
+                <span class="fara-notif-icono" style="--fara-badge-color:#1f7a3f" title="@(u.EsMovil ? "Celular" : "Computadora")">
+                    <i class="ti @(u.EsMovil ? "ti-device-mobile" : "ti-device-desktop")"></i>
+                </span>
+                <span class="min-w-0">
+                    <span class="fara-notif-titulo d-block text-truncate">@u.Nombre@(u.FiId == Model.YoId ? " (usted)" : "")</span>
+                    <span class="fara-notif-sub d-block text-truncate">@u.Rol · @Hace(u.Ultimo)</span>
+                </span>
+            </div>
+        }
+    }
+</div>

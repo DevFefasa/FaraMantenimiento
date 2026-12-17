@@ -118,9 +118,9 @@ public class TicketsController : Controller
     // La primera disponible es la que abre por defecto. El filtrado por vista y su permiso están en sp_ticket_listar_vista.
     public static readonly IReadOnlyList<(string Vista, string Titulo, string Corto)> Vistas = new[]
     {
+        ("todos", "Todos los tickets", "Todos"),
         ("aprobar", "Tickets por aprobar", "Por aprobar"),
         ("atender", "Tickets por atender", "Por atender"),
-        ("todos", "Todos los tickets", "Todos"),
         ("equipo", "Tickets de mi equipo", "Mi equipo"),
         ("asignados", "Tickets asignados a mí", "Asignados a mí"),
         ("creados", "Tickets creados por mí", "Creados por mí")
@@ -137,7 +137,7 @@ public class TicketsController : Controller
     private bool TienePermisoTickets() =>
         User.Claims.Any(c => c.Type == AppAccess.PermisoClaim && c.Value.StartsWith("TICKET_", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Vista por defecto: la primera pestaña disponible (aprobar, atender, todos, equipo, asignados); si no tiene ninguna, "creados".</summary>
+    /// <summary>Vista por defecto: la primera pestaña disponible (todos, aprobar, atender, equipo, asignados); si no tiene ninguna, "creados".</summary>
     private static string VistaPorDefecto(IEnumerable<string> disponibles)
     {
         var d = disponibles.ToList();

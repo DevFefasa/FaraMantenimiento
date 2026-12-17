@@ -1,0 +1,26 @@
+@* Header (solo ADMIN): usuarios conectados ahora. La lista se recarga al abrir (wwwroot/js/fara-conectados.js → /Conectados/Lista). *@
+@model FaraMantenimiento.ViewComponents.UsuariosConectadosVista
+@{
+    var total = Model.Usuarios.Count;
+    var etiqueta = total == 1 ? "1 usuario conectado" : $"{total} usuarios conectados";
+}
+<li class="nav-item dropdown" data-fara-conectados>
+    <button type="button" class="nav-link btn btn-link fara-alerta-sla position-relative d-inline-flex align-items-center justify-content-center"
+            id="faraConectadosDrop" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false"
+            title="@etiqueta" aria-label="@etiqueta">
+        <i class="ti ti-users fs-7" aria-hidden="true"></i>
+        <span class="fara-conectados-num" data-fara-conectados-num aria-hidden="true">@total</span>
+    </button>
+    <div class="dropdown-menu dropdown-menu-end fara-dropdown" aria-labelledby="faraConectadosDrop">
+        <div class="fara-dropdown-cab">
+            <h6>Conectados ahora</h6>
+            <span class="fara-badge" style="--fara-badge-color:#1f7a3f" data-fara-conectados-etiqueta>@total</span>
+        </div>
+        <div class="fara-dropdown-cuerpo" data-fara-conectados-cuerpo>
+            <partial name="~/Views/Shared/Components/UsuariosConectados/Lista.cshtml" model="Model" />
+        </div>
+        <div class="fara-dropdown-pie small text-muted text-center">
+            Actividad en los últimos @((int)FaraMantenimiento.Helpers.UsuariosConectados.Ventana.TotalMinutes) minutos
+        </div>
+    </div>
+</li>

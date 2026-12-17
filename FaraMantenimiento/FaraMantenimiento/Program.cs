@@ -12,6 +12,7 @@ builder.Services.AddMemoryCache();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddProgramacion(builder.Configuration);
 builder.Services.AddScoped<SesionUsuario>();
+builder.Services.AddSingleton<UsuariosConectados>();
 
 // En servidor la cookie solo viaja por HTTPS. Auth:PermitirCookieHttp = true solo si aún no hay HTTPS (no recomendado).
 var permitirHttp = builder.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Auth:PermitirCookieHttp");
@@ -29,6 +30,13 @@ builder.Services
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
         options.Cookie.SecurePolicy = permitirHttp ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+        // El pulso de "conectados" (cada minuto) no debe mantener viva la sesión por sí solo.
+        options.Events.OnCheckSlidingExpiration = ctx =>
+        {
+            if (ctx.HttpContext.Request.Path.StartsWithSegments("/Conectados/Pulso", StringComparison.OrdinalIgnoreCase))
+                ctx.ShouldRenew = false;
+            return Task.CompletedTask;
+        };
     });
 
 builder.Services.AddAuthorization();
@@ -113,6 +121,14 @@ app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Actividad para "Conectados ahora" (header del ADMIN).
+app.Use(async (ctx, next) =>
+{
+    if (ctx.User.Identity?.IsAuthenticated == true)
+        ctx.RequestServices.GetRequiredService<UsuariosConectados>().Registrar(ctx);
+    await next();
+});
 
 app.MapControllerRoute(
     name: "default",

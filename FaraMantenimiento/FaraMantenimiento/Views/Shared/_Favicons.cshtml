@@ -1,12 +1,11 @@
 @*
   Callers: Views/Shared/_Layout.cshtml, Views/Shared/_LayoutLogin.cshtml via <partial name="_Favicons" />.
-  No existing partial for favicons (Glob: solo _Layout y _ValidationScriptsPartial).
-  Sin lectura/escritura de datos.
-  Logo oficial: fuente en wwwroot/Logo (copiado a assets/images, icons y raíz).
+  Iconos de pestaña, celular y app instalada: logo móvil (fuente en wwwroot/FarajfixLogomovil, copiado a la raíz e icons/).
+  El logo dentro del portal (sidebar) es otro: assets/images/fara-icono.png, no se toca aquí.
 *@
-<link rel="icon" type="image/png" href="~/assets/images/fara-icono.png" sizes="192x192" asp-append-version="true" />
-<link rel="icon" type="image/png" href="~/assets/images/FefasaIco.png" sizes="96x96" asp-append-version="true" />
+<link rel="icon" type="image/png" href="~/favicon-96x96.png" sizes="96x96" asp-append-version="true" />
 <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
 <link rel="shortcut icon" href="~/favicon.ico" asp-append-version="true" />
 <link rel="apple-touch-icon" sizes="180x180" href="~/apple-touch-icon.png" asp-append-version="true" />
+<meta name="apple-mobile-web-app-title" content="FarajFix" />
 <meta name="theme-color" content="#1B5E35" />

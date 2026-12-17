@@ -161,6 +161,7 @@
             <span class="fara-tab-contador">@pendientes.Count</span>
         </h2>
         @{
+            ViewData["ResaltarAsignados"] = vista is "todos" or "atender";
             ViewData["ExcelNombre"] = "Tickets pendientes";
             ViewData["MensajeVacio"] = "No hay tickets pendientes.";
         }
@@ -188,6 +189,17 @@
 
 @section Styles {
 <style>
+/* Problema: hasta 2 líneas; el texto completo en el title. */
+.fara-col-problema { min-width: 220px; max-width: 360px; text-align: left; }
+.fara-problema { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@@media (max-width: 767.98px) { .fara-col-problema { max-width: none; min-width: 0; } }
+/* Asignados a mí: fondo blanco (claro) con franja verde. De otros (en Todos / Por atender): gris. Se pueden abrir igual. */
+.fara-tabla-movil tr.fara-fila-mia,
+.fara-tabla-movil tr.fara-fila-mia > * { --bs-table-bg: #ffffff; background-color: #ffffff; }
+.fara-tabla-movil tr.fara-fila-mia > :first-child { box-shadow: inset 4px 0 0 #1f7a3f; }
+.fara-tabla-movil tr.fara-fila-otro,
+.fara-tabla-movil tr.fara-fila-otro > * { --bs-table-bg: #d5d9de; background-color: #d5d9de; color: #343a40; }
+.fara-tabla-movil tr.fara-fila-otro .text-muted { color: #495057 !important; }
 .fara-tickets-cerrados {
     border: 1px solid var(--fara-borde);
     background: var(--fara-superficie);

@@ -123,6 +123,19 @@
             <input class="form-control" name="fcNombre" id="fcNombre" value="@Model.FcNombre" required />
         </div>
     }
+    else if (tipo is "areas" or "departamentos")
+    {
+        @* Mig 168: vacío = automático al crear; al editar se conserva el actual. *@
+        <div class="col-12 col-md-6">
+            <label class="form-label" for="fcCodigo">Código <span class="text-muted fw-normal">(opcional)</span></label>
+            <input class="form-control" name="fcCodigo" id="fcCodigo" value="@Model.FcCodigo" placeholder="Automático" maxlength="30" />
+            <div class="form-text">Déjelo vacío y se genera solo a partir del nombre.</div>
+        </div>
+        <div class="col-12 col-md-6">
+            <label class="form-label" for="fcNombre">Nombre</label>
+            <input class="form-control" name="fcNombre" id="fcNombre" value="@Model.FcNombre" required />
+        </div>
+    }
     else
     {
         <div class="col-12 col-md-6">

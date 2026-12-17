@@ -130,6 +130,7 @@ public class AccountController : Controller
         var fiId = AppAccess.UsuarioId(User);
         if (fiId != null)
             await _seguridad.RegistrarLogoutAsync(fiId, User.Identity?.Name, Ip);
+        HttpContext.RequestServices.GetRequiredService<UsuariosConectados>().Quitar(fiId);
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         // Cierra también la sesión del portal; si no, el login volvería a entrar solo con fefasa_sso.
         SesionCompartida.Borrar(Response);

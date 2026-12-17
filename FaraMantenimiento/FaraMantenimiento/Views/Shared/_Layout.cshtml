@@ -81,6 +81,12 @@
     <script src="~/js/fara-modal.js" asp-append-version="true"></script>
     <script src="~/js/fara-visor.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <script src="~/js/fara-conectados.js" asp-append-version="true"
+                data-pulso="@Url.Action("Pulso", "Conectados")"
+                data-lista="@(User.IsInRole("ADMIN") ? Url.Action("Lista", "Conectados") : "")"></script>
+    }
     <partial name="_Alertas" />
     @await RenderSectionAsync("Scripts", required: false)
 </body>
