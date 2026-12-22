@@ -75,6 +75,30 @@ public class CatalogoServicio
         _repo.UbicacionGuardarAsync(id, codigo, nombre, sucursalId, edificioId, usuarioId, ct);
     public Task<RespuestaSp> UbicacionActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) => _repo.UbicacionActivarAsync(id, activo, usuarioId, ct);
 
+    /// <summary>"+" de Ubicación en Tickets/Crear (mig 171): devuelve la ubicación activa con ese nombre en la
+    /// sucursal/edificio o la crea con código automático. Datos trae la ubicación resultante.</summary>
+    public async Task<RespuestaSp<UbicacionModelo>> UbicacionObtenerOCrearAsync(int sucursalId, int? edificioId, string nombre, int usuarioId, CancellationToken ct = default)
+    {
+        nombre = (nombre ?? "").Trim();
+        if (nombre.Length == 0)
+            return new RespuestaSp<UbicacionModelo> { FiCodigo = 400, FcMensaje = "El nombre del lugar es obligatorio" };
+        if (nombre.Length > 150)
+            return new RespuestaSp<UbicacionModelo> { FiCodigo = 400, FcMensaje = "El nombre del lugar no puede exceder 150 caracteres" };
+
+        var existente = await _repo.UbicacionBuscarNombreAsync(sucursalId, edificioId, nombre, ct);
+        if (existente.FbSucces && existente.Datos.Count > 0)
+        {
+            existente.FcMensaje = "El lugar ya existía; se seleccionó";
+            return existente;
+        }
+
+        var resp = await _repo.UbicacionGuardarAsync(null, "", nombre, sucursalId, edificioId, usuarioId, ct);
+        var salida = new RespuestaSp<UbicacionModelo> { FiCodigo = resp.FiCodigo, FcMensaje = resp.FcMensaje, FbSucces = resp.FbSucces, FjData = resp.FjData };
+        if (resp.FbSucces)
+            salida.Datos = (await _repo.UbicacionBuscarNombreAsync(sucursalId, edificioId, nombre, ct)).Datos;
+        return salida;
+    }
+
     public Task<RespuestaSp<ActivoModelo>> ActivoListarAsync(bool soloActivos = false, int? sucursalId = null, int? categoriaId = null, CancellationToken ct = default) =>
         _repo.ActivoListarAsync(soloActivos, sucursalId, categoriaId, ct);
     public Task<RespuestaSp<ActivoModelo>> ActivoObtenerAsync(int id, CancellationToken ct = default) => _repo.ActivoObtenerAsync(id, ct);
@@ -125,6 +149,11 @@ public class CatalogoServicio
     public Task<RespuestaSp<MotivoEsperaModelo>> MedidaObtenerAsync(int id, CancellationToken ct = default) => _repo.MedidaObtenerAsync(id, ct);
     public Task<RespuestaSp> MedidaGuardarAsync(int? id, string codigo, string nombre, int orden, int usuarioId, CancellationToken ct = default) => _repo.MedidaGuardarAsync(id, codigo, nombre, orden, usuarioId, ct);
     public Task<RespuestaSp> MedidaActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) => _repo.MedidaActivarAsync(id, activo, usuarioId, ct);
+    // Mig 170: elementos del problema
+    public Task<RespuestaSp<MotivoEsperaModelo>> ElementoListarAsync(bool soloActivos = false, CancellationToken ct = default) => _repo.ElementoListarAsync(soloActivos, ct);
+    public Task<RespuestaSp<MotivoEsperaModelo>> ElementoObtenerAsync(int id, CancellationToken ct = default) => _repo.ElementoObtenerAsync(id, ct);
+    public Task<RespuestaSp> ElementoGuardarAsync(int? id, string codigo, string nombre, int orden, int usuarioId, CancellationToken ct = default) => _repo.ElementoGuardarAsync(id, codigo, nombre, orden, usuarioId, ct);
+    public Task<RespuestaSp> ElementoActivarAsync(int id, bool activo, int usuarioId, CancellationToken ct = default) => _repo.ElementoActivarAsync(id, activo, usuarioId, ct);
 
     public Task<RespuestaSp<ProveedorModelo>> ProveedorListarAsync(bool soloActivos = false, CancellationToken ct = default) => _repo.ProveedorListarAsync(soloActivos, ct);
     public Task<RespuestaSp<ProveedorModelo>> ProveedorObtenerAsync(int id, CancellationToken ct = default) => _repo.ProveedorObtenerAsync(id, ct);

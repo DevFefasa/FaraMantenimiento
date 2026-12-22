@@ -13,6 +13,9 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddProgramacion(builder.Configuration);
 builder.Services.AddScoped<SesionUsuario>();
 builder.Services.AddSingleton<UsuariosConectados>();
+// Tiempo real de tickets (Hubs/TicketsHub). TicketServicio avisa por INotificadorTickets.
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<FM.Programacion.Servicios.Tickets.INotificadorTickets, FaraMantenimiento.Hubs.NotificadorTicketsSignalR>();
 
 // En servidor la cookie solo viaja por HTTPS. Auth:PermitirCookieHttp = true solo si aún no hay HTTPS (no recomendado).
 var permitirHttp = builder.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Auth:PermitirCookieHttp");
@@ -30,10 +33,11 @@ builder.Services
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
         options.Cookie.SecurePolicy = permitirHttp ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
-        // El pulso de "conectados" (cada minuto) no debe mantener viva la sesión por sí solo.
+        // El pulso de "conectados" (cada minuto) y la conexión de tiempo real no deben mantener viva la sesión por sí solos.
         options.Events.OnCheckSlidingExpiration = ctx =>
         {
-            if (ctx.HttpContext.Request.Path.StartsWithSegments("/Conectados/Pulso", StringComparison.OrdinalIgnoreCase))
+            if (ctx.HttpContext.Request.Path.StartsWithSegments("/Conectados/Pulso", StringComparison.OrdinalIgnoreCase)
+                || ctx.HttpContext.Request.Path.StartsWithSegments(FaraMantenimiento.Hubs.TicketsHub.Ruta, StringComparison.OrdinalIgnoreCase))
                 ctx.ShouldRenew = false;
             return Task.CompletedTask;
         };
@@ -133,6 +137,7 @@ app.Use(async (ctx, next) =>
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
+app.MapHub<FaraMantenimiento.Hubs.TicketsHub>(FaraMantenimiento.Hubs.TicketsHub.Ruta);
 
 app.Run();
 

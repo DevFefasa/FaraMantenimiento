@@ -23,7 +23,7 @@ public class CatalogosController : Controller
         // User instruction: "agrega Áreas y Departamentos al módulo Catálogos"
         // User: "CRUD de edificios en Catalogos" (mig 123)
         "regiones", "sucursales", "areas", "departamentos", "edificios", "ubicaciones", "activos", "tipos", "categorias",
-        "prioridades", "estados", "motivos", "medidas", "proveedores", "tecnicos", "parametros",
+        "prioridades", "estados", "motivos", "medidas", "elementos", "proveedores", "tecnicos", "parametros",
         "aprobaciones", // niveles de aprobación de presupuestos (mig 119)
         "motivosrechazo", "contables", // motivos de rechazo y categorías contables (mig 133)
         "presupuestosanuales" // presupuesto anual por año/sucursal/categoría (mig 144)
@@ -78,6 +78,7 @@ public class CatalogosController : Controller
             "estados" => (await _catalogos.EstadoListarAsync(false, ct)).Datos,
             "motivos" => (await _catalogos.MotivoListarAsync(false, ct)).Datos,
             "medidas" => (await _catalogos.MedidaListarAsync(false, ct)).Datos,
+            "elementos" => (await _catalogos.ElementoListarAsync(false, ct)).Datos, // mig 170
             "proveedores" => (await _catalogos.ProveedorListarAsync(false, ct)).Datos,
             "tecnicos" => (await _catalogos.TecnicoListarAsync(false, null, ct)).Datos,
             "parametros" => (await _catalogos.ParametroListarAsync(false, ct)).Datos,
@@ -148,6 +149,7 @@ public class CatalogosController : Controller
             "estados" => await _catalogos.EstadoGuardarAsync(id, f["fcCodigo"]!, f["fcNombre"]!, ParseInt(f["fiOrden"]), f["fcColor"], Flag(f["fbFinal"]), uid, ct),
             "motivos" => await _catalogos.MotivoGuardarAsync(id, f["fcCodigo"]!, f["fcNombre"]!, ParseInt(f["fiOrden"]), uid, ct),
             "medidas" => await _catalogos.MedidaGuardarAsync(id, f["fcCodigo"]!, f["fcNombre"]!, ParseInt(f["fiOrden"]), uid, ct),
+            "elementos" => await _catalogos.ElementoGuardarAsync(id, f["fcCodigo"]!, f["fcNombre"]!, ParseInt(f["fiOrden"]), uid, ct),
             "proveedores" => await _catalogos.ProveedorGuardarAsync(id, f["fcCodigo"]!, f["fcNombre"]!, f["fcRtn"], f["fcContacto"], f["fcTelefono"], f["fcCorreo"], f["fcEspecialidad"], uid, ct),
             "tecnicos" => await _catalogos.TecnicoGuardarAsync(id, f["fcCodigo"]!, f["fcNombre"]!, ParseOpt(f["fiUsuarioId"]), f["fcTelefono"], ParseOpt(f["fiCategoriaId"]), uid, ct),
             "parametros" => await _catalogos.ParametroGuardarAsync(id, f["fcClave"]!, f["fcValor"]!, f["fcDescripcion"], uid, ct),
@@ -193,6 +195,7 @@ public class CatalogosController : Controller
             "estados" => await _catalogos.EstadoActivarAsync(id, activo, uid, ct),
             "motivos" => await _catalogos.MotivoActivarAsync(id, activo, uid, ct),
             "medidas" => await _catalogos.MedidaActivarAsync(id, activo, uid, ct),
+            "elementos" => await _catalogos.ElementoActivarAsync(id, activo, uid, ct),
             "proveedores" => await _catalogos.ProveedorActivarAsync(id, activo, uid, ct),
             "tecnicos" => await _catalogos.TecnicoActivarAsync(id, activo, uid, ct),
             "parametros" => await _catalogos.ParametroActivarAsync(id, activo, uid, ct),
@@ -308,6 +311,9 @@ public class CatalogosController : Controller
                 break;
             case "medidas":
                 MapMotivo(vm, (await _catalogos.MedidaObtenerAsync(id.Value, ct)).Datos.FirstOrDefault());
+                break;
+            case "elementos":
+                MapMotivo(vm, (await _catalogos.ElementoObtenerAsync(id.Value, ct)).Datos.FirstOrDefault());
                 break;
             case "proveedores":
                 MapProveedor(vm, (await _catalogos.ProveedorObtenerAsync(id.Value, ct)).Datos.FirstOrDefault());
@@ -505,6 +511,7 @@ public class CatalogosController : Controller
         "estados" => "Estados",
         "motivos" => "Motivos de espera",
         "medidas" => "Medidas",
+        "elementos" => "Elementos del problema",
         "proveedores" => "Proveedores",
         "tecnicos" => "Técnicos",
         "parametros" => "Parámetros",

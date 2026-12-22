@@ -30,14 +30,16 @@ public class TicketServicio
     private readonly CatalogoServicio _catalogos;
     private readonly ExportacionServicio _exportacion;
     private readonly SmtpOptions _smtp;
+    private readonly INotificadorTickets? _notificador;
 
     // Pantallas que dan visibilidad sobre tickets de otros usuarios.
     private static readonly string[] PantallasVerTodos = { Pantallas.TicketTodos, Pantallas.TicketBandeja, Pantallas.TicketAprobacion };
 
     public TicketServicio(TicketRepositorio tickets, AdjuntoServicio adjuntos, SeguridadServicio seguridad,
         IOptions<AdjuntosOptions> optAdjuntos, CorreoServicio correos, CatalogoServicio catalogos,
-        ExportacionServicio exportacion, IOptions<SmtpOptions> smtp)
+        ExportacionServicio exportacion, IOptions<SmtpOptions> smtp, INotificadorTickets? notificador = null)
     {
+        _notificador = notificador;
         _tickets = tickets;
         _adjuntos = adjuntos;
         _seguridad = seguridad;
@@ -49,6 +51,14 @@ public class TicketServicio
     }
 
     private static RespuestaSp Prohibido(string mensaje) => new() { FiCodigo = 403, FcMensaje = mensaje, FbSucces = false };
+
+    /// <summary>Avisa en tiempo real (SignalR) que el ticket cambió, solo si la operación tuvo éxito.</summary>
+    private async Task<T> NotificarAsync<T>(T resp, int fiTicketId) where T : RespuestaSp
+    {
+        if (resp.FbSucces && fiTicketId > 0 && _notificador != null)
+            await _notificador.TicketCambiadoAsync(fiTicketId);
+        return resp;
+    }
 
     /// <summary>
     /// ¿Puede ver tickets de otros? Se decide por los permisos vigentes en BD (no por el nombre del rol):
@@ -284,13 +294,16 @@ public class TicketServicio
         int fiUsuarioId, int fiSucursalId, int? fiUbicacionId, string? fcUbicacionDetalle,
         int? fiActivoId, int fiTipoId, int? fiCategoriaId, int? fiPrioridadId,
         string fcDescripcion, DateTime? fdFechaSugerida, CancellationToken ct = default,
-        int? fiEdificioId = null)
+        int? fiEdificioId = null, int? fiElementoId = null)
     {
         var resp = await _tickets.CrearAsync(fiUsuarioId, fiSucursalId, fiEdificioId, fiUbicacionId, fcUbicacionDetalle,
-            fiActivoId, fiTipoId, fiCategoriaId, fiPrioridadId, fcDescripcion, fdFechaSugerida, ct);
+            fiActivoId, fiTipoId, fiCategoriaId, fiPrioridadId, fcDescripcion, fdFechaSugerida, ct, fiElementoId);
         // Correos después del SP exitoso; EncolarXxx no lanza (registra en log). Sin ct: el ticket ya existe.
         if (resp.FbSucces && IdDe(resp.FjData, "ticket") is int id and > 0)
+        {
             await _correos.EncolarTicketCreadoAsync(id, fiUsuarioId);
+            await NotificarAsync(resp, id);
+        }
         return resp;
     }
 
@@ -346,7 +359,7 @@ public class TicketServicio
         var resp = await _tickets.CambiarEstadoAsync(fiTicketId, est, fiMotivo, comentario, fiUsuarioId, ct);
         if (resp.FbSucces)
             await _correos.EncolarCambioEstadoAsync(fiTicketId, est, comentario, fiUsuarioId);
-        return resp;
+        return await NotificarAsync(resp, fiTicketId);
     }
 
     // Callers: TicketsController.Asignar. API: Asignar con proveedor SAP. Schema: mig 92.
@@ -382,7 +395,7 @@ public class TicketServicio
                 await _correos.EncolarProgramacionAsync(fiTicketId, programacion != "PROGRAMADA", anterior, fiUsuarioId);
             }
         }
-        return resp;
+        return await NotificarAsync(resp, fiTicketId);
     }
 
     /// <summary>Mantenimiento, Jefatura y ADMIN ven todos los trabajos programados (mig 133).</summary>
@@ -433,7 +446,7 @@ public class TicketServicio
         var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
         if (!det.Cabecera.FbSucces) return det.Cabecera;
         if (!acciones.PuedeCambiarPrioridad) return new RespuestaSp { FiCodigo = 403, FcMensaje = "No tiene permiso para cambiar la prioridad", FbSucces = false };
-        return await _tickets.CambiarPrioridadAsync(fiTicketId, fiPrioridadId, fiUsuarioId, ct);
+        return await NotificarAsync(await _tickets.CambiarPrioridadAsync(fiTicketId, fiPrioridadId, fiUsuarioId, ct), fiTicketId);
     }
 
     /// <summary>
@@ -466,6 +479,7 @@ public class TicketServicio
             if (!rc.FbSucces)
             {
                 if (ultima == null) return rc;
+                await NotificarAsync(ultima, fiTicketId);
                 rc.FcMensaje = $"{ultima.FcMensaje}, pero no se pudo guardar la categoría: {rc.FcMensaje}";
                 return rc;
             }
@@ -480,6 +494,7 @@ public class TicketServicio
             if (!rcc.FbSucces)
             {
                 if (ultima == null) return rcc;
+                await NotificarAsync(ultima, fiTicketId);
                 rcc.FcMensaje = $"{string.Join(". ", mensajes)}, pero no se pudo guardar la categoría contable: {rcc.FcMensaje}";
                 return rcc;
             }
@@ -488,7 +503,7 @@ public class TicketServicio
         }
         if (ultima == null) return new RespuestaSp { FiCodigo = 200, FcMensaje = "No hubo cambios", FbSucces = true };
         ultima.FcMensaje = string.Join(". ", mensajes);
-        return ultima;
+        return await NotificarAsync(ultima, fiTicketId);
     }
 
     public async Task<RespuestaSp> GuardarEjecucionAsync(
@@ -501,7 +516,7 @@ public class TicketServicio
         var resp = await _tickets.GuardarEjecucionAsync(fiTicketId, inicio, fin, horas, manoObra, proveedor, diagnostico, causa, trabajo, preventivas, fiUsuarioId, ct);
         if (resp.FbSucces)
             await _correos.EncolarEjecucionAsync(fiTicketId, string.IsNullOrWhiteSpace(trabajo) ? diagnostico : trabajo, fiUsuarioId);
-        return resp;
+        return await NotificarAsync(resp, fiTicketId);
     }
 
     public async Task<RespuestaSp> GuardarMaterialAsync(int? fiId, int fiTicketId, string desc, decimal cant, string? unidad, decimal costo, string? codigoSap, string? bodega, int fiUsuarioId, string? rol, CancellationToken ct = default)
@@ -510,7 +525,7 @@ public class TicketServicio
         if (!det.Cabecera.FbSucces) return det.Cabecera;
         if (!acciones.PuedeMateriales) return new RespuestaSp { FiCodigo = 403, FcMensaje = "No tiene permiso para materiales", FbSucces = false };
         // Bodega la elige Compras después; Mantenimiento no la envía.
-        return await _tickets.GuardarMaterialAsync(fiId, fiTicketId, desc, cant, unidad, costo, codigoSap, null, fiUsuarioId, ct);
+        return await NotificarAsync(await _tickets.GuardarMaterialAsync(fiId, fiTicketId, desc, cant, unidad, costo, codigoSap, null, fiUsuarioId, ct), fiTicketId);
     }
 
     /// <summary>Guarda varias filas de material de una vez (grilla del modal). Bodega queda NULL.</summary>
@@ -521,7 +536,7 @@ public class TicketServicio
         if (!acciones.PuedeMateriales) return new RespuestaSp { FiCodigo = 403, FcMensaje = "No tiene permiso para materiales", FbSucces = false };
         if (string.IsNullOrWhiteSpace(fjMateriales))
             return new RespuestaSp { FiCodigo = 400, FcMensaje = "Agregue al menos un material", FbSucces = false };
-        return await _tickets.GuardarMaterialesLoteAsync(fiTicketId, fjMateriales, fiUsuarioId, ct);
+        return await NotificarAsync(await _tickets.GuardarMaterialesLoteAsync(fiTicketId, fjMateriales, fiUsuarioId, ct), fiTicketId);
     }
 
     public async Task<RespuestaSp> EliminarMaterialAsync(int fiId, int fiTicketId, int fiUsuarioId, string? rol, CancellationToken ct = default)
@@ -529,7 +544,7 @@ public class TicketServicio
         var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
         if (!det.Cabecera.FbSucces) return det.Cabecera;
         if (!acciones.PuedeMateriales) return new RespuestaSp { FiCodigo = 403, FcMensaje = "No tiene permiso para materiales", FbSucces = false };
-        return await _tickets.EliminarMaterialAsync(fiId, fiUsuarioId, ct);
+        return await NotificarAsync(await _tickets.EliminarMaterialAsync(fiId, fiUsuarioId, ct), fiTicketId);
     }
 
     /// <summary>
@@ -560,7 +575,7 @@ public class TicketServicio
         await AvisarAprobadoresPresupuestoAsync(fiTicketId, IdDe(resp.FjData, "nivel"),
             $"L {monto:N2}" + (string.IsNullOrWhiteSpace(descripcion) ? "" : $" · {descripcion.Trim()}"),
             fiUsuarioId, IdDe(resp.FjData, "presupuesto") ?? IdDe(resp.FjData, "ticketpresupuesto"));
-        return resp;
+        return await NotificarAsync(resp, fiTicketId);
     }
 
     /// <summary>
@@ -599,7 +614,7 @@ public class TicketServicio
                 await _correos.EncolarPresupuestoAsync(fiTicketId,
                     accion == AccionesPresupuesto.Aprobar ? EventosCorreo.PresupuestoAprobado : EventosCorreo.PresupuestoRechazado, extra, fiUsuarioId);
         }
-        return resp;
+        return await NotificarAsync(resp, fiTicketId);
     }
 
     /// <summary>
@@ -718,13 +733,13 @@ public class TicketServicio
         if (!ok)
             return new RespuestaSp { FiCodigo = 500, FcMensaje = "No se pudo preparar el correo a Compras. Intente de nuevo.", FbSucces = false };
 
-        return new RespuestaSp
+        return await NotificarAsync(new RespuestaSp
         {
             FiCodigo = 200,
             FcMensaje = $"La lista con {det.Materiales.Count} material(es) quedó en camino a Compras ({para.Trim()}). En Materiales puede ver si el correo se entregó.",
             FbSucces = true,
             FjData = marcar.FjData
-        };
+        }, fiTicketId);
     }
 
     /// <summary>Mig 162: Jefatura, Gerencia o ADMIN autoriza un reenvío (lo valida también el SP).</summary>
@@ -733,7 +748,7 @@ public class TicketServicio
         var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
         if (!det.Cabecera.FbSucces || det.Ticket == null) return det.Cabecera;
         if (!acciones.PuedeAutorizarReenvioCompras) return Prohibido("No puede autorizar el reenvío a Compras en este ticket");
-        return await _tickets.ComprasAutorizarReenvioAsync(fiTicketId, motivo, fiUsuarioId, ct);
+        return await NotificarAsync(await _tickets.ComprasAutorizarReenvioAsync(fiTicketId, motivo, fiUsuarioId, ct), fiTicketId);
     }
 
     private async Task<string?> LeerParametroAsync(string clave, CancellationToken ct)
@@ -756,7 +771,7 @@ public class TicketServicio
             await _correos.EncolarCambioEstadoAsync(fiTicketId, EstadosTicket.Cerrado, null, fiUsuarioId);
         else
             await _correos.EncolarNoConformeAsync(fiTicketId, comentario, fiUsuarioId);
-        return resp;
+        return await NotificarAsync(resp, fiTicketId);
     }
 
     public async Task<RespuestaSp> AgregarComentarioAsync(int fiTicketId, string comentario, bool interno, int fiUsuarioId, string? rol, CancellationToken ct = default)
@@ -766,7 +781,7 @@ public class TicketServicio
         if (!acciones.PuedeComentar) return Prohibido("No tiene permiso para comentar este ticket");
         // Solo el personal puede dejar comentarios internos.
         if (interno && !await PuedeVerTodosAsync(fiUsuarioId, ct)) interno = false;
-        return await _tickets.AgregarComentarioAsync(fiTicketId, comentario, interno, fiUsuarioId, ct);
+        return await NotificarAsync(await _tickets.AgregarComentarioAsync(fiTicketId, comentario, interno, fiUsuarioId, ct), fiTicketId);
     }
 
     /// <summary>Mig 167: el solicitante elimina (borrado lógico) su ticket en RECIBIDO. El SP lo valida también.</summary>
@@ -775,7 +790,7 @@ public class TicketServicio
         var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
         if (!det.Cabecera.FbSucces || det.Ticket == null) return det.Cabecera;
         if (!acciones.PuedeEliminar) return Prohibido("Solo el solicitante puede eliminar el ticket y únicamente mientras está en Recibido");
-        return await _tickets.EliminarAsync(fiTicketId, fiUsuarioId, ct);
+        return await NotificarAsync(await _tickets.EliminarAsync(fiTicketId, fiUsuarioId, ct), fiTicketId);
     }
 
     // ===== Recordatorio diario de SLA vencido (migración 93) =====
@@ -794,7 +809,7 @@ public class TicketServicio
         var (det, _) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
         if (!det.Cabecera.FbSucces || det.Ticket == null) return det.Cabecera;
         if (!PuedeCambiarRecordatorioSla(rol)) return Prohibido("No tiene permiso para cambiar los recordatorios de SLA");
-        return await _tickets.RecordatorioSlaCambiarAsync(fiTicketId, sinRecordatorio, fiUsuarioId, ct);
+        return await NotificarAsync(await _tickets.RecordatorioSlaCambiarAsync(fiTicketId, sinRecordatorio, fiUsuarioId, ct), fiTicketId);
     }
 
     // ===== Adjuntos del ticket (con control de acceso) =====
@@ -824,10 +839,10 @@ public class TicketServicio
             if (!acciones.PuedeSubirOrdenCompra) return Prohibido("No puede subir la orden de compra en este ticket");
             var adj = await _adjuntos.GuardarAsync(AdjuntoServicio.EntidadTicket, fiTicketId, et, archivo, fiUsuarioId, ct);
             if (adj.FbSucces) await _tickets.ComprasMarcarOrdenAsync(fiTicketId, fiUsuarioId, CancellationToken.None);
-            return adj;
+            return await NotificarAsync(adj, fiTicketId);
         }
 
-        return await _adjuntos.GuardarAsync(AdjuntoServicio.EntidadTicket, fiTicketId, et, archivo, fiUsuarioId, ct);
+        return await NotificarAsync(await _adjuntos.GuardarAsync(AdjuntoServicio.EntidadTicket, fiTicketId, et, archivo, fiUsuarioId, ct), fiTicketId);
     }
 
     public async Task<RespuestaSp<AdjuntoModelo>> ListarAdjuntosAsync(int fiTicketId, string? etapa, int fiUsuarioId, string? rol, CancellationToken ct = default)
@@ -867,6 +882,6 @@ public class TicketServicio
             || (adj.FiCreadoPor != fiUsuarioId && !EsMant(rol)))
             return Prohibido("No tiene permiso para eliminar este adjunto");
 
-        return await _adjuntos.EliminarAsync(fiAdjuntoId, fiUsuarioId, ct);
+        return await NotificarAsync(await _adjuntos.EliminarAsync(fiAdjuntoId, fiUsuarioId, ct), adj.FiEntidadId);
     }
 }

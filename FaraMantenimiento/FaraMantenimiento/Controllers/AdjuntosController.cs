@@ -2,6 +2,7 @@ using System.Security.Claims;
 using FaraMantenimiento.Helpers;
 using FM.OrigenDatos.Conexion;
 using FM.Programacion.Servicios;
+using FM.Programacion.Servicios.Tickets;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -35,6 +36,9 @@ public class AdjuntosController : Controller
         if (AdjuntoServicio.NormalizarEntidad(entidad) != AdjuntoServicio.EntidadTicket)
             return Respuesta(EntidadNoValida());
         var resp = await _tickets.ListarAdjuntosAsync(entidadId, etapa, UsuarioId, RolCodigo, ct);
+        // Petición 2026-12-22: el solicitante no ve cotizaciones ni órdenes de compra (llevan montos).
+        if (!VisibilidadCostos.PuedeVerCostos(RolCodigo))
+            resp.Datos = resp.Datos.Where(x => !VisibilidadCostos.EsEtapaConCostos(x.FcEtapa)).ToList();
         return Respuesta(resp, resp.Datos);
     }
 
@@ -54,6 +58,8 @@ public class AdjuntosController : Controller
         if (cab.FiCodigo is 401 or 403) return Forbid();
         if (!cab.FbSucces || adj == null || ruta == null)
             return NotFound(cab.FcMensaje);
+        if (!VisibilidadCostos.PuedeVerCostos(RolCodigo) && VisibilidadCostos.EsEtapaConCostos(adj.FcEtapa))
+            return StatusCode(StatusCodes.Status403Forbidden); // petición 2026-12-22: solicitante sin costos
         // MIME según extensión (no el que envió el cliente) y siempre como descarga/adjunto.
         return PhysicalFile(ruta, AdjuntoServicio.MimeDescarga(adj), adj.FcNombreOriginal);
     }

@@ -21,6 +21,10 @@ public class TicketCrearViewModel
     [Display(Name = "Activo")]
     public int? FiActivoId { get; set; }
 
+    // Mig 170: lo que el solicitante sabe decir (techo, piso, iluminación...).
+    [Display(Name = "¿Qué tiene el problema?")]
+    public int? FiElementoId { get; set; }
+
     // Categoría opcional; prioridad y tipo los fija Mantenimiento / el SP (CORRECTIVO).
     [Display(Name = "Categoría")]
     public int? FiCategoriaId { get; set; }

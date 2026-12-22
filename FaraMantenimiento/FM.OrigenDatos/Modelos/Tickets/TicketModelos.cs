@@ -63,6 +63,9 @@ public class TicketDetalleModelo : TicketListaModelo
     public int? FiActivoId { get; set; }
     public string? FcActivoNombre { get; set; }
     public string? FcActivoCodigo { get; set; }
+    // Mig 170
+    public int? FiElementoId { get; set; }
+    public string? FcElementoNombre { get; set; }
     public string? FcTipoCodigo { get; set; }
     public bool FbRequiereAprobacion { get; set; }
     public bool FbEsPreventivo { get; set; }

@@ -11,6 +11,12 @@
         !string.IsNullOrWhiteSpace(c) && System.Text.RegularExpressions.Regex.IsMatch(c, "^#[0-9a-fA-F]{3,8}$") ? c : "#6c757d";
     string? TipoVisor(string? nombre) => FaraMantenimiento.Helpers.VisorAdjunto.Tipo(nombre);
     var puedeEvidencia = ViewBag.PuedeEvidencia is true;
+    // Petición 2026-12-22: el solicitante no ve costos, materiales ni presupuestos (el controlador tampoco los manda).
+    var verCostos = ViewBag.VerCostos is not false;
+    int? miTecnicoId = ViewBag.MiTecnicoId as int?;
+    string? miTecnicoNombre = ViewBag.MiTecnicoNombre as string;
+    var yaEsMio = miTecnicoId.HasValue && t.FcTipoResponsable == "INTERNO" && t.FiTecnicoId == miTecnicoId;
+    var esMantenimiento = string.Equals(Context.User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value, FM.Programacion.Constantes.Roles.Mantenimiento, StringComparison.OrdinalIgnoreCase);
     var tieneResponsable = !string.IsNullOrWhiteSpace(t.FcTipoResponsable);
     // La ejecución es un solo resumen por ticket: "Registrar" si está vacío, "Editar" si ya tiene datos.
     var tieneEjecucion = t.FdFechaInicio.HasValue || t.FdFechaFin.HasValue || t.FnHorasTrabajadas.HasValue
@@ -93,6 +99,7 @@
                 <div><dt>Ingreso</dt><dd>@t.FdFechaIngreso.ToString("dd/MM/yyyy HH:mm")</dd></div>
                 <div><dt>Sucursal</dt><dd>@t.FcSucursalNombre</dd></div>
                 <div><dt>Ubicación</dt><dd>@(t.FcUbicacionNombre ?? t.FcUbicacionDetalle ?? "—")</dd></div>
+                <div><dt>¿Qué tiene el problema?</dt><dd>@(t.FcElementoNombre ?? "—")</dd></div>
                 <div><dt>Activo</dt><dd>@(t.FcActivoNombre ?? "—")</dd></div>
                 <div><dt>Tipo</dt><dd>@t.FcTipoNombre</dd></div>
                 <div><dt>Categoría</dt><dd>@(string.IsNullOrWhiteSpace(t.FcCategoriaNombre) ? "Sin asignar" : t.FcCategoriaNombre)</dd></div>
@@ -114,15 +121,18 @@
         </div>
 
         <div class="card admin-surface card-body mb-3">
-            <h2 class="fs-6 mb-3">Trabajo realizado y costos</h2>
+            <h2 class="fs-6 mb-3">@(verCostos ? "Trabajo realizado y costos" : "Trabajo realizado")</h2>
             <dl class="admin-detail-grid mb-3">
                 <div><dt>Programada</dt><dd>@(t.FdFechaProgramada?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd></div>
                 <div><dt>Inicio</dt><dd>@(t.FdFechaInicio?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd></div>
                 <div><dt>Fin</dt><dd>@(t.FdFechaFin?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd></div>
                 <div><dt>Horas</dt><dd>@(t.FnHorasTrabajadas?.ToString("N2") ?? "—")</dd></div>
-                <div><dt>Mano de obra</dt><dd>@Lps(t.FnCostoManoObra)</dd></div>
-                <div><dt>Materiales</dt><dd>@Lps(t.FnCostoMateriales)</dd></div>
-                <div><dt>Proveedor</dt><dd>@Lps(t.FnCostoProveedor)</dd></div>
+                @if (verCostos)
+                {
+                    <div><dt>Mano de obra</dt><dd>@Lps(t.FnCostoManoObra)</dd></div>
+                    <div><dt>Materiales</dt><dd>@Lps(t.FnCostoMateriales)</dd></div>
+                    <div><dt>Proveedor</dt><dd>@Lps(t.FnCostoProveedor)</dd></div>
+                }
             </dl>
             <p class="small mb-1"><strong>Diagnóstico:</strong> @(t.FcDiagnostico ?? "—")</p>
             <p class="small mb-1"><strong>Causa raíz:</strong> @(t.FcCausaRaiz ?? "—")</p>
@@ -134,7 +144,7 @@
         </div>
 
         @* Presupuesto del proveedor externo (mig 117): jefatura lo aprueba antes de iniciar el trabajo. *@
-        @if (a.PresupuestoRequerido || Model.Presupuestos.Any())
+        @if (verCostos && (a.PresupuestoRequerido || Model.Presupuestos.Any()))
         {
             <div class="card admin-surface card-body mb-3" id="seccionPresupuesto">
                 <div class="d-flex justify-content-between align-items-center mb-2">
@@ -223,6 +233,8 @@
           Callers: TicketsController.Detalle. API: ticketmaterial + ticket.fdEnvioCompras/fdOrdenCompra (mig 141).
           User: "Botón Enviar a compras" / "se mide el tiempo de compras (envío -> orden subida) y se muestra en el ticket".
         *@
+        @if (verCostos)
+        {
         <div class="card admin-surface card-body mb-3" id="seccionMateriales">
             <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                 <h2 class="h6 mb-0">Materiales</h2>
@@ -288,6 +300,7 @@
                 </div>
             }
         </div>
+        }
 
         <div class="card admin-surface card-body mb-3" data-fara-galeria>
             <h2 class="fs-6 mb-2">Adjuntos</h2>
@@ -390,6 +403,21 @@
                 @if (a.PuedeCambiarPrioridad && !t.FiPrioridadId.HasValue)
                 {
                     <p class="small text-warning-emphasis mb-0 w-100"><i class="ti ti-alert-circle me-1"></i>Sin prioridad: establézcala para calcular el SLA@(a.PuedeAprobar ? " y poder aprobar el ticket" : a.PuedeAsignar || a.PuedeIniciar ? " y poder asignar o iniciar el trabajo" : "").</p>
+                }
+                @* Petición 2026-12-22: el ticket espera la aprobación de Jefatura antes de poder asignarse. *@
+                @if (t.FcEstadoCodigo == "EN_EVALUACION" && !a.PuedeAprobar && a.PuedeCambiarPrioridad)
+                {
+                    <p class="small text-muted mb-0 w-100"><i class="ti ti-hourglass me-1"></i>Esperando la aprobación de Jefatura. Cuando se apruebe podrá asignarse el ticket.</p>
+                }
+                @* Petición 2026-12-22: Mantenimiento se asigna el ticket a sí mismo (técnico ligado a su usuario). *@
+                @if (a.PuedeAsignar && miTecnicoId.HasValue && !yaEsMio)
+                {
+                    <button type="button" class="btn btn-primary" id="btnAsignarme" style="min-height:40px"
+                            @(t.FiPrioridadId.HasValue ? "" : "disabled") title="@(t.FiPrioridadId.HasValue ? $"Asignar a {miTecnicoNombre}" : "Establezca la prioridad antes de asignar")"><i class="ti ti-user-check me-1"></i>Asignarme</button>
+                }
+                else if (a.PuedeAsignar && !miTecnicoId.HasValue && esMantenimiento)
+                {
+                    <p class="small text-warning-emphasis mb-0 w-100"><i class="ti ti-alert-circle me-1"></i>Para asignarse el ticket, su usuario debe estar ligado a un técnico (Catálogos → Técnicos → Usuario del sistema). Pídalo a un administrador.</p>
                 }
                 @* Mig 133: sin prioridad tampoco se asigna ni se inicia el trabajo. *@
                 @if (a.PuedeAsignar) { <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalAsignar" style="min-height:40px" @(t.FiPrioridadId.HasValue ? "" : "disabled") title="@(t.FiPrioridadId.HasValue ? "" : "Establezca la prioridad antes de asignar")">@(tieneResponsable ? "Cambiar responsable" : "Asignar")</button> }
@@ -652,6 +680,9 @@
     <div class="modal-footer"><button class="btn btn-primary" id="btnAsignar" style="min-height:40px">@(tieneResponsable ? "Guardar cambio" : "Asignar")</button></div>
 </div></div></div>
 
+@* Petición 2026-12-22: los modales con costos no se dibujan para el solicitante. *@
+@if (verCostos)
+{
 <div class="modal fade" id="modalEjecucion" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
     <div class="modal-header">
         <div>
@@ -700,6 +731,7 @@
     </div>
     <div class="modal-footer"><button class="btn btn-primary" id="btnEjecucion" style="min-height:40px">Guardar</button></div>
 </div></div></div>
+}
 
 @* Presupuesto del proveedor externo (mig 117). *@
 @if (a.PuedePresupuesto)
@@ -765,6 +797,8 @@
 }
 
 @* Callers: modalMaterial. API: BuscarArticulosSap + GuardarMaterial (lote). Bodega la elige Compras; precio solo lista autoconsumo. *@
+@if (verCostos)
+{
 <div class="modal fade" id="modalMaterial" tabindex="-1"><div class="modal-dialog modal-xl"><div class="modal-content">
     <div class="modal-header"><h5 class="modal-title">Agregar materiales</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
     <div class="modal-body">
@@ -796,6 +830,7 @@
         <button class="btn btn-primary" id="btnMaterial" style="min-height:40px">Guardar todos</button>
     </div>
 </div></div></div>
+}
 
 @* Recordatorio diario de SLA vencido (t9): solo ADMIN/JEFATURA/MANTENIMIENTO (ViewBag lo llena el controlador) y solo si el ticket está vencido y no resuelto/cerrado. *@
 @if (ViewBag.RecordatorioSla is FM.OrigenDatos.Modelos.Tickets.TicketRecordatorioSlaModelo rs && rs.FbVencido && rs.FbAplica)
@@ -1078,6 +1113,15 @@
             $('#faraModal').one('hidden.bs.modal', function(){ bootstrap.Modal.getOrCreateInstance($asig[0]).show(); });
         });
         bootstrap.Modal.getOrCreateInstance($asig[0]).hide();
+    });
+    // "Asignarme" (petición 2026-12-22): técnico interno = el ligado al usuario; conserva la fecha programada.
+    $('#btnAsignarme').on('click', function(){
+        var $b = $(this).prop('disabled', true);
+        ajaxPost('/Tickets/Asignar', {
+            id:id, tipoResponsable:'INTERNO', tecnicoId:@(miTecnicoId ?? 0), proveedorId:null,
+            proveedorSapCodigo:null, proveedorSapNombre:null,
+            fechaProgramada:'@(t.FdFechaProgramada?.ToString("yyyy-MM-ddTHH:mm"))' || null
+        }).then(reloadOk).always(function(){ $b.prop('disabled', false); });
     });
     $('#btnAsignar').on('click', function(){
         var tipo = $('#selTipoResp').val();

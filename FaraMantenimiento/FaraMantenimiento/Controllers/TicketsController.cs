@@ -82,7 +82,7 @@ public class TicketsController : Controller
 
         var resp = await _tickets.CrearAsync(UsuarioId, model.FiSucursalId, model.FiUbicacionId, model.FcUbicacionDetalle,
             model.FiActivoId, tipoCorrectivo.FiId, model.FiCategoriaId, null,
-            model.FcDescripcion, null, ct, model.FiEdificioId);
+            model.FcDescripcion, null, ct, model.FiEdificioId, model.FiElementoId);
 
         if (!resp.FbSucces)
         {
@@ -112,6 +112,19 @@ public class TicketsController : Controller
             TempData["Error"] = "Ticket creado, pero algunas fotos no se guardaron. " + string.Join(" | ", rechazados);
         TempData["Exito"] = resp.FcMensaje;
         return id > 0 ? RedirectToAction(nameof(Detalle), new { id }) : RedirectToAction(nameof(Index));
+    }
+
+    // "+" de Ubicación en Crear para quien no tiene Catálogos (mig 171). Si el lugar ya existe, devuelve ese.
+    [HttpPost, ValidateAntiForgeryToken, RequierePermiso(Pantallas.TicketCrear)]
+    public async Task<IActionResult> NuevaUbicacion(int fiSucursalId, int? fiEdificioId, string? fcNombre, CancellationToken ct)
+    {
+        if (fiSucursalId <= 0)
+            return Json(new { fbSucces = false, fcMensaje = "Primero seleccione la sucursal" });
+        var resp = await _catalogos.UbicacionObtenerOCrearAsync(fiSucursalId, fiEdificioId, fcNombre ?? "", UsuarioId, ct);
+        var u = resp.Datos.FirstOrDefault();
+        if (!resp.FbSucces || u == null)
+            return Json(new { fbSucces = false, fcMensaje = resp.FbSucces ? "No se pudo obtener el lugar" : resp.FcMensaje });
+        return Json(new { fbSucces = true, fcMensaje = resp.FcMensaje, fiId = u.FiId, fcNombre = u.FcNombre });
     }
 
     // Pestañas de /Tickets (orden de la pantalla): primero las de trabajo y al final "Creados por mí".
@@ -263,6 +276,34 @@ public class TicketsController : Controller
         // Mig 133: motivos de rechazo y categorías contables (solo activos) para los modales de evaluar.
         var motivosRechazo = acciones.PuedeRechazar ? (await _catalogos.MotivoRechazoListarAsync(true, ct)).Datos : new List<FM.OrigenDatos.Modelos.Catalogos.CatalogoDescripcionModelo>();
         var categoriasContables = acciones.PuedeCambiarPrioridad ? (await _catalogos.CategoriaContableListarAsync(true, ct)).Datos : new List<FM.OrigenDatos.Modelos.Catalogos.CatalogoDescripcionModelo>();
+
+        // Petición 2026-12-22: el solicitante solo ve el trabajo realizado. Los costos, materiales, presupuestos,
+        // cotizaciones y órdenes de compra no se mandan a la vista (no basta con ocultarlos).
+        var verCostos = VisibilidadCostos.PuedeVerCostos(RolCodigo);
+        ViewBag.VerCostos = verCostos;
+        var adjuntos = adj.FbSucces ? adj.Datos : new List<AdjuntoModelo>();
+        if (!verCostos)
+        {
+            det.Ticket.FnCostoManoObra = null;
+            det.Ticket.FnCostoMateriales = null;
+            det.Ticket.FnCostoProveedor = null;
+            det.Materiales = new();
+            det.Presupuestos = new();
+            det.PresupuestoPasos = new();
+            acciones.PresupuestoAprobadoMonto = null;
+            acciones.PresupuestoLimiteNivel = null;
+            adjuntos = adjuntos.Where(x => !VisibilidadCostos.EsEtapaConCostos(x.FcEtapa)).ToList();
+            foreach (var h in det.Historial) h.FcComentario = VisibilidadCostos.SinMontos(h.FcComentario);
+        }
+
+        // "Asignarme": técnico ligado al usuario (Catálogos → Técnicos → Usuario del sistema).
+        if (acciones.PuedeAsignar)
+        {
+            var mio = (await _catalogos.TecnicoListarAsync(true, null, ct)).Datos.FirstOrDefault(x => x.FiUsuarioId == UsuarioId);
+            ViewBag.MiTecnicoId = mio?.FiId;
+            ViewBag.MiTecnicoNombre = mio?.FcNombre;
+        }
+
         return View(new TicketDetalleViewModel
         {
             MotivosRechazo = motivosRechazo,
@@ -276,7 +317,7 @@ public class TicketsController : Controller
             PresupuestoPasos = det.PresupuestoPasos,
             Acciones = acciones,
             Combos = await CombosAsync(ct),
-            Adjuntos = adj.FbSucces ? adj.Datos : new List<AdjuntoModelo>()
+            Adjuntos = adjuntos
         });
     }
 
@@ -302,6 +343,7 @@ public class TicketsController : Controller
     [HttpGet]
     public async Task<IActionResult> BuscarArticulosSap(string? q, CancellationToken ct)
     {
+        if (!VisibilidadCostos.PuedeVerCostos(RolCodigo)) return StatusCode(StatusCodes.Status403Forbidden); // petición 2026-12-22: solicitante sin costos
         var r = await _sap.BuscarArticulosAsync(q, ct);
         if (!r.FbConfigurado)
             return Json(new { results = Array.Empty<object>(), error = r.FcMensaje ?? "SAP no está configurado", mostrarPrecio = false });
@@ -323,6 +365,7 @@ public class TicketsController : Controller
     [HttpGet]
     public async Task<IActionResult> BodegasArticuloSap(string? itemCode, CancellationToken ct)
     {
+        if (!VisibilidadCostos.PuedeVerCostos(RolCodigo)) return StatusCode(StatusCodes.Status403Forbidden); // petición 2026-12-22: solicitante sin costos
         var r = await _sap.BodegasArticuloAsync(itemCode, ct);
         var results = r.Datos.Select(b => new
         {
@@ -338,6 +381,7 @@ public class TicketsController : Controller
     [HttpGet]
     public async Task<IActionResult> BuscarProveedoresSap(string? q, CancellationToken ct)
     {
+        if (!VisibilidadCostos.PuedeVerCostos(RolCodigo)) return StatusCode(StatusCodes.Status403Forbidden); // petición 2026-12-22: solicitante sin costos
         var r = await _sap.BuscarProveedoresAsync(q, ct);
         if (!r.FbConfigurado)
             return Json(new { results = Array.Empty<object>(), error = r.FcMensaje ?? "SAP no está configurado" });

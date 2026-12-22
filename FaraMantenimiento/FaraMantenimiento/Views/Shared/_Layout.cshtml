@@ -86,6 +86,8 @@
         <script src="~/js/fara-conectados.js" asp-append-version="true"
                 data-pulso="@Url.Action("Pulso", "Conectados")"
                 data-lista="@(User.IsInRole("ADMIN") ? Url.Action("Lista", "Conectados") : "")"></script>
+        <script src="~/lib/microsoft-signalr/signalr.min.js" asp-append-version="true"></script>
+        <script src="~/js/tickets-tiempo-real.js" asp-append-version="true" data-hub="@Url.Content("~/hubs/tickets")"></script>
     }
     <partial name="_Alertas" />
     @await RenderSectionAsync("Scripts", required: false)

@@ -46,4 +46,6 @@ public class CatalogoCombosModelo
     public List<CatalogoItemModelo> Medidas { get; set; } = new();
     // Mig 123: tipos de edificio (TIENDA/BODEGA/…)
     public List<CatalogoItemModelo> TiposEdificio { get; set; } = new();
+    // Mig 170: "¿Qué tiene el problema?" (elementoproblema)
+    public List<CatalogoItemModelo> Elementos { get; set; } = new();
 }

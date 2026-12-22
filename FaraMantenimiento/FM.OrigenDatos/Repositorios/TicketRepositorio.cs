@@ -22,7 +22,7 @@ public class TicketRepositorio
     public Task<RespuestaSp> CrearAsync(
         int fiUsuarioId, int fiSucursalId, int? fiEdificioId, int? fiUbicacionId, string? fcUbicacionDetalle,
         int? fiActivoId, int? fiTipoId, int? fiCategoriaId, int? fiPrioridadId,
-        string fcDescripcion, DateTime? fdFechaSugerida, CancellationToken ct = default) =>
+        string fcDescripcion, DateTime? fdFechaSugerida, CancellationToken ct = default, int? fiElementoId = null) =>
         _sp.EjecutarAsync("sp_ticket_crear", new
         {
             p_fiUsuarioId = fiUsuarioId,
@@ -35,7 +35,8 @@ public class TicketRepositorio
             p_fiCategoriaId = fiCategoriaId,
             p_fiPrioridadId = fiPrioridadId,
             p_fcDescripcion = fcDescripcion,
-            p_fdFechaSugerida = fdFechaSugerida
+            p_fdFechaSugerida = fdFechaSugerida,
+            p_fiElementoId = fiElementoId // mig 170
         }, ct);
 
     /// <summary>fiMotivoEsperaId: motivo de espera (EN_ESPERA) o motivo de rechazo (RECHAZADO, mig 133).</summary>

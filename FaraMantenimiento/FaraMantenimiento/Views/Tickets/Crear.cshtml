@@ -8,6 +8,9 @@
     ViewData["MaxCount"] = ViewData["MaxCount"] ?? 10;
     ViewData["Accept"] = ViewData["Accept"] as string ?? "image/*,video/*";
     var puedeCatalogos = User.HasClaim("permiso", "CATALOGOS");
+    // Mig 170: el solicitante no conoce los activos; elige "¿Qué tiene el problema?". Mantenimiento ve ambos.
+    var esSolicitante = User.IsInRole(FM.Programacion.Constantes.Roles.Solicitante);
+    var colCampo = esSolicitante ? "col-12 col-md-6" : "col-12 col-md-4";
     ViewData["SinTarjeta"] = true;
 }
 <div class="admin-page" data-page="tickets-crear">
@@ -52,12 +55,9 @@
     <div class="col-12 col-md-4">
         <div class="fara-label-fila">
             <label asp-for="FiUbicacionId" class="form-label"></label>
-            @if (puedeCatalogos)
-            {
-                <button type="button" class="fara-label-mas js-nuevo-cat" data-tipo="ubicaciones" data-titulo="Nueva ubicación" title="Nueva ubicación" aria-label="Nueva ubicación"><i class="ti ti-plus"></i></button>
-            }
+            <button type="button" class="fara-label-mas" id="btnNuevaUbicacion" title="Nuevo lugar" aria-label="Nuevo lugar"><i class="ti ti-plus"></i></button>
         </div>
-        <select asp-for="FiUbicacionId" class="form-select" id="selUbicacion" data-placeholder="Techo, baños, canal…">
+        <select asp-for="FiUbicacionId" class="form-select" id="selUbicacion" data-placeholder="Oficina, comedor, recepción… (opcional)">
             <option value="">(Opcional)</option>
         </select>
     </div>
@@ -65,7 +65,19 @@
         <label asp-for="FcUbicacionDetalle" class="form-label"></label>
         <input asp-for="FcUbicacionDetalle" class="form-control" />
     </div>
-    <div class="col-12 col-md-6">
+    <div class="@colCampo">
+        <label asp-for="FiElementoId" class="form-label"></label>
+        <select asp-for="FiElementoId" class="form-select" data-placeholder="Techo, piso, iluminación…">
+            <option value="">(Opcional)</option>
+            @foreach (var e in combos.Elementos)
+            {
+                <option value="@e.FiId">@e.FcNombre</option>
+            }
+        </select>
+    </div>
+    @if (!esSolicitante)
+    {
+    <div class="@colCampo">
         <div class="fara-label-fila">
             <label asp-for="FiActivoId" class="form-label"></label>
             @if (puedeCatalogos)
@@ -77,7 +89,8 @@
             <option value="">(Opcional)</option>
         </select>
     </div>
-    <div class="col-12 col-md-6">
+    }
+    <div class="@colCampo">
         <label asp-for="FiCategoriaId" class="form-label"></label>
         <select asp-for="FiCategoriaId" class="form-select">
             <option value="">(Opcional)</option>
@@ -155,7 +168,7 @@
         nuevoTipo = tipo;
         var url = '/Catalogos/Crear?tipo=' + tipo + '&sucursalId=' + encodeURIComponent(suc) + '&ubicacionId=' + encodeURIComponent(ubi);
         FaraModal.abrir(url, this.getAttribute('data-titulo'), null, function (r, datos) {
-            var clave = { sucursales: 'sucursal', ubicaciones: 'ubicacion', activos: 'activo' }[tipo];
+            var clave = { sucursales: 'sucursal', activos: 'activo' }[tipo];
             var data = {};
             try { data = typeof r.fjData === 'string' ? JSON.parse(r.fjData) : (r.fjData || r.FjData || {}); } catch (e) { }
             var id = parseInt(data[clave], 10);
@@ -164,13 +177,6 @@
             var sucId = parseInt(datos.get('fiSucursalId') || suc || '0', 10);
             if (tipo === 'sucursales') {
                 $('#selSucursal').append($('<option/>').val(id).text(nombre)).val(String(id)).trigger('change');
-            } else if (tipo === 'ubicaciones') {
-                var edifId = parseInt($('#selEdificio').val() || '0', 10) || null;
-                ubicaciones.push({ FiId: id, FcNombre: nombre, FiSucursalId: sucId, FiEdificioId: edifId });
-                if (String(sucId) !== String($('#selSucursal').val())) $('#selSucursal').val(String(sucId));
-                $('#selSucursal').trigger('change');
-                if (edifId) $('#selEdificio').val(String(edifId)).trigger('change');
-                $('#selUbicacion').val(String(id)).trigger('change');
             } else {
                 var ubiId = parseInt(datos.get('fiUbicacionId') || '0', 10) || null;
                 activos.push({ FiId: id, FcNombre: nombre, FiSucursalId: sucId, FiUbicacionId: ubiId });
@@ -178,6 +184,44 @@
                 llenarActivos();
                 $('#selActivo').val(String(id)).trigger('change');
             }
+        });
+    });
+    $('#btnNuevaUbicacion').on('click', function () {
+        var suc = parseInt($('#selSucursal').val() || '0', 10);
+        var edif = parseInt($('#selEdificio').val() || '0', 10) || null;
+        if (!suc) {
+            FaraComun.mostrarMensaje({ fbSucces: false, fcMensaje: 'Primero seleccione la sucursal' });
+            return;
+        }
+        Swal.fire({
+            title: 'Nuevo lugar',
+            input: 'text',
+            inputLabel: 'Nombre del lugar',
+            inputPlaceholder: 'Ej.: Bodega de papelería',
+            inputAttributes: { maxlength: 150 },
+            showCancelButton: true,
+            confirmButtonText: 'Guardar',
+            cancelButtonText: 'Cancelar',
+            showLoaderOnConfirm: true,
+            inputValidator: function (v) { return (v || '').trim() ? null : 'Escriba el nombre del lugar'; },
+            preConfirm: function (nombre) {
+                return $.post('@Url.Action("NuevaUbicacion", "Tickets")', {
+                    __RequestVerificationToken: $('#formCrearTicket input[name="__RequestVerificationToken"]').val(),
+                    fiSucursalId: suc, fiEdificioId: edif || '', fcNombre: nombre.trim()
+                }).then(function (r) {
+                    if (!r.fbSucces) { Swal.showValidationMessage(r.fcMensaje || 'No se pudo guardar el lugar'); return false; }
+                    return r;
+                }, function () { Swal.showValidationMessage('No se pudo guardar el lugar'); return false; });
+            },
+            allowOutsideClick: function () { return !Swal.isLoading(); }
+        }).then(function (res) {
+            if (!res.isConfirmed || !res.value) return;
+            var r = res.value;
+            if (!ubicaciones.some(function (x) { return x.FiId === r.fiId; }))
+                ubicaciones.push({ FiId: r.fiId, FcNombre: r.fcNombre, FiSucursalId: suc, FiEdificioId: edif });
+            llenarUbicaciones();
+            $('#selUbicacion').val(String(r.fiId)).trigger('change');
+            FaraComun.mostrarMensaje({ fbSucces: true, fcMensaje: r.fcMensaje });
         });
     });
     document.addEventListener('fara:modal-cargado', function (e) {
