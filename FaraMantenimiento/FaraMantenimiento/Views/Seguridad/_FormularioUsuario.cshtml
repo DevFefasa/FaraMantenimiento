@@ -126,8 +126,13 @@
         var o = selRol.options[selRol.selectedIndex];
         selSuc.required = !!o && o.getAttribute('data-sucursal') === '1';
     }
-    if (window.jQuery) window.jQuery(selRol).on('change', sucursalObligatoria);
-    else selRol.addEventListener('change', sucursalObligatoria);
+    // Select2 dispara el change de jQuery, que no llega a addEventListener. En la página completa
+    // (teléfono) jQuery se carga después de este script: se espera a que el documento esté listo.
+    function alCambiar(sel, fn) {
+        if (window.jQuery) window.jQuery(sel).on('change', fn);
+        else document.addEventListener('DOMContentLoaded', function () { window.jQuery(sel).on('change', fn); });
+    }
+    alCambiar(selRol, sucursalObligatoria);
     sucursalObligatoria();
 
     var selArea = document.getElementById('fiAreaId');
@@ -151,10 +156,7 @@
             selDepto.appendChild(opt);
         });
     }
-    // Select2 dispara el change de jQuery, que no llega a addEventListener.
-    function alCambiarArea() { selected = null; fill(); }
-    if (window.jQuery) window.jQuery(selArea).on('change', alCambiarArea);
-    else selArea.addEventListener('change', alCambiarArea);
+    alCambiar(selArea, function () { selected = null; fill(); });
     fill();
 })();
 </script>

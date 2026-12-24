@@ -569,7 +569,7 @@ public class MontacargasServicio
 
         if (esNuevo && claveGenerada != null)
         {
-            var enviado = await _correosBienvenida.EncolarBienvenidaAsync(correo!, userName, fcNombre.Trim(), claveGenerada, fiActorId, ct);
+            var enviado = await _correosBienvenida.EncolarBienvenidaAsync(correo!, userName, fcNombre.Trim(), claveGenerada, fiActorId, ct, adName);
             if (!enviado.FbSucces)
                 return new RespuestaSp { FiCodigo = enviado.FiCodigo, FcMensaje = enviado.FcMensaje, FbSucces = false };
             return new RespuestaSp
@@ -600,7 +600,7 @@ public class MontacargasServicio
         var resp = await _repo.UsuarioClaveAsync(fiId, SeguridadServicio.HashClave(clave), ip, fiActorId, ct);
         if (!resp.FbSucces) return resp;
 
-        var enviado = await _correosBienvenida.EncolarBienvenidaAsync(u.FcCorreo.Trim(), u.FcUsuario, u.FcNombre, clave, fiActorId, ct);
+        var enviado = await _correosBienvenida.EncolarBienvenidaAsync(u.FcCorreo.Trim(), u.FcUsuario, u.FcNombre, clave, fiActorId, ct, u.FcActiveDirectory);
         if (!enviado.FbSucces)
             return Error(enviado.FiCodigo is >= 400 ? enviado.FiCodigo : 500,
                 "La contraseña se restableció, pero no se pudo preparar el correo. Vuelva a restablecerla.");

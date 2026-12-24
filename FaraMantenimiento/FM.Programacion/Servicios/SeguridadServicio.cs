@@ -422,7 +422,7 @@ public class SeguridadServicio
 
         if (esNuevo && claveGenerada != null)
         {
-            var correo = await _correos.EncolarBienvenidaAsync(fcCorreo!.Trim(), userName, fcNombre, claveGenerada, fiUsuarioId, ct);
+            var correo = await _correos.EncolarBienvenidaAsync(fcCorreo!.Trim(), userName, fcNombre, claveGenerada, fiUsuarioId, ct, adName);
             if (!correo.FbSucces)
                 return new RespuestaSp
                 {
@@ -459,7 +459,7 @@ public class SeguridadServicio
             u.FiRolId, u.FiSucursalId, u.FiAreaId, u.FiDepartamentoId, u.FiJefeId, true, HashClave(clave), true, fiActorId, ct);
         if (!resp.FbSucces) return resp;
 
-        var correo = await _correos.EncolarBienvenidaAsync(u.FcCorreo.Trim(), u.FcUsuario, u.FcNombre, clave, fiActorId, ct);
+        var correo = await _correos.EncolarBienvenidaAsync(u.FcCorreo.Trim(), u.FcUsuario, u.FcNombre, clave, fiActorId, ct, u.FcActiveDirectory);
         if (!correo.FbSucces)
             return new RespuestaSp
             {

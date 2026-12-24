@@ -47,7 +47,8 @@
         modal.show();
 
         $.ajax({ url: url, method: 'GET', headers: { 'X-Fara-Modal': '1' } }).then(function (html) {
-            cuerpo.innerHTML = html;
+            // .html() y no innerHTML: innerHTML no ejecuta los <script> del parcial.
+            $(cuerpo).html(html);
             // Botones "Cancelar" de la página completa cierran el modal
             $(cuerpo).find('a[data-fara-cancelar], a.btn-cancelar').attr('href', 'javascript:void(0)').attr('data-bs-dismiss', 'modal');
             if (window.FaraSelects && typeof window.FaraSelects.init === 'function') window.FaraSelects.init(cuerpo);

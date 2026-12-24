@@ -189,6 +189,8 @@ public class TicketsController : Controller
         if (!TienePermisoTickets()) return Forbid();
 
         var resumen = await _tickets.VistasAsync(UsuarioId, ct);
+        if (User.IsInRole(Roles.Solicitante))
+            resumen = resumen.Where(x => !string.Equals(x.FcVista, "asignados", StringComparison.OrdinalIgnoreCase)).ToList();
         var disponibles = resumen.Where(x => x.FbDisponible).Select(x => x.FcVista).ToList();
         var v = VistaValida(vista);
         if (v == null || !disponibles.Contains(v))
@@ -230,7 +232,9 @@ public class TicketsController : Controller
 
     private async Task<IActionResult> ListaAsync(string vista, TicketFiltro filtro, List<TicketVistaResumenModelo> resumen, CancellationToken ct)
     {
-        var titulo = Vistas.First(x => x.Vista == vista).Titulo;
+        var titulo = vista == "creados" && User.IsInRole(Roles.Solicitante)
+            ? "Mis tickets"
+            : Vistas.First(x => x.Vista == vista).Titulo;
         ViewData["Title"] = "Tickets";
         var resp = await _tickets.ListarAsync(vista, filtro, UsuarioId, ct);
         if (!resp.FbSucces) TempData["Error"] = resp.FcMensaje;
