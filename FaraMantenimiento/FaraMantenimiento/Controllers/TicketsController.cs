@@ -33,6 +33,7 @@ public class TicketsController : Controller
 
     private int UsuarioId => AppAccess.UsuarioId(User) ?? 0;
     private string? RolCodigo => User.FindFirstValue(ClaimTypes.Role);
+    private IReadOnlyCollection<string> Permisos => AppAccess.Permisos(User);
 
     private async Task<FM.OrigenDatos.Modelos.Catalogos.CatalogoCombosModelo> CombosAsync(CancellationToken ct)
     {
@@ -62,6 +63,8 @@ public class TicketsController : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken, RequierePermiso(Pantallas.TicketCrear)]
+    [RequestSizeLimit(110_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 110_000_000)]
     public async Task<IActionResult> Crear(TicketCrearViewModel model, List<IFormFile>? adjuntos, CancellationToken ct)
     {
         ViewData["Title"] = "Nuevo ticket";
@@ -189,7 +192,7 @@ public class TicketsController : Controller
         if (!TienePermisoTickets()) return Forbid();
 
         var resumen = await _tickets.VistasAsync(UsuarioId, ct);
-        if (User.IsInRole(Roles.Solicitante))
+        if (!AppAccess.GestionaTickets(User))
             resumen = resumen.Where(x => !string.Equals(x.FcVista, "asignados", StringComparison.OrdinalIgnoreCase)).ToList();
         var disponibles = resumen.Where(x => x.FbDisponible).Select(x => x.FcVista).ToList();
         var v = VistaValida(vista);
@@ -232,7 +235,7 @@ public class TicketsController : Controller
 
     private async Task<IActionResult> ListaAsync(string vista, TicketFiltro filtro, List<TicketVistaResumenModelo> resumen, CancellationToken ct)
     {
-        var titulo = vista == "creados" && User.IsInRole(Roles.Solicitante)
+        var titulo = vista == "creados" && !AppAccess.GestionaTickets(User)
             ? "Mis tickets"
             : Vistas.First(x => x.Vista == vista).Titulo;
         ViewData["Title"] = "Tickets";
@@ -262,7 +265,7 @@ public class TicketsController : Controller
     [HttpGet]
     public async Task<IActionResult> Detalle(int id, CancellationToken ct)
     {
-        var (det, acciones) = await _tickets.ObtenerAsync(id, UsuarioId, RolCodigo, ct);
+        var (det, acciones) = await _tickets.ObtenerAsync(id, UsuarioId, RolCodigo, ct, Permisos);
         if (!det.Cabecera.FbSucces || det.Ticket == null)
         {
             TempData["Error"] = det.Cabecera.FcMensaje;
@@ -283,7 +286,7 @@ public class TicketsController : Controller
 
         // Petición 2026-12-22: el solicitante solo ve el trabajo realizado. Los costos, materiales, presupuestos,
         // cotizaciones y órdenes de compra no se mandan a la vista (no basta con ocultarlos).
-        var verCostos = VisibilidadCostos.PuedeVerCostos(RolCodigo);
+        var verCostos = AppAccess.VeCostos(User);
         ViewBag.VerCostos = verCostos;
         var adjuntos = adj.FbSucces ? adj.Datos : new List<AdjuntoModelo>();
         if (!verCostos)
@@ -347,7 +350,7 @@ public class TicketsController : Controller
     [HttpGet]
     public async Task<IActionResult> BuscarArticulosSap(string? q, CancellationToken ct)
     {
-        if (!VisibilidadCostos.PuedeVerCostos(RolCodigo)) return StatusCode(StatusCodes.Status403Forbidden); // petición 2026-12-22: solicitante sin costos
+        if (!AppAccess.VeCostos(User)) return StatusCode(StatusCodes.Status403Forbidden); // petición 2026-12-22: solicitante sin costos
         var r = await _sap.BuscarArticulosAsync(q, ct);
         if (!r.FbConfigurado)
             return Json(new { results = Array.Empty<object>(), error = r.FcMensaje ?? "SAP no está configurado", mostrarPrecio = false });
@@ -369,7 +372,7 @@ public class TicketsController : Controller
     [HttpGet]
     public async Task<IActionResult> BodegasArticuloSap(string? itemCode, CancellationToken ct)
     {
-        if (!VisibilidadCostos.PuedeVerCostos(RolCodigo)) return StatusCode(StatusCodes.Status403Forbidden); // petición 2026-12-22: solicitante sin costos
+        if (!AppAccess.VeCostos(User)) return StatusCode(StatusCodes.Status403Forbidden); // petición 2026-12-22: solicitante sin costos
         var r = await _sap.BodegasArticuloAsync(itemCode, ct);
         var results = r.Datos.Select(b => new
         {
@@ -385,7 +388,7 @@ public class TicketsController : Controller
     [HttpGet]
     public async Task<IActionResult> BuscarProveedoresSap(string? q, CancellationToken ct)
     {
-        if (!VisibilidadCostos.PuedeVerCostos(RolCodigo)) return StatusCode(StatusCodes.Status403Forbidden); // petición 2026-12-22: solicitante sin costos
+        if (!AppAccess.VeCostos(User)) return StatusCode(StatusCodes.Status403Forbidden); // petición 2026-12-22: solicitante sin costos
         var r = await _sap.BuscarProveedoresAsync(q, ct);
         if (!r.FbConfigurado)
             return Json(new { results = Array.Empty<object>(), error = r.FcMensaje ?? "SAP no está configurado" });
@@ -433,12 +436,12 @@ public class TicketsController : Controller
         RespuestaSp resp;
         if (!string.IsNullOrWhiteSpace(materiales))
         {
-            resp = await _tickets.GuardarMaterialesLoteAsync(id, materiales, UsuarioId, RolCodigo, ct);
+            resp = await _tickets.GuardarMaterialesLoteAsync(id, materiales, UsuarioId, RolCodigo, Permisos, ct);
         }
         else
         {
             // Compatibilidad: una sola fila (sin bodega).
-            resp = await _tickets.GuardarMaterialAsync(materialId, id, descripcion ?? "", cantidad ?? 0, unidad, costoUnitario ?? 0, codigoSap, null, UsuarioId, RolCodigo, ct);
+            resp = await _tickets.GuardarMaterialAsync(materialId, id, descripcion ?? "", cantidad ?? 0, unidad, costoUnitario ?? 0, codigoSap, null, UsuarioId, RolCodigo, Permisos, ct);
         }
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
     }
@@ -446,7 +449,7 @@ public class TicketsController : Controller
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> EliminarMaterial(int id, int materialId, CancellationToken ct)
     {
-        var resp = await _tickets.EliminarMaterialAsync(materialId, id, UsuarioId, RolCodigo, ct);
+        var resp = await _tickets.EliminarMaterialAsync(materialId, id, UsuarioId, RolCodigo, Permisos, ct);
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
     }
 
@@ -515,7 +518,7 @@ public class TicketsController : Controller
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(110_000_000)]
     public async Task<IActionResult> GuardarPresupuesto(int id, decimal monto, string? descripcion, IFormFile? cotizacion, CancellationToken ct)
     {
-        var resp = await _tickets.GuardarPresupuestoAsync(id, monto, descripcion, cotizacion, UsuarioId, RolCodigo, ct);
+        var resp = await _tickets.GuardarPresupuestoAsync(id, monto, descripcion, cotizacion, UsuarioId, RolCodigo, Permisos, ct);
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
     }
 
@@ -581,7 +584,7 @@ public class TicketsController : Controller
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> EnviarACompras(int id, CancellationToken ct)
     {
-        var resp = await _tickets.EnviarMaterialesAComprasAsync(id, UsuarioId, RolCodigo, ct);
+        var resp = await _tickets.EnviarMaterialesAComprasAsync(id, UsuarioId, RolCodigo, Permisos, ct);
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
     }
 
@@ -596,7 +599,7 @@ public class TicketsController : Controller
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(110_000_000)]
     public async Task<IActionResult> SubirAdjunto(int id, string etapa, IFormFile archivo, CancellationToken ct)
     {
-        var resp = await _tickets.SubirAdjuntoAsync(id, etapa, archivo, UsuarioId, RolCodigo, ct);
+        var resp = await _tickets.SubirAdjuntoAsync(id, etapa, archivo, UsuarioId, RolCodigo, ct, Permisos);
         return Json(new { resp.FiCodigo, resp.FcMensaje, resp.FbSucces, resp.FjData });
     }
 

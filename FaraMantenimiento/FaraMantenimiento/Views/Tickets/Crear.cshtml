@@ -9,9 +9,10 @@
     ViewData["Accept"] = ViewData["Accept"] as string ?? "image/*,video/*";
     var puedeCatalogos = User.HasClaim("permiso", "CATALOGOS");
     // Mig 170: el solicitante no conoce los activos; elige "¿Qué tiene el problema?". Mantenimiento ve ambos.
-    var esSolicitante = User.IsInRole(FM.Programacion.Constantes.Roles.Solicitante);
+    var esSolicitante = !FaraMantenimiento.Helpers.AppAccess.GestionaTickets(User);
     var colCampo = esSolicitante ? "col-12 col-md-6" : "col-12 col-md-4";
     ViewData["SinTarjeta"] = true;
+    var maxMbAdjunto = ViewData["MaxMb"] as int? ?? 25;
 }
 <div class="admin-page" data-page="tickets-crear">
 <div class="admin-page-toolbar">
@@ -237,6 +238,41 @@
         }
         $suc.on('change', filtrar); filtrar();
     }, true);
+
+    var formCrear = document.getElementById('formCrearTicket');
+    var maxMbAdjunto = @maxMbAdjunto;
+    var maxBytesAdjunto = Math.max(1, maxMbAdjunto) * 1024 * 1024;
+    var maxBytesTotal = 100 * 1024 * 1024;
+    formCrear.addEventListener('submit', function (e) {
+        var input = formCrear.querySelector('input[type="file"][name="adjuntos"]');
+        var archivos = input && input.files ? Array.prototype.slice.call(input.files) : [];
+        var total = 0;
+        for (var i = 0; i < archivos.length; i++) {
+            var f = archivos[i];
+            if (f.size > maxBytesAdjunto) {
+                e.preventDefault();
+                FaraComun.mostrarMensaje({
+                    fbSucces: false,
+                    fcMensaje: 'El archivo «' + f.name + '» supera el máximo de ' + maxMbAdjunto + ' MB. Quite ese archivo e intente de nuevo.'
+                });
+                return;
+            }
+            total += f.size;
+        }
+        if (total > maxBytesTotal) {
+            e.preventDefault();
+            FaraComun.mostrarMensaje({
+                fbSucces: false,
+                fcMensaje: 'Los adjuntos suman más de 100 MB. Quite algunos archivos o use fotos y videos más livianos e intente de nuevo.'
+            });
+            return;
+        }
+        var btn = formCrear.querySelector('button[type="submit"]');
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Creando…';
+        }
+    });
 })();
 </script>
 }

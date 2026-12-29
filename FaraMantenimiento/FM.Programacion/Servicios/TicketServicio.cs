@@ -32,9 +32,6 @@ public class TicketServicio
     private readonly SmtpOptions _smtp;
     private readonly INotificadorTickets? _notificador;
 
-    // Pantallas que dan visibilidad sobre tickets de otros usuarios.
-    private static readonly string[] PantallasVerTodos = { Pantallas.TicketTodos, Pantallas.TicketBandeja, Pantallas.TicketAprobacion };
-
     public TicketServicio(TicketRepositorio tickets, AdjuntoServicio adjuntos, SeguridadServicio seguridad,
         IOptions<AdjuntosOptions> optAdjuntos, CorreoServicio correos, CatalogoServicio catalogos,
         ExportacionServicio exportacion, IOptions<SmtpOptions> smtp, INotificadorTickets? notificador = null)
@@ -70,13 +67,12 @@ public class TicketServicio
         var sesion = await _seguridad.ObtenerSesionVigenteAsync(fiUsuarioId, ct);
         if (sesion == null) return false;
         if (EsAdmin(sesion.FcRolCodigo)) return true;
-        return PantallasVerTodos.Any(p => sesion.Permisos.Contains(p, StringComparer.OrdinalIgnoreCase));
+        return Pantallas.GestionTickets.Any(p => sesion.Permisos.Contains(p, StringComparer.OrdinalIgnoreCase));
     }
 
     private static bool EsAdmin(string? rol) => string.Equals(rol, Roles.Admin, StringComparison.OrdinalIgnoreCase);
     private static bool EsMant(string? rol) => string.Equals(rol, Roles.Mantenimiento, StringComparison.OrdinalIgnoreCase) || EsAdmin(rol);
     private static bool EsJefatura(string? rol) => string.Equals(rol, Roles.Jefatura, StringComparison.OrdinalIgnoreCase) || EsAdmin(rol);
-    private static bool EsSolicitante(string? rol) => string.Equals(rol, Roles.Solicitante, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Pestañas de la pantalla Tickets disponibles para el usuario, con abiertos por pestaña.</summary>
     public async Task<List<TicketVistaResumenModelo>> VistasAsync(int fiUsuarioId, CancellationToken ct = default)
@@ -138,7 +134,10 @@ public class TicketServicio
         return (cab, filas);
     }
 
-    public async Task<(TicketObtenerResultado Detalle, TicketAccionesDisponibles Acciones)> ObtenerAsync(int fiTicketId, int fiUsuarioId, string? rolCodigo, CancellationToken ct = default)
+    /// <summary>Detalle y acciones. <paramref name="permisos"/> (AppAccess.Permisos) habilita materiales y presupuesto (mig 172);
+    /// sin él esas acciones quedan en false, salvo para ADMIN.</summary>
+    public async Task<(TicketObtenerResultado Detalle, TicketAccionesDisponibles Acciones)> ObtenerAsync(int fiTicketId, int fiUsuarioId, string? rolCodigo, CancellationToken ct = default,
+        IReadOnlyCollection<string>? permisos = null)
     {
         var det = await _tickets.ObtenerAsync(fiTicketId, ct);
         var acciones = new TicketAccionesDisponibles();
@@ -160,7 +159,7 @@ public class TicketServicio
         if (!verTodos)
             det.Comentarios = det.Comentarios.Where(c => !c.FbInterno).ToList();
 
-        acciones = CalcularAcciones(t, fiUsuarioId, rolCodigo, det.Presupuestos, det.PresupuestoNiveles);
+        acciones = CalcularAcciones(t, fiUsuarioId, rolCodigo, permisos, det.Presupuestos, det.PresupuestoNiveles);
         if (t.FdEnvioCompras.HasValue)
         {
             // Mig 162: un solo envío a Compras; para repetirlo, un jefe lo autoriza.
@@ -189,7 +188,7 @@ public class TicketServicio
             .ToList();
     }
 
-    public TicketAccionesDisponibles CalcularAcciones(TicketDetalleModelo t, int fiUsuarioId, string? rol,
+    public TicketAccionesDisponibles CalcularAcciones(TicketDetalleModelo t, int fiUsuarioId, string? rol, IReadOnlyCollection<string>? permisos,
         IEnumerable<TicketPresupuestoModelo>? presupuestos = null, IReadOnlyList<PresupuestoNivelModelo>? niveles = null)
     {
         var a = new TicketAccionesDisponibles();
@@ -198,7 +197,7 @@ public class TicketServicio
         var mant = EsMant(rol);
         var jef = EsJefatura(rol);
         var admin = EsAdmin(rol);
-        var sol = EsSolicitante(rol) || esDueño;
+        bool Tiene(string pantalla) => admin || (permisos?.Contains(pantalla, StringComparer.OrdinalIgnoreCase) ?? false);
 
         a.PuedeComentar = true;
         a.PuedeEliminar = esDueño && est == EstadosTicket.Recibido;
@@ -220,19 +219,19 @@ public class TicketServicio
             a.PuedePonerEspera = true;
             a.PuedeResolver = true;
             a.PuedeEjecucion = true;
-            a.PuedeMateriales = true;
         }
         if (est == EstadosTicket.EnEspera && (mant || admin))
         {
             a.PuedeSalirEspera = true;
             a.PuedeEjecucion = true;
-            a.PuedeMateriales = true;
         }
         if (est == EstadosTicket.Resuelto && esDueño) a.PuedeEncuesta = true;
         if (est == EstadosTicket.Validado && (mant || jef || admin)) a.PuedeCerrar = true;
         // La ejecución (inicio/fin, horas, diagnóstico...) solo se registra después de "Iniciar trabajo" (EN_PROCESO / EN_ESPERA).
         // En ASIGNADO se permiten materiales para ir preparando lo que se va a usar.
-        if (est is EstadosTicket.Asignado && (mant || admin)) a.PuedeMateriales = true;
+        // Mig 172: depende del permiso TICKET_MATERIALES del rol, no del código del rol.
+        if (est is EstadosTicket.Asignado or EstadosTicket.EnProceso or EstadosTicket.EnEspera)
+            a.PuedeMateriales = Tiene(Pantallas.TicketMateriales);
 
         // Presupuesto (petición 2026-11-18): con proveedor externo no se inicia sin presupuesto aprobado por jefatura.
         if (t.FcTipoResponsable == "PROVEEDOR")
@@ -245,7 +244,7 @@ public class TicketServicio
             a.FaltaPresupuestoAprobado = aprobado == null;
             if (a.FaltaPresupuestoAprobado) a.PuedeIniciar = false;
             a.PresupuestoPendienteId = pendiente?.FiId;
-            a.PuedePresupuesto = (mant || admin) && pendiente == null
+            a.PuedePresupuesto = Tiene(Pantallas.TicketPresupuesto) && pendiente == null
                                  && est is EstadosTicket.Asignado or EstadosTicket.EnProceso or EstadosTicket.EnEspera;
             // Aprobación escalonada (mig 118): decide quien aprueba el nivel actual (rol o usuario configurado en BD).
             if (pendiente != null && niveles != null)
@@ -519,9 +518,9 @@ public class TicketServicio
         return await NotificarAsync(resp, fiTicketId);
     }
 
-    public async Task<RespuestaSp> GuardarMaterialAsync(int? fiId, int fiTicketId, string desc, decimal cant, string? unidad, decimal costo, string? codigoSap, string? bodega, int fiUsuarioId, string? rol, CancellationToken ct = default)
+    public async Task<RespuestaSp> GuardarMaterialAsync(int? fiId, int fiTicketId, string desc, decimal cant, string? unidad, decimal costo, string? codigoSap, string? bodega, int fiUsuarioId, string? rol, IReadOnlyCollection<string> permisos, CancellationToken ct = default)
     {
-        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
+        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct, permisos);
         if (!det.Cabecera.FbSucces) return det.Cabecera;
         if (!acciones.PuedeMateriales) return new RespuestaSp { FiCodigo = 403, FcMensaje = "No tiene permiso para materiales", FbSucces = false };
         // Bodega la elige Compras después; Mantenimiento no la envía.
@@ -529,9 +528,9 @@ public class TicketServicio
     }
 
     /// <summary>Guarda varias filas de material de una vez (grilla del modal). Bodega queda NULL.</summary>
-    public async Task<RespuestaSp> GuardarMaterialesLoteAsync(int fiTicketId, string fjMateriales, int fiUsuarioId, string? rol, CancellationToken ct = default)
+    public async Task<RespuestaSp> GuardarMaterialesLoteAsync(int fiTicketId, string fjMateriales, int fiUsuarioId, string? rol, IReadOnlyCollection<string> permisos, CancellationToken ct = default)
     {
-        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
+        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct, permisos);
         if (!det.Cabecera.FbSucces) return det.Cabecera;
         if (!acciones.PuedeMateriales) return new RespuestaSp { FiCodigo = 403, FcMensaje = "No tiene permiso para materiales", FbSucces = false };
         if (string.IsNullOrWhiteSpace(fjMateriales))
@@ -539,9 +538,9 @@ public class TicketServicio
         return await NotificarAsync(await _tickets.GuardarMaterialesLoteAsync(fiTicketId, fjMateriales, fiUsuarioId, ct), fiTicketId);
     }
 
-    public async Task<RespuestaSp> EliminarMaterialAsync(int fiId, int fiTicketId, int fiUsuarioId, string? rol, CancellationToken ct = default)
+    public async Task<RespuestaSp> EliminarMaterialAsync(int fiId, int fiTicketId, int fiUsuarioId, string? rol, IReadOnlyCollection<string> permisos, CancellationToken ct = default)
     {
-        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
+        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct, permisos);
         if (!det.Cabecera.FbSucces) return det.Cabecera;
         if (!acciones.PuedeMateriales) return new RespuestaSp { FiCodigo = 403, FcMensaje = "No tiene permiso para materiales", FbSucces = false };
         return await NotificarAsync(await _tickets.EliminarMaterialAsync(fiId, fiUsuarioId, ct), fiTicketId);
@@ -553,9 +552,9 @@ public class TicketServicio
     /// el primer nivel configurado (mig 118).
     /// </summary>
     public async Task<RespuestaSp> GuardarPresupuestoAsync(int fiTicketId, decimal monto, string? descripcion, IFormFile? cotizacion,
-        int fiUsuarioId, string? rol, CancellationToken ct = default)
+        int fiUsuarioId, string? rol, IReadOnlyCollection<string> permisos, CancellationToken ct = default)
     {
-        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
+        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct, permisos);
         if (!det.Cabecera.FbSucces || det.Ticket == null) return det.Cabecera;
         if (!acciones.PuedePresupuesto) return Prohibido("No puede registrar un presupuesto en este ticket");
         if (monto <= 0) return new RespuestaSp { FiCodigo = 400, FcMensaje = "Escriba el monto del presupuesto", FbSucces = false };
@@ -702,9 +701,9 @@ public class TicketServicio
     /// Envía Excel de materiales a Compras y registra fdEnvioCompras (mig 141).
     /// Callers: TicketsController.EnviarACompras. User: "Botón en el ticket Enviar a compras".
     /// </summary>
-    public async Task<RespuestaSp> EnviarMaterialesAComprasAsync(int fiTicketId, int fiUsuarioId, string? rol, CancellationToken ct = default)
+    public async Task<RespuestaSp> EnviarMaterialesAComprasAsync(int fiTicketId, int fiUsuarioId, string? rol, IReadOnlyCollection<string> permisos, CancellationToken ct = default)
     {
-        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
+        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct, permisos);
         if (!det.Cabecera.FbSucces || det.Ticket == null) return det.Cabecera;
         if (acciones.ComprasBloqueado)
             return new RespuestaSp { FiCodigo = 409, FcMensaje = "La lista ya se envió a Compras. Para enviarla de nuevo, un jefe debe autorizar el reenvío.", FbSucces = false };
@@ -820,9 +819,10 @@ public class TicketServicio
     /// <summary>¿Puede cargar evidencia ANTES/DESPUES? (misma regla que SubirAdjuntoAsync).</summary>
     public static bool PuedeCargarEvidencia(string? rol) => EsMant(rol) || EsJefatura(rol);
 
-    public async Task<RespuestaSp> SubirAdjuntoAsync(int fiTicketId, string? etapa, IFormFile archivo, int fiUsuarioId, string? rol, CancellationToken ct = default)
+    public async Task<RespuestaSp> SubirAdjuntoAsync(int fiTicketId, string? etapa, IFormFile archivo, int fiUsuarioId, string? rol, CancellationToken ct = default,
+        IReadOnlyCollection<string>? permisos = null)
     {
-        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct);
+        var (det, acciones) = await ObtenerAsync(fiTicketId, fiUsuarioId, rol, ct, permisos);
         if (!det.Cabecera.FbSucces || det.Ticket == null) return det.Cabecera;
         if (!acciones.PuedeAdjuntos && !(etapa != null && etapa.Equals(AdjuntoServicio.EtapaCompra, StringComparison.OrdinalIgnoreCase) && acciones.PuedeSubirOrdenCompra))
             return Prohibido("No tiene permiso para adjuntar archivos a este ticket");

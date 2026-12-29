@@ -121,6 +121,9 @@ app.Use(async (ctx, next) =>
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
+// Navegación HTML: si un 400/404/413/500 llega sin cuerpo (antiforgery, tope de tamaño), mostrar página en español.
+// AJAX/JSON y respuestas que ya traen cuerpo no se tocan.
+app.UseStatusCodePagesWithReExecute("/Home/Codigo/{0}");
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();

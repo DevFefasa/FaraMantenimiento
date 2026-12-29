@@ -27,6 +27,18 @@ public static class AppAccess
         (user.IsInRole(Roles.Admin) ||
          user.HasClaim(PermisoClaim, pantalla));
 
+    /// <summary>¿Es personal que gestiona tickets? Se decide por permiso (Pantallas.GestionTickets) y no por el nombre del rol.
+    /// Quien no los gestiona es solicitante: no ve "Asignados a mí" ni el campo Activo.</summary>
+    public static bool GestionaTickets(ClaimsPrincipal user) =>
+        Pantallas.GestionTickets.Any(p => TienePermiso(user, p));
+
+    /// <summary>¿Ve costos, materiales y presupuestos, y busca en SAP? Quien gestiona tickets y quien puede registrar
+    /// presupuesto o materiales (mig 172): sin verlos no podría usar esos formularios.</summary>
+    public static bool VeCostos(ClaimsPrincipal user) =>
+        GestionaTickets(user)
+        || TienePermiso(user, Pantallas.TicketPresupuesto)
+        || TienePermiso(user, Pantallas.TicketMateriales);
+
     public static int? UsuarioId(ClaimsPrincipal user) =>
         int.TryParse(user.FindFirstValue(FiIdClaim), out var id) ? id : null;
 

@@ -13,7 +13,7 @@
         .SelectMany(kv => kv.Value.Select(val => $"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(val ?? "")}"))
         .Append($"vista={Uri.EscapeDataString(vista)}");
     var urlExportar = "/Tickets/Exportar?" + string.Join("&", qsPartes);
-    var esSolicitante = User.IsInRole(FM.Programacion.Constantes.Roles.Solicitante);
+    var esSolicitante = !FaraMantenimiento.Helpers.AppAccess.GestionaTickets(User);
     var pestanas = TicketsController.Vistas
         .Select(x => (x.Vista, Corto: esSolicitante && x.Vista == "creados" ? "Mis tickets" : x.Corto, Info: Model.Vistas.FirstOrDefault(r => r.FcVista == x.Vista)))
         .Where(x => x.Info?.FbDisponible == true)

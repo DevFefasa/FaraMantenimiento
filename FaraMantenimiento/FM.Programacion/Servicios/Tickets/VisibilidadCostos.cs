@@ -1,18 +1,14 @@
 using System.Text.RegularExpressions;
-using FM.Programacion.Constantes;
 
 namespace FM.Programacion.Servicios.Tickets;
 
 /// <summary>
-/// Petición 2026-12-22: el rol SOLICITANTE no ve costos (mano de obra, materiales, proveedor, presupuestos)
-/// ni los materiales SAP del ticket; solo el trabajo realizado.
+/// Petición 2026-12-22: el solicitante no ve costos (mano de obra, materiales, proveedor, presupuestos)
+/// ni los materiales SAP del ticket; solo el trabajo realizado. Quién los ve: AppAccess.VeCostos.
 /// Callers: TicketsController (Detalle, búsquedas SAP), AdjuntosController (cotizaciones y órdenes de compra).
 /// </summary>
 public static class VisibilidadCostos
 {
-    public static bool PuedeVerCostos(string? rol) =>
-        !string.Equals(rol, Roles.Solicitante, StringComparison.OrdinalIgnoreCase);
-
     /// <summary>Etapas de adjunto con montos: cotización del proveedor y orden de compra.</summary>
     public static bool EsEtapaConCostos(string? etapa) =>
         string.Equals(etapa, AdjuntoServicio.EtapaCotizacion, StringComparison.OrdinalIgnoreCase)

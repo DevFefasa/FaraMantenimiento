@@ -1,0 +1,19 @@
+@{
+    ViewData["Title"] = "No se pudo completar";
+    ViewData["SinTarjeta"] = true;
+    var codigo = ViewBag.Codigo as int? ?? 500;
+    var mensaje = ViewBag.Mensaje as string ?? "No se pudo completar la solicitud";
+}
+<div class="admin-page">
+    <div class="card admin-surface">
+        <div class="card-body py-4">
+            <h1 class="fs-5 mb-2">No se pudo completar</h1>
+            <p class="mb-3">@mensaje</p>
+            <p class="text-muted small mb-4">Código @codigo</p>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-primary btn-sm admin-cta" style="min-height:40px" onclick="if (history.length > 1) { history.back(); } else { location.href = '/'; }">Volver</button>
+                <a href="/" class="btn btn-outline-secondary btn-sm admin-cta" style="min-height:40px">Ir al inicio</a>
+            </div>
+        </div>
+    </div>
+</div>

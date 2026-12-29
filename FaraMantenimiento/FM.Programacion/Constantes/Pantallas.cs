@@ -21,15 +21,22 @@ public static class Pantallas
     // Mig 149 / punto 19: catálogo presupuesto anual (menú lo agrega el usuario en _Sidebar)
     public const string PresupuestoAnual = "PRESUPUESTO_ANUAL";
     public const string DashboardTiempos = "DASHBOARD_TIEMPOS";
+    // Mig 172: acciones del detalle del ticket asignables por rol (no son opciones de menú).
+    public const string TicketPresupuesto = "TICKET_PRESUPUESTO";
+    public const string TicketMateriales = "TICKET_MATERIALES";
 
     public const string ClaimType = "permiso";
+
+    /// <summary>Pantallas de gestión de tickets (ver o atender los de otros). Quien no tiene ninguna es solicitante,
+    /// sea cual sea su rol (ej. MONTACARGAS con TICKET_CREAR y TICKET_MIOS).</summary>
+    public static readonly IReadOnlyList<string> GestionTickets = new[] { TicketTodos, TicketBandeja, TicketAprobacion };
 
     /// <summary>Códigos referenciados en código; no se borran ni se les cambia el código.</summary>
     public static readonly IReadOnlyList<string> CodigosProtegidos = new[]
     {
         Dashboard, TicketCrear, TicketMios, TicketBandeja, TicketAprobacion, TicketTodos,
         Catalogos, Reportes, Seguridad, Preventivos, Montacargas, MontacargasGestion, MontacargasRevision, MontacargasUsuarios,
-        PresupuestoAnual, DashboardTiempos
+        PresupuestoAnual, DashboardTiempos, TicketPresupuesto, TicketMateriales
     };
 
     public static bool EsProtegida(string? fcCodigo) =>
